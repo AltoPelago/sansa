@@ -17,6 +17,19 @@ versions may still include breaking changes when the SANSA specifications move.
   preparation wording. Current repository guidance and GitHub release notes
   record actual publication; no existing archive, version or tag is rewritten.
 
+## 0.16.0-rc.1 - 2026-11-30
+
+### Revised node model provider candidate
+
+- SANSA paths reach a node's content directly by index and its own attributes
+  through the attribute scope. An older path with an extra node-head index
+  needs migration.
+- The opt-in `&tag` selector reads intrinsic node tags in capable namespaces.
+  Migrate former `&headTag` expressions to `&tag`. `&key` still selects
+  ordinary members. The frozen Resolve snapshot covers structural traversal.
+- Prepare the JavaScript and Rust providers. Their CI and publication checks
+  run the five frozen experimental SANSA Resolve cases.
+
 ## 0.15.0 - 2026-11-25
 
 ### Stable release preparation

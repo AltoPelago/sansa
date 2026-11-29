@@ -14,9 +14,9 @@
     }
   ],
   "verification": {
-    "verified_on": "2026-11-25",
+    "verified_on": "2026-11-30",
     "node": "v24.22.2",
-    "source_base_commit": "0b9316f6e31814377220ab3e5821d8457857d16c",
+    "source_base_commit": "9429ec28f2697f704d733908a0a6597497a79195",
     "specification_commit": "a6948968e4e2741f2342249024b266ca6adbfeb7",
     "cts_commit": "3918c78b6650446da59550c2da43c87510625831",
     "specification_snapshot_id": "aeonic-temporal-civil-anchor-specs-v1-snapshot-0.1",
@@ -46,8 +46,8 @@
       "maxOutputPieces": 512,
       "maxResultBytes": 131072
     },
-    "report": "results/aeonic-anchor-stable-2026-11-25.json",
-    "capacity_report": "results/aeonic-anchor-capacity-stable-2026-11-25.json",
+    "report": "results/aeonic-anchor-node-model-rc1-2026-11-30.json",
+    "capacity_report": "results/aeonic-anchor-capacity-node-model-rc1-2026-11-30.json",
     "calibrator_sha256": "6d26310e97b3a48c6b7fe54d2f4742a9f91eb1059759c7357bbce1e7e0ac0ab8",
     "report_normalization": "cwd recorded as .; actual verdicts, counts, limits and fingerprints unchanged",
     "adapted_from": {
@@ -84,7 +84,7 @@
       "tools/playground/arithmetic.mjs": "3fc9ae099d3290d3bdb554e09ad7d5eb80027be36caa1832a63520799db259fc",
       "tools/playground/arithmetic.html": "a9854d5493bf896a5625fd4992618c39e0137cecb198593b6f83e65a587c574e",
       "tools/playground/anchor-examples.mjs": "57ad2b7076ef7732fa10fb09aa95e899e1d9034ff3fde2ec7073da92c9715fbc",
-      "package.json": "e816d15e526e4fa52e629523dfa61353ff7a2d8951b1f31c12224f8979088ea6"
+      "package.json": "ef07e96d92ef2920ed4610ed715314063ccc514f7dc2e9466afad9f479e509fd"
     },
     "limits": [
       "Rechecked the pinned frozen capability on 2026-11-27 after revising SANSA node-tag selection. 234 executions and 234 assertions passed.",

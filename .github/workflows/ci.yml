@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aeonite-org/aeonite-cts
-          ref: 4bc227f0e042c9c4514a0f2d75492cb6634cab60
+          ref: 62f077d40f4658b1870e2bec3b1bdc078d9bc829
           path: aeonite-cts
 
       - name: Setup Rust
@@ -36,6 +36,9 @@ jobs:
 
       - name: Rust runtime and selected CTS lanes
         run: npm run test:rust
+
+      - name: Frozen node model Resolve CTS
+        run: cargo test --locked --manifest-path implementations/rust/Cargo.toml --features cts --test resolve_cts -- --ignored --exact passes_frozen_node_model_resolve_cases
 
       - name: Rust package dry-run
         run: cargo package --locked --manifest-path implementations/rust/crates/sansa-runtime/Cargo.toml
@@ -62,7 +65,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aeonite-org/aeonite-cts
-          ref: 4bc227f0e042c9c4514a0f2d75492cb6634cab60
+          ref: 62f077d40f4658b1870e2bec3b1bdc078d9bc829
           path: aeonite-cts
 
       - name: Setup Node
@@ -84,6 +87,9 @@ jobs:
 
       - name: CTS
         run: npm run cts
+
+      - name: Frozen node model Resolve CTS
+        run: npm run cts:resolve:node-model
 
       - name: Experimental Query CTS
         run: npm run cts:query:experimental

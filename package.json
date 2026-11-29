@@ -1,6 +1,6 @@
 {
   "name": "@altopelago/sansa",
-  "version": "0.15.0",
+  "version": "0.16.0-rc.1",
   "description": "Semantic Address NameSpace Abstraction parser, resolver, and query toolkit.",
   "license": "MIT",
   "type": "module",
@@ -61,6 +61,7 @@
     "cts:aeonic-comparison": "node scripts/cts-aeonic-comparison.mjs",
     "cts:address": "node scripts/cts-address.mjs",
     "cts:resolve": "node scripts/cts-resolve.mjs",
+    "cts:resolve:node-model": "node scripts/cts-resolve.mjs --node-model",
     "cts:query": "node scripts/cts-query.mjs",
     "cts:query:experimental": "node scripts/cts-query.mjs --include-experimental",
     "cts:instruction": "node scripts/cts-instruction.mjs",

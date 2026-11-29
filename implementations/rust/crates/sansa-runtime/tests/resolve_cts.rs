@@ -8,6 +8,24 @@ use sansa_runtime::resolve::{
 use serde::Deserialize;
 
 #[derive(Deserialize)]
+struct Manifest {
+    meta: SnapshotMeta,
+    suites: Vec<SuiteReference>,
+}
+
+#[derive(Deserialize)]
+struct SnapshotMeta {
+    snapshot_id: String,
+    status: String,
+    expected_test_count: usize,
+}
+
+#[derive(Deserialize)]
+struct SuiteReference {
+    file: String,
+}
+
+#[derive(Deserialize)]
 struct Suite {
     fixtures: Fixtures,
     tests: Vec<TestCase>,
@@ -201,6 +219,28 @@ fn passes_every_stable_resolve_case() {
     let path = cts_root().join("sansa/v1/suites/03-address-resolve.json");
     let suite: Suite = read_json(&path);
     assert_eq!(suite.tests.len(), 37, "{path:?}");
+    run_suite(suite);
+}
+
+#[test]
+#[ignore = "frozen experimental snapshot, exercised by its own CI and release lane"]
+fn passes_frozen_node_model_resolve_cases() {
+    let directory = cts_root().join("sansa/v1");
+    let manifest: Manifest =
+        read_json(&directory.join("sansa-node-model-revision-cts.v1.snapshot-0.2.json"));
+    assert_eq!(
+        manifest.meta.snapshot_id,
+        "sansa-node-model-revision-cts-v1-snapshot-0.2"
+    );
+    assert_eq!(manifest.meta.status, "experimental");
+    assert_eq!(manifest.meta.expected_test_count, 5);
+    assert_eq!(manifest.suites.len(), 1);
+    let suite: Suite = read_json(&directory.join(&manifest.suites[0].file));
+    assert_eq!(suite.tests.len(), manifest.meta.expected_test_count);
+    run_suite(suite);
+}
+
+fn run_suite(suite: Suite) {
     let namespaces = suite
         .fixtures
         .namespaces
