@@ -1,6 +1,24 @@
 # Releasing SANSA
 
-## Current 0.15.0 stable publication
+## 0.16.0-rc.1 candidate preparation
+
+The npm and Rust candidates cover navigation over the revised node model.
+Migrate legacy paths by removing the extra node-head index and switch
+`&headTag` expressions to `&tag` in namespaces with intrinsic tag support.
+For example, `$.tag[0]` resolves directly to the first content child.
+`&key` continues to identify ordinary members.
+
+CI and both publication workflows run the five structural Resolve cases in
+`sansa-node-model-revision-cts-v1-snapshot-0.2` at CTS revision
+`62f077d40f4658b1870e2bec3b1bdc078d9bc829`. This experimental
+snapshot covers indexed children, wildcard order, the old path and attribute
+scopes. Property selectors retain their separate opt-in support requirements.
+
+After review and merge, use the protected npm prerelease workflow for
+`v0.16.0-rc.1` and the signed Rust tag workflow for `rust/v0.16.0-rc.1`.
+Verify exact registry artifacts in clean consumers before downstream adoption.
+
+## 0.15.0 stable publication
 
 SANSA 0.15.0 is published from checked main
 `56381b7cfe57c188b43dcabbf74bcfec0144fa9e`, whose complete tree equals independently

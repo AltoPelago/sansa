@@ -9,9 +9,19 @@ const root = resolve(here, '..');
 const ctsRoot = process.env.AEONITE_CTS_ROOT
   ? resolve(process.env.AEONITE_CTS_ROOT)
   : resolve(root, '..', '..', 'aeonite-org', 'aeonite-cts', 'cts');
-const manifestPath = readArg('--cts') ?? resolve(ctsRoot, 'sansa', 'v1', process.argv.includes('--child-identity') ? 'sansa-child-identity-resolve-cts.v1.next.json' : 'sansa-resolve-cts.v1.json');
+const nodeModelSnapshot = 'sansa-node-model-revision-cts-v1-snapshot-0.2';
+let manifestFile = 'sansa-resolve-cts.v1.json';
+if (process.argv.includes('--child-identity')) manifestFile = 'sansa-child-identity-resolve-cts.v1.next.json';
+if (process.argv.includes('--node-model')) manifestFile = 'sansa-node-model-revision-cts.v1.snapshot-0.2.json';
+const manifestPath = readArg('--cts') ?? resolve(ctsRoot, 'sansa', 'v1', manifestFile);
 
 const manifest = readJson(manifestPath);
+if (process.argv.includes('--node-model')
+  && (manifest.meta?.snapshot_id !== nodeModelSnapshot
+    || manifest.meta.status !== 'experimental'
+    || manifest.meta.expected_test_count !== 5)) {
+  throw new Error(`Expected the five-case frozen Resolve snapshot ${nodeModelSnapshot}`);
+}
 let pass = 0;
 let fail = 0;
 
@@ -38,6 +48,10 @@ for (const suiteRef of manifest.suites ?? []) {
 }
 
 console.log(`\nSummary: pass=${pass} fail=${fail}`);
+const expectedCount = manifest.meta?.expected_test_count;
+if (expectedCount !== undefined && pass + fail !== expectedCount) {
+  throw new Error(`Expected ${expectedCount} Resolve cases, ran ${pass + fail}`);
+}
 process.exit(fail > 0 ? 1 : 0);
 
 function runTest(test, namespaces) {
