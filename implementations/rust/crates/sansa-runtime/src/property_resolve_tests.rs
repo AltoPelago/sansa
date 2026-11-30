@@ -379,7 +379,7 @@ fn intrinsic_tag_requires_metadata_and_charges_once_per_inspected_binding() {
         vec![host.id("doc")]
     );
     assert_eq!(*host.calls.borrow().get("nodeTag").expect("tag read"), 1);
-    for value in [J::Null, json!(""), json!(17)] {
+    for value in [J::Null, json!(17)] {
         let host =
             Host::tagged(&json!({"faults":[{"callback":"nodeTag","binding":"doc","value":value}]}));
         let output = resolve_address(source, &host, &options);
@@ -395,6 +395,30 @@ fn intrinsic_tag_requires_metadata_and_charges_once_per_inspected_binding() {
     let bad = resolve_address("$&headTag(\"document\")", &incapable, &options);
     assert!(!bad.is_ok());
     assert!(!incapable.calls.borrow().contains_key("children"));
+}
+
+#[test]
+fn present_empty_intrinsic_tags_match_at_named_indexed_and_scoped_paths() {
+    let mut host = Host::tagged(&json!({}));
+    let named = host.id("doc");
+    let indexed = host.id("apple");
+    host.rows[named]["tag"] = json!("");
+    host.rows[indexed]["tag"] = json!("");
+    let options = ResolveOptions {
+        contextual_root: Some(named),
+        ..ResolveOptions::default()
+    };
+    for (source, expected) in [
+        ("$.document&tag(\"\")", vec![named]),
+        ("$.document.*&tag(\"\")", vec![indexed]),
+        ("?&tag(\"\")", vec![named]),
+        ("$.ordinary&tag(\"\")", vec![]),
+        ("$.document&tag(\"document\")", vec![]),
+    ] {
+        let result = resolve_address(source, &host, &options);
+        assert!(result.is_ok(), "{source}: {:?}", result.errors);
+        assert_eq!(result.bindings, expected, "{source}");
+    }
 }
 
 #[test]

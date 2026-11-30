@@ -17,6 +17,12 @@ versions may still include breaking changes when the SANSA specifications move.
   preparation wording. Current repository guidance and GitHub release notes
   record actual publication; no existing archive, version or tag is rewritten.
 
+## 0.16.1 - 2026-12-01
+
+- In JavaScript and Rust, `&tag("")` matches a node whose authoritative tag is
+  the empty string. Missing metadata on a `NodeLiteral` still fails validation.
+  Prepare exact npm and Rust provider versions for AEON 0.18.1.
+
 ## 0.16.0 - 2026-11-30
 
 Prepare stable package metadata from the verified 0.16.0-rc.1 release.

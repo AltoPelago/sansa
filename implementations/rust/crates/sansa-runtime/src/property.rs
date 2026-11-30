@@ -185,7 +185,6 @@ impl<'a, B: Clone + Eq> PropertyInspection<'a, B> {
         let tag = facet
             .node_tag(binding, context)
             .map_err(|e| fault(e, property, index))?
-            .filter(|tag| !tag.is_empty())
             .ok_or_else(|| fault(PropertyAccessError::InvalidMetadata, property, index))?;
         Ok(tag == value)
     }

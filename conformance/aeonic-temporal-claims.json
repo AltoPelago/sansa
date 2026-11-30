@@ -23,7 +23,7 @@
     }
   ],
   "verification": {
-    "verified_on": "2026-11-30",
+    "verified_on": "2026-12-01",
     "node": "v24.22.2",
     "specification_commit": "a6948968e4e2741f2342249024b266ca6adbfeb7",
     "cts_commit": "3918c78b6650446da59550c2da43c87510625831",
@@ -85,9 +85,10 @@
       "scripts/cts-aeonic-temporal.mjs": "e93c83ad16410342b729632ca16efa3f02d3115c87b9fab1ed3f7bd8bc6b356f",
       "scripts/calibrate-aeonic-temporal-capacity.py": "f07262a4520608a693a00837a6118a2b92f58241bdc2135d16db33061f48fa76",
       "src/property-address.js": "f88d857a0f073d3a1056cdfe89d87165140708a105feb81def3f12a37fe23ce3",
-      "src/property-resolve.js": "4604c2063b8bcdee63f40403d70ed776462b1c0606f0b877b7ca9be3f98722d9"
+      "src/property-resolve.js": "566a8cfd4d78a86d0d991ed325c91464c27db0c455eaeda6f1e58e0e4a62ca76"
     },
     "limits": [
+      "2026-12-01: Rechecked all three pinned Civil Date selections and 18 capacity probes after permitting present empty node tags in the shared resolver. Reports match retained evidence after cwd normalization.",
       "Rechecked the pinned frozen capability on 2026-11-27 after revising SANSA node-tag selection. 296 executions and 310 assertions passed.",
       "Rechecked the pinned frozen capability selections on 2026-11-22 after making reserved radix base lookup case-sensitive.",
       "Rechecked the pinned frozen capability selections on 2026-11-21 after adding radix16 handling to the shared JavaScript entry point.",
