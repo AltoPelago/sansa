@@ -101,7 +101,7 @@
       "tools/playground/arithmetic.mjs": "3fc9ae099d3290d3bdb554e09ad7d5eb80027be36caa1832a63520799db259fc",
       "tools/playground/arithmetic.html": "a9854d5493bf896a5625fd4992618c39e0137cecb198593b6f83e65a587c574e",
       "tools/playground/clock-examples.mjs": "e7f27ddc647fff67aa7a137a46115026e724d62e075c691a398a73d2e62910a4",
-      "package.json": "ef07e96d92ef2920ed4610ed715314063ccc514f7dc2e9466afad9f479e509fd"
+      "package.json": "dabb7000b98ca67e716f5e14261502c81707a9be098ce3d51cea2d1f7c63a44b"
     },
     "limits": [
       "Rechecked the pinned frozen capability on 2026-11-27 after revising SANSA node-tag selection. 378 executions and 420 assertions passed.",
