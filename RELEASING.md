@@ -1,5 +1,13 @@
 # Releasing SANSA
 
+## 0.16.0 stable preparation
+
+The exact 0.16.0-rc.1 registry release qualified the revised node model.
+Stable preparation retains the frozen CTS selections, experimental claim
+status and compatibility boundaries. After independent review and merge,
+publish from checked main using signed tags `v0.16.0` and `rust/v0.16.0`, then verify the exact
+stable artifacts in clean registry consumers before downstream adoption.
+
 ## 0.16.0-rc.1 candidate preparation
 
 The npm and Rust candidates cover navigation over the revised node model.
