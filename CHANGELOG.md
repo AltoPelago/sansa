@@ -17,6 +17,12 @@ versions may still include breaking changes when the SANSA specifications move.
   preparation wording. Current repository guidance and GitHub release notes
   record actual publication; no existing archive, version or tag is rewritten.
 
+## 0.16.0 - 2026-11-30
+
+Prepare stable package metadata from the verified 0.16.0-rc.1 release.
+The frozen experimental CTS selections and supported runtime scope are
+unchanged. Stable registry acceptance follows signed publication.
+
 ## 0.16.0-rc.1 - 2026-11-30
 
 ### Revised node model provider candidate
