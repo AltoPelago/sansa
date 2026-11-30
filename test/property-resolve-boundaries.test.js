@@ -94,7 +94,7 @@ test('checked faults are sanitized and invalid intrinsic tags fail closed', () =
     const result=resolveAddress('$.document&key("x")',namespace);assert.equal(result.errors[0].code,'SANSA_RESOLVE_PROPERTY_ADAPTER_ERROR');assert.ok(!JSON.stringify(result).includes('secret'));
   }
   assert.equal(coercions,0);
-  for (const tag of [undefined, '', 42, '\ud800']) {
+  for (const tag of [undefined, 42, '\ud800']) {
     const {namespace} = propertyHost();
     namespace.properties.nodeTag = () => tag;
     const result = resolveAddress('$.document&tag("document")', namespace);

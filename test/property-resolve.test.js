@@ -35,3 +35,22 @@ test('tag inspects the current node in named, indexed and rebased scopes', () =>
   forged.selectors.at(-1).property = 'headTag';
   assert.equal(resolveAddress(forged, namespace).errors[0].code, 'SANSA_RESOLVE_INVALID_ADDRESS');
 });
+
+test('tag matches a present empty string in named, indexed and rebased scopes', () => {
+  const { namespace, bindings } = propertyHost();
+  const named = bindings.get('doc');
+  const indexed = bindings.get('apple');
+  named.tag = '';
+  indexed.tag = '';
+  for (const [source, expected, options] of [
+    ['$.document&tag("")', [named]],
+    ['$.document.*&tag("")', [indexed]],
+    ['?&tag("")', [named], { contextualRoot: named }],
+    ['$.ordinary&tag("")', []],
+    ['$.document&tag("document")', []],
+  ]) {
+    const result = resolveAddress(source, namespace, options);
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    assert.deepEqual(result.bindings, expected);
+  }
+});

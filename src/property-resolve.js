@@ -89,7 +89,7 @@ export function selectProperty(binding, context, prepared, selector, selectorInd
     if (selector.property === 'key') return {match: role === 'root' ? false : scalar(call('key', binding, context)) === selector.value};
     if (kind(binding, context) !== 'NodeLiteral') return {match: false};
     const tag = scalar(call('nodeTag', binding, context));
-    if (tag === undefined || tag.length === 0) invalid();
+    if (tag === undefined) invalid();
     return {match: tag === selector.value};
   } catch (error) {
     const code = faultCode(error);
