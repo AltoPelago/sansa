@@ -5,8 +5,10 @@
 The exact 0.16.0-rc.1 registry release qualified the revised node model.
 Stable preparation retains the frozen CTS selections, experimental claim
 status and compatibility boundaries. After independent review and merge,
-publish from checked main using signed tags `v0.16.0` and `rust/v0.16.0`, then verify the exact
-stable artifacts in clean registry consumers before downstream adoption.
+create signed tags from checked main. Publish a stable GitHub Release
+for `v0.16.0` to trigger npm publication and push `rust/v0.16.0` for
+Cargo. Verify the exact stable artifacts in clean registry consumers
+before downstream adoption.
 
 ## 0.16.0-rc.1 candidate preparation
 
