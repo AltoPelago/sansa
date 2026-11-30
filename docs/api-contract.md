@@ -933,9 +933,10 @@ For simple hosts, bindings may expose fields directly:
 These ordinary binding fields are not a fallback for the authoritative property
 facet. `properties.scope` is required; key support additionally requires `key`,
 and tag support requires `nodeKind` and `nodeTag`. Kind reports `NodeLiteral`
-or `Other`. A node’s tag is a nonempty Unicode-scalar string. A scoped root
-retains its tag and hides its incoming key. An indexed node exposes its
-position and tag.
+or `Other`. An authoritative node tag is a required Unicode-scalar string.
+An explicit empty string matches `&tag("")`. Missing node tag metadata fails
+validation. A scoped root retains its tag and hides its incoming key. An
+indexed node exposes its position and tag.
 
 Query also recognizes the portable scalar representation names directly, including
 `DateLiteral`, `TimeLiteral`, `DateTimeLiteral`, `WTCDateTimeLiteral` and
