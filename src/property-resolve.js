@@ -29,13 +29,22 @@ function faultCode(error) {
 function diagnostic(code, selector, selectorIndex, extra = {}) {
   return {code, message: 'Property resolution failed', property: selector.property, selectorIndex, ...extra};
 }
-export function prepareProperties(namespace, selectors) {
-  let facet;
+export function prepareProperties(namespace, selectors, checkpoint) {
+  let facet, interruption;
+  const check = () => {
+    if (!checkpoint) return;
+    try { checkpoint(); }
+    catch (error) { interruption = { error }; throw error; }
+  };
   try {
     facet = namespace.properties;
+    check();
     const methods = {};
     const method = name => {
-      if (!Object.hasOwn(methods, name)) methods[name] = facet?.[name];
+      if (!Object.hasOwn(methods, name)) {
+        methods[name] = facet?.[name];
+        check();
+      }
       return methods[name];
     };
     for (let selectorIndex = 0; selectorIndex < selectors.length; selectorIndex++) {
@@ -49,6 +58,7 @@ export function prepareProperties(namespace, selectors) {
     // no metadata reads and later callbacks cannot silently remove the contract.
     return {facet, methods};
   } catch (error) {
+    if (interruption) throw interruption.error;
     const index = selectors.findIndex(s => s.type === 'propertyFilter');
     return {error: diagnostic(faultCode(error), selectors[index], index)};
   }

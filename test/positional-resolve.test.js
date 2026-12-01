@@ -335,3 +335,130 @@ test('rejects malformed positional AST qualifiers before resolving the root', ()
     assert.equal(resolvePositionalAddress(parsed.address, namespace).bindings[0], root);
   }
 });
+
+test('cancellation stops a member scan before its key fallback', () => {
+  let cancelled = false;
+  let closed = 0;
+  let keyReads = 0;
+  const namespace = {
+    root: {},
+    positionTraversal: {
+      ordered: true,
+      *children() {
+        try {
+          yield {
+            get name() { cancelled = true; return undefined; },
+            get key() { keyReads++; return 'item'; },
+          };
+        } finally {
+          closed++;
+        }
+      },
+    },
+  };
+  const result = resolvePositionalAddress('$.item&first', namespace, { shouldCancel: () => cancelled });
+  assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+  assert.deepEqual(result.bindings, []);
+  assert.deepEqual([keyReads, closed], [0, 1]);
+});
+
+test('cancellation stops before using an iterator method or result', () => {
+  const cases = [
+    ['acquire', ['get iterator', 'close']],
+    ['advance', ['get iterator', 'acquire', 'get next', 'close']],
+    ['result', ['get iterator', 'acquire', 'get next', 'advance', 'close']],
+  ];
+  for (const [phase, expected] of cases) {
+    let cancelled = false;
+    const callbacks = [];
+    const cursor = {
+      get [Symbol.iterator]() {
+        callbacks.push('get iterator');
+        if (phase === 'acquire') cancelled = true;
+        return () => { callbacks.push('acquire'); return cursor; };
+      },
+      get next() {
+        callbacks.push('get next');
+        if (phase === 'advance') cancelled = true;
+        return () => {
+          callbacks.push('advance');
+          cancelled = true;
+          return {
+            get done() {
+              callbacks.push('get done');
+              throw new Error('Iterator result was read after cancellation');
+            },
+          };
+        };
+      },
+      return() { callbacks.push('close'); return { done: true }; },
+    };
+    const namespace = { root: {}, positionTraversal: { ordered: true, children: () => cursor } };
+    const result = resolvePositionalAddress('$.*&first', namespace, { shouldCancel: () => cancelled });
+    assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+    assert.deepEqual(result.bindings, []);
+    assert.deepEqual(callbacks, expected);
+  }
+});
+
+test('cancellation stops property capability preparation before dependent lookups', () => {
+  for (const phase of ['properties', 'scope']) {
+    let cancelled = false;
+    const accesses = [];
+    const properties = {
+      get scope() {
+        accesses.push('scope');
+        cancelled = true;
+        return () => 'inside';
+      },
+      get nodeKind() {
+        accesses.push('node kind');
+        return () => 'NodeLiteral';
+      },
+      get nodeTag() {
+        accesses.push('node tag');
+        return () => 'item';
+      },
+    };
+    const namespace = {
+      root: {},
+      positionTraversal: { ordered: true, children: () => [] },
+      get properties() {
+        accesses.push('properties');
+        if (phase === 'properties') cancelled = true;
+        return properties;
+      },
+    };
+    const result = resolvePositionalAddress('$.*&tag("item")&first', namespace,
+      { shouldCancel: () => cancelled });
+    assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+    assert.deepEqual(result.bindings, []);
+    assert.deepEqual(accesses, phase === 'properties' ? ['properties'] : ['properties', 'scope']);
+  }
+});
+
+test('cancellation stops between namespace capability lookup and use', () => {
+  for (const phase of ['root', 'traversal']) {
+    let cancelled = false;
+    const accesses = [];
+    const namespace = {
+      get root() {
+        accesses.push('root getter');
+        if (phase === 'root') cancelled = true;
+        return () => { accesses.push('root callback'); return {}; };
+      },
+      get positionTraversal() {
+        accesses.push('traversal getter');
+        cancelled = true;
+        return {
+          get ordered() { accesses.push('ordered getter'); return true; },
+        };
+      },
+    };
+    const result = resolvePositionalAddress('$.*&first', namespace, { shouldCancel: () => cancelled });
+    assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+    assert.deepEqual(result.bindings, []);
+    assert.deepEqual(accesses, phase === 'root' ?
+      ['root getter'] : ['root getter', 'root callback', 'traversal getter']);
+  }
+});

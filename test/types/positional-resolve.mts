@@ -1,4 +1,4 @@
-import { parsePositionalAddress, resolvePositionalAddress, SansaParseError } from '../../src/index.js';
+import { parsePositionalAddress, resolvePositionalAddress, SansaParseError, type SansaParseErrorCode } from '../../src/index.js';
 
 export function hasEmptyRangeParseError(source: string) {
   const result = parsePositionalAddress(source);
@@ -12,4 +12,8 @@ export function hasEmptyRangeResolveError(source: string) {
 
 export function isInvalidPositionalCombination(error: unknown) {
   return error instanceof SansaParseError && error.code === 'SANSA_POSITION_INVALID_COMBINATION';
+}
+
+export function readParseErrorCode(error: unknown): SansaParseErrorCode | undefined {
+  if (error instanceof SansaParseError) return error.code;
 }

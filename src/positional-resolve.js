@@ -102,12 +102,16 @@ function prepareTraversal(namespace, steps, state) {
   }
 
   const facet = namespace.positionTraversal;
-  if (facet?.ordered !== true) state.fail(
+  state.checkpoint();
+  const ordered = facet?.ordered;
+  state.checkpoint();
+  if (ordered !== true) state.fail(
     'SANSA_RESOLVE_UNSUPPORTED_POSITION', 'Positional Resolve requires an ordered bounded traversal facet');
   const hooks = {};
   const snapshot = key => {
     state.checkpoint();
     const method = facet[key];
+    state.checkpoint();
     if (typeof method === 'function') hooks[key] = method.bind(facet);
   };
   const uses = type => steps.some(step => step.type === type);
@@ -137,15 +141,21 @@ function* boundedChildren(binding, hooks, state) {
   let failed = false;
   try {
     state.checkpoint();
-    cursor = iterable[Symbol.iterator]();
+    const acquire = iterable[Symbol.iterator];
+    state.checkpoint();
+    cursor = Reflect.apply(acquire, iterable, []);
+    state.checkpoint();
+    const advance = cursor.next;
     for (;;) {
       state.checkpoint();
-      const next = cursor.next();
+      const next = Reflect.apply(advance, cursor, []);
+      state.checkpoint();
       if (next.done) done = true;
       state.checkpoint();
       if (done) return;
       state.inspect();
       const candidate = next.value;
+      state.checkpoint();
       if (!candidate || typeof candidate !== 'object') {
         state.fail('SANSA_RESOLVE_POSITION_ADAPTER_ERROR', 'Expected an opaque binding object');
       }
@@ -235,7 +245,11 @@ function* navigate(binding, step, hooks, state) {
     for (const child of boundedChildren(binding, hooks, state)) {
       state.checkpoint();
       if (type === 'member') {
-        const name = hooks.name ? hooks.name(child) : child.name ?? child.key;
+        let name = hooks.name ? hooks.name(child) : child.name;
+        if (!hooks.name && name == null) {
+          state.checkpoint();
+          name = child.key;
+        }
         if (name === step.name) yield child;
       } else {
         const explicit = hooks.index ? hooks.index(child) : child.index;
@@ -342,19 +356,19 @@ export function resolveLocalPositions(address, namespace, options, helpers) {
 }
 
 function resolveRankedAddress(address, namespace, options, helpers, state, propertyLimit) {
-  const root = helpers.resolveRoot(address.root, namespace, options);
+  const checkpoint = () => state.checkpoint();
+  const root = helpers.resolveRoot(address.root, namespace, options, checkpoint);
   if (!root.ok) return resolutionFailure(root.error);
   state.checkpoint();
   const hooks = prepareTraversal(namespace, address.steps, state);
   state.checkpoint();
   const properties = address.steps.some(step => step.type === 'propertyFilter')
-    ? prepareProperties(namespace, address.steps) : null;
+    ? prepareProperties(namespace, address.steps, checkpoint) : null;
   if (properties?.error) return resolutionFailure(properties.error);
   state.group();
   state.retain();
   const context = propertyContext(root.binding, root.binding);
   const propertyBudget = { inspected: 0, limit: propertyLimit };
-  const checkpoint = () => state.checkpoint();
   let bindings = [root.binding];
   let ends = [1];
   for (const [index, step] of address.steps.entries()) {

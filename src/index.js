@@ -4129,7 +4129,7 @@ function instructionLowerError(code, message, detail = {}) {
   };
 }
 
-function resolveRoot(root, namespace, options) {
+function resolveRoot(root, namespace, options, checkpoint) {
   if (!namespace || typeof namespace !== 'object') {
     return { ok: false, error: resolveError('SANSA_RESOLVE_EXPECTED_NAMESPACE', 'Expected SANSA resolve namespace') };
   }
@@ -4143,7 +4143,9 @@ function resolveRoot(root, namespace, options) {
     };
   }
 
-  const rootBinding = typeof namespace.root === 'function' ? namespace.root() : namespace.root;
+  const offeredRoot = namespace.root;
+  checkpoint?.();
+  const rootBinding = typeof offeredRoot === 'function' ? Reflect.apply(offeredRoot, namespace, []) : offeredRoot;
   if (rootBinding) return { ok: true, binding: rootBinding };
   return { ok: false, error: resolveError('SANSA_RESOLVE_MISSING_ROOT', 'SANSA resolve namespace does not expose a root binding') };
 }

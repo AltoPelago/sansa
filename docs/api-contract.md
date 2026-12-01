@@ -475,9 +475,10 @@ The pilot defaults are 10,000 candidate inspections, 1,000 groups, and
 The pilot validates its options and checks cancellation before acquiring the
 root. A rank-free expression then uses ordinary Resolve. Candidate, group,
 live-buffer, and in-flight cancellation checks apply during rank-bearing
-traversal. A failed or cancelled call returns an empty binding set. Position
-selection runs after completing the navigation and filter stages, so a front
-rank cannot hide a preceding limit or failure.
+traversal. If a host getter signals cancellation, the evaluator stops before
+the dependent callback or metadata read. A failed or cancelled call returns
+an empty binding set. Position selection runs after completing navigation
+and filtering, so a front rank cannot hide a preceding limit or failure.
 
 ## Experimental Mutate API
 
