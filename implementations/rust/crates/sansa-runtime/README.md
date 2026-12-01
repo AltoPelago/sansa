@@ -54,8 +54,8 @@ assert_eq!(render_positional_address(&address), "$.inventory.items.*&last");
 assert!(!address.is_exact());
 ```
 
-The returned `PositionalAddress` exposes validated, read-only steps. This slice
-covers syntax and canonical rendering. Rust Resolve and Query still use the
+The returned `PositionalAddress` exposes validated, read-only steps and canonical
+qualifier text. This slice covers syntax and canonical rendering. Rust Resolve and Query still use the
 existing `Address` API and reject local ranks in source.
 
 Hosts implement `resolve::Namespace` over their own opaque binding handles,

@@ -79,7 +79,7 @@ pub enum PositionalStep {
 pub struct PositionalAddress {
     root: Root,
     steps: Vec<PositionalStep>,
-    qualifier_expression: Option<QualifierExpression>,
+    qualifier_start: Option<usize>,
     canonical: String,
 }
 
@@ -94,9 +94,10 @@ impl PositionalAddress {
         &self.steps
     }
 
+    /// Borrow the validated, canonical qualifier text after the colon.
     #[must_use]
-    pub fn qualifier_expression(&self) -> Option<&QualifierExpression> {
-        self.qualifier_expression.as_ref()
+    pub fn qualifier_text(&self) -> Option<&str> {
+        self.qualifier_start.map(|start| &self.canonical[start..])
     }
 
     #[must_use]
@@ -337,12 +338,13 @@ pub fn parse_positional_address_with_options(
             }
         }
     }
+    let qualifier_start = qualifier_expression.as_ref().map(|_| canonical.len() + 1);
     render_qualifier_suffix(qualifier_expression.as_ref(), &mut canonical);
     Ok(PositionalParseOutput {
         address: PositionalAddress {
             root,
             steps,
-            qualifier_expression,
+            qualifier_start,
             canonical,
         },
         warnings: parser.warnings,
@@ -1604,12 +1606,10 @@ mod tests {
             render_positional_address(&address),
             r#"?.items[0].*&tag("")#Product%Node&last.name&fromFirst(2):Text["é"]"#,
         );
-        assert_eq!(
-            address.qualifier_expression().expect("qualifier").terms[0].name,
-            "Text",
-        );
+        assert_eq!(address.qualifier_text(), Some(r#"Text["é"]"#));
         let exact = parse_positional_address("$.items[0]").expect("ordinary index");
         assert!(exact.is_exact());
+        assert_eq!(exact.qualifier_text(), None);
         let root_rank = parse_positional_address("$&first").expect("root can be ranked");
         assert!(!root_rank.is_exact());
     }
@@ -1723,6 +1723,9 @@ mod tests {
         let deeply_nested = format!("$&last:{}T{}", "T<".repeat(20_000), ">".repeat(20_000));
         let address = parse_positional_address(&deeply_nested).expect("iterative qualifier parser");
         assert_eq!(render_positional_address(&address), deeply_nested);
+        let qualifier = address.qualifier_text().expect("canonical qualifier");
+        assert_eq!(qualifier, &deeply_nested["$&last:".len()..]);
+        assert!(format!("{qualifier:#?}").len() <= deeply_nested.len());
 
         let long_ordinary = format!("${}", ".x".repeat(257));
         parse_address(&long_ordinary).expect("legacy rank-free address limit is unchanged");
