@@ -483,7 +483,7 @@ test('contextual root cancellation stops before a namespace fallback', () => {
   assert.equal(fallbackReads, 0);
 });
 
-test('invokes host functions without reading custom bind or call properties', () => {
+test('invokes host functions without reading callable metadata or helpers', () => {
   const root = {};
   const child = {};
   const properties = {};
@@ -500,7 +500,7 @@ test('invokes host functions without reading custom bind or call properties', ()
     assert.equal(binding, child);
     return 'inside';
   };
-  for (const [callback, key] of [[member, 'bind'], [scope, 'call']]) {
+  for (const [callback, key] of [[member, 'bind'], [member, 'length'], [member, 'name'], [scope, 'call']]) {
     Object.defineProperty(callback, key, {
       get() {
         observerReads++;
