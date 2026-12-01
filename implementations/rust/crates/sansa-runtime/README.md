@@ -43,6 +43,21 @@ assert_eq!(query.canonical, "from $.inventory.items.*\nselect .sku");
 
 ```
 
+The proposal-stage Rust Addressing API can parse and render local ranks:
+
+```rust
+use sansa_runtime::address::{parse_positional_address, render_positional_address};
+
+let address = parse_positional_address("$.inventory.items.*&fromLast(1)")
+    .expect("positional address parses");
+assert_eq!(render_positional_address(&address), "$.inventory.items.*&last");
+assert!(!address.is_exact());
+```
+
+The returned `PositionalAddress` exposes validated, read-only steps. This slice
+covers syntax and canonical rendering. Rust Resolve and Query still use the
+existing `Address` API and reject local ranks in source.
+
 Hosts implement `resolve::Namespace` over their own opaque binding handles,
 including the defaulted value and canonical-address hooks consumed by
 `evaluate::evaluate_query`.
