@@ -133,9 +133,13 @@ function parseAddressMode(input, options, positional) {
 
 function positionalText(address, options) {
   if (astData(address, 'type') !== 'SansaPositionalAddress') throw new PropertyAddressError('Expected positional address AST');
+  const qualifierExpression = astData(address, 'qualifierExpression', true);
+  if (qualifierExpression != null && typeof qualifierExpression !== 'object') {
+    throw new PropertyAddressError('Expected a qualifier expression or null');
+  }
   return renderPropertyAddress({
     type: 'SansaAddress', root: astData(address, 'root'),
-    selectors: astData(address, 'steps'), qualifierExpression: astData(address, 'qualifierExpression', true),
+    selectors: astData(address, 'steps'), qualifierExpression,
   }, quotePayload, renderQualifierNumber,
   step => localRankText(astData(step, 'direction'), astData(step, 'rank'), normalizeMaxPositionIndex(options.maxPositionIndex)));
 }
@@ -150,21 +154,18 @@ export function renderPositionalAddress(address, options = {}) {
 }
 
 export function resolvePositionalAddress(input, namespace, options = {}) {
-  let parsed;
   try {
     const source = typeof input === 'string' ? input : positionalText(input, options.parse ?? {});
-    parsed = parsePositionalAddress(source, options.parse);
-    if (parsed.ok && !parsed.address.steps.some(step => step.type === 'localRank')) {
-      return resolveAddress(source, namespace, options);
-    }
+    const parsed = parsePositionalAddress(source, options.parse);
+    if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
+    return resolveLocalPositions(parsed.address, namespace, options, {
+      resolveRoot, matchesSemanticType, matchesRepresentationKind,
+      resolveOrdinary: () => resolveAddress(source, namespace, options),
+    });
   } catch (error) {
     if (!(error instanceof PropertyAddressError)) throw error;
     return { ok: false, bindings: [], errors: [{ code: error.code, message: error.message }] };
   }
-  if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
-  return resolveLocalPositions(parsed.address, namespace, options, {
-    resolveRoot, matchesSemanticType, matchesRepresentationKind,
-  });
 }
 
 export function parseAddressOrThrow(input, options = {}) {
@@ -7511,20 +7512,34 @@ function getBindingIndex(namespace, binding) {
   return Number.isInteger(binding.index) ? binding.index : undefined;
 }
 
-function matchesSemanticType(namespace, binding, expected) {
-  if (typeof namespace.semanticTypeMatches === 'function') return namespace.semanticTypeMatches(binding, expected) === true;
-  const actual = typeof namespace.semanticType === 'function'
-    ? namespace.semanticType(binding)
-    : binding.semanticType ?? binding.datatype;
+const semanticTypeFields = ['semanticType', 'datatype'];
+const representationKindFields = ['representationKind', 'kind', 'type'];
+
+function readFilterMetadata(namespace, binding, hook, fields, checkpoint) {
+  const read = namespace[hook];
+  checkpoint?.();
+  if (typeof read === 'function') return Reflect.apply(read, namespace, [binding]);
+  for (const field of fields) {
+    const value = binding[field];
+    checkpoint?.();
+    if (value != null) return value;
+  }
+}
+
+function matchesSemanticType(namespace, binding, expected, checkpoint) {
+  const matches = namespace.semanticTypeMatches;
+  checkpoint?.();
+  if (typeof matches === 'function') return Reflect.apply(matches, namespace, [binding, expected]) === true;
+  const actual = readFilterMetadata(namespace, binding, 'semanticType', semanticTypeFields, checkpoint);
   if (actual === expected) return true;
   return typeof actual === 'string' && datatypeBaseName(actual) === expected;
 }
 
-function matchesRepresentationKind(namespace, binding, expected) {
-  if (typeof namespace.representationKindMatches === 'function') return namespace.representationKindMatches(binding, expected) === true;
-  const actual = typeof namespace.representationKind === 'function'
-    ? namespace.representationKind(binding)
-    : binding.representationKind ?? binding.kind ?? binding.type;
+function matchesRepresentationKind(namespace, binding, expected, checkpoint) {
+  const matches = namespace.representationKindMatches;
+  checkpoint?.();
+  if (typeof matches === 'function') return Reflect.apply(matches, namespace, [binding, expected]) === true;
+  const actual = readFilterMetadata(namespace, binding, 'representationKind', representationKindFields, checkpoint);
   return typeof actual === 'string' && (actual === expected || lowerFirst(actual) === expected);
 }
 

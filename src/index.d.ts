@@ -26,6 +26,7 @@ export type SansaParseErrorCode =
   | 'SANSA_EMPTY_MEMBER_NAME'
   | 'SANSA_EMPTY_LOCAL_SPACE_NAME'
   | 'SANSA_LEADING_ZERO_INDEX'
+  | 'SANSA_EMPTY_POSITION_RANGE'
   | 'SANSA_POSITION_INDEX_LIMIT_EXCEEDED'
   | 'SANSA_INVALID_QUALIFIER'
   | 'SANSA_INVALID_QUALIFIER_ARGUMENT'
@@ -1189,11 +1190,16 @@ export interface SansaPositionalAddress extends Omit<SansaAddress, 'type' | 'sel
   readonly steps: readonly (SansaSelector | LocalRankSelector)[];
 }
 
+export type SansaPositionalParseErrorCode =
+  | SansaParseErrorCode
+  | 'SANSA_POSITION_INVALID_RANK'
+  | 'SANSA_POSITION_RANK_LIMIT_EXCEEDED'
+  | 'SANSA_POSITION_INVALID_COMBINATION';
+
 export type SansaPositionalParseResult =
   | { readonly ok: true; readonly address: SansaPositionalAddress; readonly warnings: readonly SansaWarning[] }
   | { readonly ok: false; readonly errors: readonly (Omit<SansaDiagnostic, 'code' | 'limitKind'> & {
-      readonly code: SansaParseErrorCode | 'SANSA_POSITION_INVALID_RANK' | 'SANSA_POSITION_RANK_LIMIT_EXCEEDED'
-        | 'SANSA_POSITION_INVALID_COMBINATION';
+      readonly code: SansaPositionalParseErrorCode;
       readonly limitKind?: SansaDiagnostic['limitKind'] | 'addressCodeUnits';
     })[] };
 
@@ -1222,8 +1228,7 @@ export interface SansaPositionalResolveOptions<TBinding extends object = SansaRe
 export type SansaPositionalResolveResult<TBinding extends object = SansaResolveBinding> =
   | { readonly ok: true; readonly bindings: readonly TBinding[]; readonly diagnostics: readonly SansaResolveDiagnostic[] }
   | { readonly ok: false; readonly bindings: readonly []; readonly errors: readonly (Omit<SansaResolveDiagnostic, 'code' | 'budget'> & {
-      readonly code: SansaResolveDiagnostic['code'] | 'SANSA_POSITION_INVALID_RANK' | 'SANSA_POSITION_RANK_LIMIT_EXCEEDED'
-        | 'SANSA_POSITION_INVALID_COMBINATION' | 'SANSA_RESOLVE_INVALID_POSITION_LIMIT'
+      readonly code: SansaPositionalParseErrorCode | SansaResolveErrorCode | 'SANSA_RESOLVE_INVALID_POSITION_LIMIT'
         | 'SANSA_RESOLVE_INVALID_POSITION_CANCELLATION' | 'SANSA_RESOLVE_POSITION_CANCELLED'
         | 'SANSA_RESOLVE_UNSUPPORTED_POSITION' | 'SANSA_RESOLVE_POSITION_ADAPTER_ERROR'
         | 'SANSA_RESOLVE_POSITION_CANDIDATE_LIMIT_EXCEEDED' | 'SANSA_RESOLVE_POSITION_GROUP_LIMIT_EXCEEDED'
@@ -1692,9 +1697,9 @@ export interface QualifierNumberArgument {
 }
 
 export class SansaParseError extends Error {
-  readonly code: SansaParseErrorCode;
+  readonly code: SansaPositionalParseErrorCode;
   readonly index: number;
-  constructor(message: string, index: number, code?: SansaParseErrorCode);
+  constructor(message: string, index: number, code?: SansaPositionalParseErrorCode);
 }
 
 export declare const SANSA_MAX_POSITION_INDEX: number;

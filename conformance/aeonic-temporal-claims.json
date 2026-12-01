@@ -74,8 +74,8 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "457b9d40594f488d2ded0764b47905e0b265ffee2189031290dc0ee95d845e54",
-      "src/index.d.ts": "bffd334049a41db0b1b762771a1468d1f0c175f18a62c47089d0e6a03f69f7b0",
+      "src/index.js": "5f7292afcf13ff0f555e13391cc92d5a14cef9862ee73db29751936cbbdbe579",
+      "src/index.d.ts": "ea6af3ded1f0716c34205ef398ff072f1a192ff362dc49f0d446b671a8c51ab9",
       "src/aeonic-temporal-civil-date.js": "d71904f4f504db0e053efcb67578232a25c208575012fbdae26d4b6fc399ea8f",
       "src/aeonic-temporal-civil-date.d.ts": "1c096e141942653457d0b731afb472b7eaff361c467470720b143339cc27c3a3",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",

@@ -204,3 +204,134 @@ test('recursive early failure closes every active iterator in reverse order', ()
   assert.deepEqual(result.bindings, []);
   assert.deepEqual(closed, ['$.branch','$']);
 });
+
+test('reads each admitted iterator value once and leaves a denied offer unread', () => {
+  const root = {};
+  const binding = { address: '$[0]' };
+  for (const limit of [0, 1]) {
+    let advances = 0;
+    let reads = 0;
+    let closed = 0;
+    const namespace = {
+      root,
+      positionTraversal: {
+        ordered: true,
+        children: () => ({
+          [Symbol.iterator]: () => ({
+            next() {
+              if (++advances > 1) return { done: true };
+              return {
+                done: false,
+                get value() {
+                  assert.equal(++reads, 1);
+                  return binding;
+                },
+              };
+            },
+            return() {
+              closed++;
+              return { done: true };
+            },
+          }),
+        }),
+      },
+    };
+    const result = resolvePositionalAddress('$.*&first', namespace, { maxPositionCandidates: limit });
+    if (limit === 0) {
+      assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANDIDATE_LIMIT_EXCEEDED');
+      assert.deepEqual([advances, reads, closed], [1, 0, 1]);
+    } else {
+      assert.equal(result.ok, true, JSON.stringify(result.errors));
+      assert.equal(result.bindings[0], binding);
+      assert.deepEqual([advances, reads, closed], [2, 1, 0]);
+    }
+  }
+});
+
+test('validates positional options and checks cancellation before rank-free dispatch', () => {
+  const binding = { address: '$[0]' };
+  for (const input of ['$.*', parsePositionalAddress('$.*').address]) {
+    let rootCalls = 0;
+    let traversalCalls = 0;
+    let cancelCalls = 0;
+    const namespace = {
+      root() { rootCalls++; return {}; },
+      *children() { traversalCalls++; yield binding; },
+      get positionTraversal() { assert.fail('ordinary traversal does not acquire the positional facet'); },
+    };
+    for (const [options, code] of [
+      [{ maxPositionCandidates: -1 }, 'SANSA_RESOLVE_INVALID_POSITION_LIMIT'],
+      [{ shouldCancel: false }, 'SANSA_RESOLVE_INVALID_POSITION_CANCELLATION'],
+      [{ shouldCancel: () => { cancelCalls++; return true; } }, 'SANSA_RESOLVE_POSITION_CANCELLED'],
+    ]) {
+      const result = resolvePositionalAddress(input, namespace, options);
+      assert.equal(result.errors?.[0]?.code, code);
+      assert.deepEqual(result.bindings, []);
+      assert.deepEqual([rootCalls, traversalCalls], [0, 0]);
+    }
+    assert.equal(cancelCalls, 1);
+    const allowed = resolvePositionalAddress(input, namespace, { maxPositionCandidates: 0 });
+    assert.equal(allowed.bindings[0], binding);
+    assert.deepEqual([rootCalls, traversalCalls], [1, 1]);
+  }
+});
+
+test('stops between filter metadata lookup and invocation', () => {
+  for (const [filter, predicate, metadata] of [
+    ['#Widget', 'semanticTypeMatches', 'semanticType'],
+    ['%Widget', 'representationKindMatches', 'representationKind'],
+  ]) {
+    for (const hook of [predicate, metadata]) {
+      let cancelled = false;
+      let reads = 0;
+      let calls = 0;
+      const binding = {};
+      const namespace = {
+        root: {},
+        positionTraversal: { ordered: true, children: () => [binding] },
+        get [hook]() {
+          reads++;
+          cancelled = true;
+          return () => { calls++; return hook === predicate ? true : 'Widget'; };
+        },
+      };
+      const result = resolvePositionalAddress('$.*' + filter + '&first', namespace, { shouldCancel: () => cancelled });
+      assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+      assert.deepEqual(result.bindings, []);
+      assert.deepEqual([reads, calls], [1, 0]);
+    }
+
+    let cancelled = false;
+    const binding = {
+      get [metadata]() { cancelled = true; return undefined; },
+      get datatype() { assert.fail('type fallback read after cancellation'); },
+      get kind() { assert.fail('kind fallback read after cancellation'); },
+    };
+    const namespace = { root: {}, positionTraversal: { ordered: true, children: () => [binding] } };
+    const result = resolvePositionalAddress('$.*' + filter + '&first', namespace, { shouldCancel: () => cancelled });
+    assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+  }
+});
+
+test('rejects malformed positional AST qualifiers before resolving the root', () => {
+  const root = {};
+  const address = parsePositionalAddress('$&first').address;
+  let rootReads = 0;
+  const namespace = {
+    root() { rootReads++; return root; },
+    positionTraversal: { ordered: true },
+  };
+  for (const qualifierExpression of [false, 0, '']) {
+    const input = { ...address, qualifierExpression };
+    assert.throws(() => renderPositionalAddress(input), { code: 'SANSA_RESOLVE_INVALID_ADDRESS' });
+    const result = resolvePositionalAddress(input, namespace);
+    assert.equal(result.errors[0].code, 'SANSA_RESOLVE_INVALID_ADDRESS');
+    assert.deepEqual(result.bindings, []);
+  }
+  assert.equal(rootReads, 0);
+  for (const source of ['$&first', '$&first:Label']) {
+    const parsed = parsePositionalAddress(source);
+    assert.equal(renderPositionalAddress(parsed.address), source);
+    assert.equal(resolvePositionalAddress(parsed.address, namespace).bindings[0], root);
+  }
+});

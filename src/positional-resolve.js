@@ -145,10 +145,11 @@ function* boundedChildren(binding, hooks, state) {
       state.checkpoint();
       if (done) return;
       state.inspect();
-      if (!next.value || typeof next.value !== 'object') {
+      const candidate = next.value;
+      if (!candidate || typeof candidate !== 'object') {
         state.fail('SANSA_RESOLVE_POSITION_ADAPTER_ERROR', 'Expected an opaque binding object');
       }
-      yield next.value;
+      yield candidate;
     }
   } catch (error) {
     failed = true;
@@ -304,6 +305,7 @@ function compactStage(bindings, ends, step, matches, state) {
 }
 
 export function resolveLocalPositions(address, namespace, options, helpers) {
+  const ranked = address.steps.some(step => step.type === 'localRank');
   const limits = {};
   for (const [key, fallback] of Object.entries(candidateLimits)) {
     const value = options[key] === undefined ? fallback : options[key];
@@ -312,52 +314,23 @@ export function resolveLocalPositions(address, namespace, options, helpers) {
     });
     limits[key] = value;
   }
-  if (options.maxBindings !== undefined && (!Number.isSafeInteger(options.maxBindings) || options.maxBindings < 0)) {
-    return resolutionFailure({ code: 'SANSA_RESOLVE_INVALID_BINDING_LIMIT', message: 'Invalid binding limit' });
-  }
-  const propertyLimit = options.maxPropertyInspections === undefined ? DEFAULT_PROPERTY_INSPECTIONS : options.maxPropertyInspections;
-  if (!validPropertyLimit(propertyLimit)) {
-    return resolutionFailure({ code: 'SANSA_RESOLVE_INVALID_PROPERTY_LIMIT', message: 'Invalid property inspection limit' });
+  let propertyLimit;
+  if (ranked) {
+    if (options.maxBindings !== undefined && (!Number.isSafeInteger(options.maxBindings) || options.maxBindings < 0)) {
+      return resolutionFailure({ code: 'SANSA_RESOLVE_INVALID_BINDING_LIMIT', message: 'Invalid binding limit' });
+    }
+    propertyLimit = options.maxPropertyInspections === undefined ? DEFAULT_PROPERTY_INSPECTIONS : options.maxPropertyInspections;
+    if (!validPropertyLimit(propertyLimit)) {
+      return resolutionFailure({ code: 'SANSA_RESOLVE_INVALID_PROPERTY_LIMIT', message: 'Invalid property inspection limit' });
+    }
   }
   if (options.shouldCancel !== undefined && typeof options.shouldCancel !== 'function') {
     return resolutionFailure({ code: 'SANSA_RESOLVE_INVALID_POSITION_CANCELLATION', message: 'Expected a cancellation callback' });
   }
   const state = new Accounting(limits, options);
-
   try {
     state.checkpoint();
-    const root = helpers.resolveRoot(address.root, namespace, options);
-    if (!root.ok) return resolutionFailure(root.error);
-    state.checkpoint();
-    const hooks = prepareTraversal(namespace, address.steps, state);
-    state.checkpoint();
-    const properties = address.steps.some(step => step.type === 'propertyFilter')
-      ? prepareProperties(namespace, address.steps) : null;
-    if (properties?.error) return resolutionFailure(properties.error);
-    state.group();
-    state.retain();
-    const context = propertyContext(root.binding, root.binding);
-    const propertyBudget = { inspected: 0, limit: propertyLimit };
-    let bindings = [root.binding];
-    let ends = [1];
-    for (const [index, step] of address.steps.entries()) {
-      state.index = index;
-      state.checkpoint();
-      if (navigation.has(step.type)) {
-        ({ bindings, ends } = groupStage(bindings, step, hooks, state));
-      } else {
-        compactStage(bindings, ends, step, (binding) => {
-          if (step.type === 'semanticTypeFilter') return helpers.matchesSemanticType(namespace, binding, step.name);
-          if (step.type === 'representationKindFilter') return helpers.matchesRepresentationKind(namespace, binding, step.name);
-          const result = selectProperty(binding, context, properties, step, index, propertyBudget, () => state.checkpoint());
-          if (result.error) throw new PositionFailure(result.error.code, result.error.message, index, result.error);
-          return result.match;
-        }, state);
-      }
-      if (bindings.length === 0) break;
-    }
-    state.checkpoint();
-    return { ok: true, bindings, diagnostics: [] };
+    if (ranked) return resolveRankedAddress(address, namespace, options, helpers, state, propertyLimit);
   } catch (error) {
     if (error instanceof PositionFailure) return resolutionFailure(error.diagnostic);
     return resolutionFailure({
@@ -365,4 +338,41 @@ export function resolveLocalPositions(address, namespace, options, helpers) {
       ...(state.index === undefined ? {} : { selectorIndex: state.index }),
     });
   }
+  return helpers.resolveOrdinary();
+}
+
+function resolveRankedAddress(address, namespace, options, helpers, state, propertyLimit) {
+  const root = helpers.resolveRoot(address.root, namespace, options);
+  if (!root.ok) return resolutionFailure(root.error);
+  state.checkpoint();
+  const hooks = prepareTraversal(namespace, address.steps, state);
+  state.checkpoint();
+  const properties = address.steps.some(step => step.type === 'propertyFilter')
+    ? prepareProperties(namespace, address.steps) : null;
+  if (properties?.error) return resolutionFailure(properties.error);
+  state.group();
+  state.retain();
+  const context = propertyContext(root.binding, root.binding);
+  const propertyBudget = { inspected: 0, limit: propertyLimit };
+  const checkpoint = () => state.checkpoint();
+  let bindings = [root.binding];
+  let ends = [1];
+  for (const [index, step] of address.steps.entries()) {
+    state.index = index;
+    state.checkpoint();
+    if (navigation.has(step.type)) {
+      ({ bindings, ends } = groupStage(bindings, step, hooks, state));
+    } else {
+      compactStage(bindings, ends, step, (binding) => {
+        if (step.type === 'semanticTypeFilter') return helpers.matchesSemanticType(namespace, binding, step.name, checkpoint);
+        if (step.type === 'representationKindFilter') return helpers.matchesRepresentationKind(namespace, binding, step.name, checkpoint);
+        const result = selectProperty(binding, context, properties, step, index, propertyBudget, checkpoint);
+        if (result.error) throw new PositionFailure(result.error.code, result.error.message, index, result.error);
+        return result.match;
+      }, state);
+    }
+    if (bindings.length === 0) break;
+  }
+  state.checkpoint();
+  return { ok: true, bindings, diagnostics: [] };
 }

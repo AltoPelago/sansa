@@ -449,10 +449,10 @@ resolvePositionalAddress('$.catalog.*&tag("category").*&tag("product")&last', {
 The example uses ordered child views already held by the host. The facet
 opts the host into cooperative, bounded iteration. Its `children` hook must
 offer one opaque binding per advance and release iterator resources on close.
-A host can also supply bounded single-result `member` and `position` hooks
-and `name` and `index` metadata hooks inside the facet. The evaluator does
-not fall back to the ordinary eager children hook. Existing property access
-continues to use the namespace's authoritative `properties` facet.
+The evaluator reads each admitted iterator value once. A host can also supply
+bounded single-result `member` and `position` hooks and `name` and `index`
+metadata hooks inside the facet. Rank-bearing traversal uses this facet, and
+property access uses the namespace's authoritative `properties` facet.
 
 Supported navigation covers named members, zero-based indexed children and
 ranges, and direct or recursive expansion. A recursive group needs a new
@@ -472,9 +472,12 @@ The pilot defaults are 10,000 candidate inspections, 1,000 groups, and
 `maxPositionCandidates`, `maxPositionGroups`, or
 `maxPositionBufferedBindings` to set a finite allowance from zero through
 1,000,000. Supply `shouldCancel` for synchronous cooperative cancellation.
-A failed or cancelled call returns an empty binding set. Position selection
-runs after completing the navigation and filter stages, so a front rank
-cannot hide a preceding limit or failure.
+The pilot validates its options and checks cancellation before acquiring the
+root. A rank-free expression then uses ordinary Resolve. Candidate, group,
+live-buffer, and in-flight cancellation checks apply during rank-bearing
+traversal. A failed or cancelled call returns an empty binding set. Position
+selection runs after completing the navigation and filter stages, so a front
+rank cannot hide a preceding limit or failure.
 
 ## Experimental Mutate API
 
