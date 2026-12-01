@@ -83,7 +83,7 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "02568e5f4b1986782190b9dfc51371bf4b984297b99a31f0c065b7c6204c5739",
+      "src/index.js": "19a1e8d8df8e113129400a617ea6e690c0514806eb4424668fdc23d37a8eff50",
       "src/index.d.ts": "ef071f8a1642ea656917850f07319a72ce92029c76707337eb30d327a8377176",
       "src/aeonic-temporal-civil-datetime.js": "0c976a8375e5d170d2ca12cb9c9af2f89ee46aba6c7b9eab081f2d53e397d757",
       "src/aeonic-temporal-civil-datetime.d.ts": "6818ae1850044b44b29aa1dd3c4277db0f4db9062bc7f68637372d7000ea6e98",

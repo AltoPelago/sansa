@@ -112,7 +112,7 @@ function prepareTraversal(namespace, steps, state) {
     state.checkpoint();
     const method = facet[key];
     state.checkpoint();
-    if (typeof method === 'function') hooks[key] = method.bind(facet);
+    if (typeof method === 'function') hooks[key] = Reflect.apply(Function.prototype.bind, method, [facet]);
   };
   const uses = type => steps.some(step => step.type === type);
   if (uses('member')) {

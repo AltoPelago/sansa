@@ -83,7 +83,7 @@ export function selectProperty(binding, context, prepared, selector, selectorInd
       try { checkpoint(); }
       catch (error) { interruption = { error }; throw error; }
     }
-    return methods[name].call(facet, candidate, ctx);
+    return Reflect.apply(methods[name], facet, [candidate, ctx]);
   };
   const charge = () => {
     if (budget.inspected >= budget.limit) throw new PropertyFailure('SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED');

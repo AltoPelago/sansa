@@ -4135,7 +4135,10 @@ function resolveRoot(root, namespace, options, checkpoint) {
   }
 
   if (root.kind === 'contextual') {
-    const binding = options.contextualRoot ?? namespace.contextualRoot;
+    const preferredRoot = options.contextualRoot;
+    checkpoint?.();
+    const binding = preferredRoot ?? namespace.contextualRoot;
+    checkpoint?.();
     if (isBindingObject(binding)) return { ok: true, binding };
     return {
       ok: false,

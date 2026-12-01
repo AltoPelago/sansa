@@ -74,7 +74,7 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "02568e5f4b1986782190b9dfc51371bf4b984297b99a31f0c065b7c6204c5739",
+      "src/index.js": "19a1e8d8df8e113129400a617ea6e690c0514806eb4424668fdc23d37a8eff50",
       "src/index.d.ts": "ef071f8a1642ea656917850f07319a72ce92029c76707337eb30d327a8377176",
       "src/aeonic-temporal-civil-date.js": "d71904f4f504db0e053efcb67578232a25c208575012fbdae26d4b6fc399ea8f",
       "src/aeonic-temporal-civil-date.d.ts": "1c096e141942653457d0b731afb472b7eaff361c467470720b143339cc27c3a3",
@@ -85,7 +85,7 @@
       "scripts/cts-aeonic-temporal.mjs": "e93c83ad16410342b729632ca16efa3f02d3115c87b9fab1ed3f7bd8bc6b356f",
       "scripts/calibrate-aeonic-temporal-capacity.py": "f07262a4520608a693a00837a6118a2b92f58241bdc2135d16db33061f48fa76",
       "src/property-address.js": "4b97c2141295a4b8ccd2ab5b30389dac55493f00bea0bee5447628c59b4da478",
-      "src/property-resolve.js": "6cc41d20f4462317a4df2a335f7dde63a2529158f9799bc2a5dc963e6179d9ad"
+      "src/property-resolve.js": "f8a63145ea2224b24d376f81db5807a98eb0a1bdff2d687a38deec52cfd0296e"
     },
     "limits": [
       "2026-12-01: Rechecked all three pinned Civil Date selections and 18 capacity probes after permitting present empty node tags in the shared resolver. Reports match retained evidence after cwd normalization.",

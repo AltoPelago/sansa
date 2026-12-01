@@ -462,3 +462,56 @@ test('cancellation stops between namespace capability lookup and use', () => {
       ['root getter'] : ['root getter', 'root callback', 'traversal getter']);
   }
 });
+
+test('contextual root cancellation stops before a namespace fallback', () => {
+  let cancelled = false;
+  let fallbackReads = 0;
+  const options = {
+    get contextualRoot() { cancelled = true; return undefined; },
+    shouldCancel: () => cancelled,
+  };
+  const namespace = {
+    get contextualRoot() {
+      fallbackReads++;
+      throw new Error('Contextual root fallback was read after cancellation');
+    },
+    positionTraversal: { ordered: true },
+  };
+  const result = resolvePositionalAddress('?&first', namespace, options);
+  assert.equal(result.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+  assert.deepEqual(result.bindings, []);
+  assert.equal(fallbackReads, 0);
+});
+
+test('invokes host functions without reading custom bind or call properties', () => {
+  const root = {};
+  const child = {};
+  const properties = {};
+  const positionTraversal = { ordered: true };
+  let observerReads = 0;
+  const member = function (parent, name) {
+    assert.equal(this, positionTraversal);
+    assert.equal(parent, root);
+    assert.equal(name, 'item');
+    return child;
+  };
+  const scope = function (binding) {
+    assert.equal(this, properties);
+    assert.equal(binding, child);
+    return 'inside';
+  };
+  for (const [callback, key] of [[member, 'bind'], [scope, 'call']]) {
+    Object.defineProperty(callback, key, {
+      get() {
+        observerReads++;
+        throw new Error('Host call should use the callable itself');
+      },
+    });
+  }
+  positionTraversal.member = member;
+  Object.assign(properties, { scope, key: () => 'item' });
+  const result = resolvePositionalAddress('$.item&key("item")&first', { root, positionTraversal, properties });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.bindings[0], child);
+  assert.equal(observerReads, 0);
+});
