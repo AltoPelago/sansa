@@ -65,9 +65,16 @@ function scalar(value) {
 export function propertyContext(scopeRoot, evaluationRoot) {
   return Object.freeze({scopeRoot, evaluationRoot});
 }
-export function selectProperty(binding, context, prepared, selector, selectorIndex, budget) {
+export function selectProperty(binding, context, prepared, selector, selectorIndex, budget, checkpoint) {
   const {facet, methods} = prepared;
-  const call = (name, candidate, ctx) => methods[name].call(facet, candidate, ctx);
+  let interruption;
+  const call = (name, candidate, ctx) => {
+    if (checkpoint) {
+      try { checkpoint(); }
+      catch (error) { interruption = { error }; throw error; }
+    }
+    return methods[name].call(facet, candidate, ctx);
+  };
   const charge = () => {
     if (budget.inspected >= budget.limit) throw new PropertyFailure('SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED');
     budget.inspected++;
@@ -92,6 +99,7 @@ export function selectProperty(binding, context, prepared, selector, selectorInd
     if (tag === undefined) invalid();
     return {match: tag === selector.value};
   } catch (error) {
+    if (interruption) throw interruption.error;
     const code = faultCode(error);
     return {error: diagnostic(code, selector, selectorIndex, code === 'SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED' ? {budget: 'maxPropertyInspections', limit: budget.limit, observed: budget.limit + 1} : {})};
   }

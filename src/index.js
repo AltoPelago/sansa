@@ -1,3 +1,4 @@
+import { resolveLocalPositions, localRankText, validateLocalRanks } from './positional-resolve.js';
 export { evaluateAeonicCivilAnchor, evaluateAeonicCivilAnchorText, AEONIC_TEMPORAL_CIVIL_ANCHOR_PROFILE, AEONIC_TEMPORAL_CIVIL_ANCHOR_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-anchor.js';
 export { evaluateAeonicCivilClock, evaluateAeonicCivilClockText, AEONIC_TEMPORAL_CIVIL_CLOCK_PROFILE, AEONIC_TEMPORAL_CIVIL_CLOCK_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-clock.js';
 export { evaluateAeonicCivilDateTime, evaluateAeonicCivilDateTimeText, AEONIC_TEMPORAL_CIVIL_DATETIME_PROFILE, AEONIC_TEMPORAL_CIVIL_DATETIME_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-datetime.js';
@@ -100,8 +101,18 @@ export class SansaParseError extends Error {
 }
 
 export function parseAddress(input, options = {}) {
+  return parseAddressMode(input, options, false);
+}
+
+export function parsePositionalAddress(input, options = {}) {
+  return parseAddressMode(input, options, true);
+}
+
+function parseAddressMode(input, options, positional) {
   try {
-    const parser = new AddressParser(input, options);
+    if (positional && typeof input !== 'string') throw new PropertyAddressError('Expected address text');
+    if (positional && input.length > 131072) propertyLimit('addressCodeUnits', 131072);
+    const parser = new AddressParser(input, options, positional);
     const address = parser.parse();
     return { ok: true, address, warnings: parser.warnings };
   } catch (error) {
@@ -118,6 +129,42 @@ export function parseAddress(input, options = {}) {
     }
     throw error;
   }
+}
+
+function positionalText(address, options) {
+  if (astData(address, 'type') !== 'SansaPositionalAddress') throw new PropertyAddressError('Expected positional address AST');
+  return renderPropertyAddress({
+    type: 'SansaAddress', root: astData(address, 'root'),
+    selectors: astData(address, 'steps'), qualifierExpression: astData(address, 'qualifierExpression', true),
+  }, quotePayload, renderQualifierNumber,
+  step => localRankText(astData(step, 'direction'), astData(step, 'rank'), normalizeMaxPositionIndex(options.maxPositionIndex)));
+}
+
+export function renderPositionalAddress(address, options = {}) {
+  const parsed = parsePositionalAddress(positionalText(address, options), options);
+  if (!parsed.ok) {
+    const { code, message, index } = parsed.errors[0];
+    throw new SansaParseError(message, index, code);
+  }
+  return parsed.address.canonical;
+}
+
+export function resolvePositionalAddress(input, namespace, options = {}) {
+  let parsed;
+  try {
+    const source = typeof input === 'string' ? input : positionalText(input, options.parse ?? {});
+    parsed = parsePositionalAddress(source, options.parse);
+    if (parsed.ok && !parsed.address.steps.some(step => step.type === 'localRank')) {
+      return resolveAddress(source, namespace, options);
+    }
+  } catch (error) {
+    if (!(error instanceof PropertyAddressError)) throw error;
+    return { ok: false, bindings: [], errors: [{ code: error.code, message: error.message }] };
+  }
+  if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
+  return resolveLocalPositions(parsed.address, namespace, options, {
+    resolveRoot, matchesSemanticType, matchesRepresentationKind,
+  });
 }
 
 export function parseAddressOrThrow(input, options = {}) {
@@ -3042,8 +3089,10 @@ export function resolveAddress(input, namespace, options = {}) {
     parsed = typeof input === 'string' ? parseAddress(input, options.parse)
       : hasPropertyAst(input) ? parseAddress(renderAddress(input), options.parse) : {ok:true,address:input};
   } catch (error) {
-    return {ok:false,bindings:[],errors:[resolveError('SANSA_RESOLVE_INVALID_ADDRESS','Invalid property address AST', undefined,
-      error instanceof PropertyAddressError ? {causeCode: error.code} : {})]};
+    const unsupported = error instanceof PropertyAddressError && error.code === 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR';
+    return {ok:false,bindings:[],errors:[resolveError(unsupported ? error.code : 'SANSA_RESOLVE_INVALID_ADDRESS',
+      unsupported ? error.message : 'Invalid property address AST', undefined,
+      error instanceof PropertyAddressError && !unsupported ? {causeCode: error.code} : {})]};
   }
   if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
   const hasIdentity = !(typeof input === 'string' && parsed.address.isExact)
@@ -7553,13 +7602,14 @@ function renderQualifierNumber(value) {
 }
 
 class AddressParser {
-  constructor(input, options = {}) {
+  constructor(input, options = {}, positional = false) {
     this.input = input;
+    this.positional = positional;
     this.options = options;
     this.index = 0;
     this.warnings = [];
     this.maxPositionIndex = normalizeMaxPositionIndex(options.maxPositionIndex);
-    this.propertySyntax = hasPropertySyntax(input);
+    this.propertySyntax = positional || hasPropertySyntax(input);
     this.propertyWork = 0;
   }
 
@@ -7573,10 +7623,12 @@ class AddressParser {
 
     const root = { type: 'root', kind: rootChar === '$' ? 'absolute' : 'contextual' };
     const selectors = [];
+    const selectorOffsets = this.positional ? [] : null;
     let qualifierExpression = null;
 
     while (!this.atEnd()) {
       const char = this.peek();
+      if (char !== ':') selectorOffsets?.push(this.index);
       if (this.propertySyntax && char !== ':' && selectors.length >= 256) propertyLimit('selectors', 256);
       if (char === '&') { selectors.push(this.parsePropertySelector()); continue; }
       if (char === ':') {
@@ -7615,6 +7667,15 @@ class AddressParser {
       qualifierExpression,
       isExact: selectors.every(isExactSelector),
     };
+    if (this.positional) {
+      validateLocalRanks(selectors, selectorOffsets);
+      return {
+        type: 'SansaPositionalAddress', root, steps: selectors, qualifierExpression,
+        isExact: address.isExact,
+        canonical: renderPropertyAddress(address, quotePayload, renderQualifierNumber,
+          step => localRankText(step.direction, step.rank, this.maxPositionIndex)),
+      };
+    }
     address.canonical = this.propertySyntax ? renderPropertyAddress(address, quotePayload, renderQualifierNumber) : renderLegacyAddress(address);
     return address;
   }
@@ -7624,9 +7685,26 @@ class AddressParser {
     const start = this.index;
     while (isIdentifierContinue(this.peek())) {
       this.index += 1;
-      if (this.index - start > 7) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
+      if (this.index - start > (this.positional ? 9 : 7)) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
     }
     const property = this.input.slice(start, this.index);
+    if (this.positional && ['first', 'last', 'fromFirst', 'fromLast'].includes(property)) {
+      const direction = property === 'last' || property === 'fromLast' ? 'last' : 'first';
+      if (property === 'first' || property === 'last') return { type: 'localRank', direction, rank: 1 };
+      this.consume('(');
+      const rankStart = this.index;
+      if (!/^[1-9]$/.test(this.peek())) this.fail('Expected a positive decimal rank', 'SANSA_POSITION_INVALID_RANK');
+      const maximum = String(Math.min(this.maxPositionIndex, SANSA_MAX_POSITION_INDEX) + 1);
+      while (isDigit(this.peek())) {
+        this.index++;
+        if (this.index - rankStart > maximum.length) this.fail('Local rank exceeds the configured ceiling', 'SANSA_POSITION_RANK_LIMIT_EXCEEDED', rankStart);
+      }
+      const raw = this.input.slice(rankStart, this.index);
+      if (raw.length === maximum.length && raw > maximum) this.fail('Local rank exceeds the configured ceiling', 'SANSA_POSITION_RANK_LIMIT_EXCEEDED', rankStart);
+      this.consume(')');
+      return { type: 'localRank', direction, rank: Number(raw) };
+    }
+
     if (!['key', 'tag'].includes(property)) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
     this.consume('(');
     if (isLayout(this.peek())) this.fail('Whitespace is not allowed inside a SANSA address', 'SANSA_UNEXPECTED_WHITESPACE');
