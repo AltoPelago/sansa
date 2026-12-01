@@ -26,7 +26,11 @@ export type SansaParseErrorCode =
   | 'SANSA_EMPTY_MEMBER_NAME'
   | 'SANSA_EMPTY_LOCAL_SPACE_NAME'
   | 'SANSA_LEADING_ZERO_INDEX'
+  | 'SANSA_EMPTY_POSITION_RANGE'
   | 'SANSA_POSITION_INDEX_LIMIT_EXCEEDED'
+  | 'SANSA_POSITION_INVALID_RANK'
+  | 'SANSA_POSITION_RANK_LIMIT_EXCEEDED'
+  | 'SANSA_POSITION_INVALID_COMBINATION'
   | 'SANSA_INVALID_QUALIFIER'
   | 'SANSA_INVALID_QUALIFIER_ARGUMENT'
   | 'SANSA_INVALID_QUALIFIER_ARGUMENT_CHAR'
@@ -1178,6 +1182,58 @@ export interface SansaAddress {
   readonly canonical: string;
 }
 
+export interface LocalRankSelector {
+  readonly type: 'localRank';
+  readonly direction: 'first' | 'last';
+  readonly rank: number;
+}
+
+export interface SansaPositionalAddress extends Omit<SansaAddress, 'type' | 'selectors'> {
+  readonly type: 'SansaPositionalAddress';
+  readonly steps: readonly (SansaSelector | LocalRankSelector)[];
+}
+
+export type SansaPositionalParseResult =
+  | { readonly ok: true; readonly address: SansaPositionalAddress; readonly warnings: readonly SansaWarning[] }
+  | { readonly ok: false; readonly errors: readonly (Omit<SansaDiagnostic, 'code' | 'limitKind'> & {
+      readonly code: SansaParseErrorCode;
+      readonly limitKind?: SansaDiagnostic['limitKind'] | 'addressCodeUnits';
+    })[] };
+
+export interface SansaOrderedPositionTraversal<TBinding extends object> {
+  /** Explicit promise of deterministic order and cooperative, bounded callbacks. */
+  readonly ordered: true;
+  readonly children?: (binding: TBinding) => Iterable<TBinding>;
+  readonly member?: (binding: TBinding, name: string) => TBinding | undefined;
+  readonly position?: (binding: TBinding, index: number) => TBinding | undefined;
+  readonly name?: (binding: TBinding) => string | undefined;
+  readonly index?: (binding: TBinding) => number | undefined;
+}
+
+export interface SansaPositionalResolveNamespace<TBinding extends object = SansaResolveBinding>
+  extends SansaResolveNamespace<TBinding> {
+  readonly positionTraversal?: SansaOrderedPositionTraversal<TBinding>;
+}
+
+export interface SansaPositionalResolveOptions<TBinding extends object = SansaResolveBinding> extends SansaResolveOptions<TBinding> {
+  readonly maxPositionCandidates?: number;
+  readonly maxPositionGroups?: number;
+  readonly maxPositionBufferedBindings?: number;
+  readonly shouldCancel?: () => boolean;
+}
+
+export type SansaPositionalResolveResult<TBinding extends object = SansaResolveBinding> =
+  | { readonly ok: true; readonly bindings: readonly TBinding[]; readonly diagnostics: readonly SansaResolveDiagnostic[] }
+  | { readonly ok: false; readonly bindings: readonly []; readonly errors: readonly (Omit<SansaResolveDiagnostic, 'code' | 'budget'> & {
+      readonly code: SansaResolveDiagnostic['code'] | 'SANSA_RESOLVE_INVALID_POSITION_LIMIT'
+        | 'SANSA_RESOLVE_INVALID_POSITION_CANCELLATION' | 'SANSA_RESOLVE_POSITION_CANCELLED'
+        | 'SANSA_RESOLVE_UNSUPPORTED_POSITION' | 'SANSA_RESOLVE_POSITION_ADAPTER_ERROR'
+        | 'SANSA_RESOLVE_POSITION_CANDIDATE_LIMIT_EXCEEDED' | 'SANSA_RESOLVE_POSITION_GROUP_LIMIT_EXCEEDED'
+        | 'SANSA_RESOLVE_POSITION_BUFFER_LIMIT_EXCEEDED';
+      readonly budget?: SansaResolveDiagnostic['budget'] | 'maxPositionCandidates' | 'maxPositionGroups' | 'maxPositionBufferedBindings';
+      readonly limitKind?: SansaDiagnostic['limitKind'] | 'addressCodeUnits';
+    })[] };
+
 export interface SansaQuery {
   readonly type: 'SansaQuery';
   readonly from: SansaQueryFromClause;
@@ -1648,6 +1704,13 @@ export declare const SANSA_MAX_QUERY_INTEGER: number;
 
 export function parseAddress(input: string, options?: SansaParseOptions): SansaParseResult;
 export function parseAddressOrThrow(input: string, options?: SansaParseOptions): SansaAddress;
+export function parsePositionalAddress(input: string, options?: SansaParseOptions): SansaPositionalParseResult;
+export function renderPositionalAddress(address: SansaPositionalAddress, options?: SansaParseOptions): string;
+export function resolvePositionalAddress<TBinding extends object = SansaResolveBinding>(
+  input: string | SansaPositionalAddress,
+  namespace: SansaPositionalResolveNamespace<TBinding>,
+  options?: SansaPositionalResolveOptions<TBinding>,
+): SansaPositionalResolveResult<TBinding>;
 export function parseQuery(input: string, options?: SansaQueryParseOptions): SansaQueryParseResult;
 export function parseQueryOrThrow(input: string, options?: SansaQueryParseOptions): SansaQuery;
 export function parseQueryExpression(input: string, options?: SansaQueryExpressionParseOptions): SansaQueryExpressionParseResult;

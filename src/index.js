@@ -1,3 +1,4 @@
+import { resolveLocalPositions, localRankText, validateLocalRanks } from './positional-resolve.js';
 export { evaluateAeonicCivilAnchor, evaluateAeonicCivilAnchorText, AEONIC_TEMPORAL_CIVIL_ANCHOR_PROFILE, AEONIC_TEMPORAL_CIVIL_ANCHOR_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-anchor.js';
 export { evaluateAeonicCivilClock, evaluateAeonicCivilClockText, AEONIC_TEMPORAL_CIVIL_CLOCK_PROFILE, AEONIC_TEMPORAL_CIVIL_CLOCK_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-clock.js';
 export { evaluateAeonicCivilDateTime, evaluateAeonicCivilDateTimeText, AEONIC_TEMPORAL_CIVIL_DATETIME_PROFILE, AEONIC_TEMPORAL_CIVIL_DATETIME_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-datetime.js';
@@ -100,8 +101,18 @@ export class SansaParseError extends Error {
 }
 
 export function parseAddress(input, options = {}) {
+  return parseAddressMode(input, options, false);
+}
+
+export function parsePositionalAddress(input, options = {}) {
+  return parseAddressMode(input, options, true);
+}
+
+function parseAddressMode(input, options, positional) {
   try {
-    const parser = new AddressParser(input, options);
+    if (positional && typeof input !== 'string') throw new PropertyAddressError('Expected address text');
+    if (positional && input.length > 131072) propertyLimit('addressCodeUnits', 131072);
+    const parser = new AddressParser(input, options, positional);
     const address = parser.parse();
     return { ok: true, address, warnings: parser.warnings };
   } catch (error) {
@@ -117,6 +128,43 @@ export function parseAddress(input, options = {}) {
       };
     }
     throw error;
+  }
+}
+
+function positionalText(address, options) {
+  if (astData(address, 'type') !== 'SansaPositionalAddress') throw new PropertyAddressError('Expected positional address AST');
+  const qualifierExpression = astData(address, 'qualifierExpression', true);
+  if (qualifierExpression != null && typeof qualifierExpression !== 'object') {
+    throw new PropertyAddressError('Expected a qualifier expression or null');
+  }
+  return renderPropertyAddress({
+    type: 'SansaAddress', root: astData(address, 'root'),
+    selectors: astData(address, 'steps'), qualifierExpression,
+  }, quotePayload, renderQualifierNumber,
+  step => localRankText(astData(step, 'direction'), astData(step, 'rank'), normalizeMaxPositionIndex(options.maxPositionIndex)));
+}
+
+export function renderPositionalAddress(address, options = {}) {
+  const parsed = parsePositionalAddress(positionalText(address, options), options);
+  if (!parsed.ok) {
+    const { code, message, index } = parsed.errors[0];
+    throw new SansaParseError(message, index, code);
+  }
+  return parsed.address.canonical;
+}
+
+export function resolvePositionalAddress(input, namespace, options = {}) {
+  try {
+    const source = typeof input === 'string' ? input : positionalText(input, options.parse ?? {});
+    const parsed = parsePositionalAddress(source, options.parse);
+    if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
+    return resolveLocalPositions(parsed.address, namespace, options, {
+      resolveRoot, matchesSemanticType, matchesRepresentationKind,
+      resolveOrdinary: () => resolveAddress(source, namespace, options),
+    });
+  } catch (error) {
+    if (!(error instanceof PropertyAddressError)) throw error;
+    return { ok: false, bindings: [], errors: [{ code: error.code, message: error.message }] };
   }
 }
 
@@ -3042,8 +3090,10 @@ export function resolveAddress(input, namespace, options = {}) {
     parsed = typeof input === 'string' ? parseAddress(input, options.parse)
       : hasPropertyAst(input) ? parseAddress(renderAddress(input), options.parse) : {ok:true,address:input};
   } catch (error) {
-    return {ok:false,bindings:[],errors:[resolveError('SANSA_RESOLVE_INVALID_ADDRESS','Invalid property address AST', undefined,
-      error instanceof PropertyAddressError ? {causeCode: error.code} : {})]};
+    const unsupported = error instanceof PropertyAddressError && error.code === 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR';
+    return {ok:false,bindings:[],errors:[resolveError(unsupported ? error.code : 'SANSA_RESOLVE_INVALID_ADDRESS',
+      unsupported ? error.message : 'Invalid property address AST', undefined,
+      error instanceof PropertyAddressError && !unsupported ? {causeCode: error.code} : {})]};
   }
   if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
   const hasIdentity = !(typeof input === 'string' && parsed.address.isExact)
@@ -4079,13 +4129,16 @@ function instructionLowerError(code, message, detail = {}) {
   };
 }
 
-function resolveRoot(root, namespace, options) {
+function resolveRoot(root, namespace, options, checkpoint) {
   if (!namespace || typeof namespace !== 'object') {
     return { ok: false, error: resolveError('SANSA_RESOLVE_EXPECTED_NAMESPACE', 'Expected SANSA resolve namespace') };
   }
 
   if (root.kind === 'contextual') {
-    const binding = options.contextualRoot ?? namespace.contextualRoot;
+    const preferredRoot = options.contextualRoot;
+    checkpoint?.();
+    const binding = preferredRoot ?? namespace.contextualRoot;
+    checkpoint?.();
     if (isBindingObject(binding)) return { ok: true, binding };
     return {
       ok: false,
@@ -4093,7 +4146,9 @@ function resolveRoot(root, namespace, options) {
     };
   }
 
-  const rootBinding = typeof namespace.root === 'function' ? namespace.root() : namespace.root;
+  const offeredRoot = namespace.root;
+  checkpoint?.();
+  const rootBinding = typeof offeredRoot === 'function' ? Reflect.apply(offeredRoot, namespace, []) : offeredRoot;
   if (rootBinding) return { ok: true, binding: rootBinding };
   return { ok: false, error: resolveError('SANSA_RESOLVE_MISSING_ROOT', 'SANSA resolve namespace does not expose a root binding') };
 }
@@ -7462,20 +7517,34 @@ function getBindingIndex(namespace, binding) {
   return Number.isInteger(binding.index) ? binding.index : undefined;
 }
 
-function matchesSemanticType(namespace, binding, expected) {
-  if (typeof namespace.semanticTypeMatches === 'function') return namespace.semanticTypeMatches(binding, expected) === true;
-  const actual = typeof namespace.semanticType === 'function'
-    ? namespace.semanticType(binding)
-    : binding.semanticType ?? binding.datatype;
+const semanticTypeFields = ['semanticType', 'datatype'];
+const representationKindFields = ['representationKind', 'kind', 'type'];
+
+function readFilterMetadata(namespace, binding, hook, fields, checkpoint) {
+  const read = namespace[hook];
+  checkpoint?.();
+  if (typeof read === 'function') return Reflect.apply(read, namespace, [binding]);
+  for (const field of fields) {
+    const value = binding[field];
+    checkpoint?.();
+    if (value != null) return value;
+  }
+}
+
+function matchesSemanticType(namespace, binding, expected, checkpoint) {
+  const matches = namespace.semanticTypeMatches;
+  checkpoint?.();
+  if (typeof matches === 'function') return Reflect.apply(matches, namespace, [binding, expected]) === true;
+  const actual = readFilterMetadata(namespace, binding, 'semanticType', semanticTypeFields, checkpoint);
   if (actual === expected) return true;
   return typeof actual === 'string' && datatypeBaseName(actual) === expected;
 }
 
-function matchesRepresentationKind(namespace, binding, expected) {
-  if (typeof namespace.representationKindMatches === 'function') return namespace.representationKindMatches(binding, expected) === true;
-  const actual = typeof namespace.representationKind === 'function'
-    ? namespace.representationKind(binding)
-    : binding.representationKind ?? binding.kind ?? binding.type;
+function matchesRepresentationKind(namespace, binding, expected, checkpoint) {
+  const matches = namespace.representationKindMatches;
+  checkpoint?.();
+  if (typeof matches === 'function') return Reflect.apply(matches, namespace, [binding, expected]) === true;
+  const actual = readFilterMetadata(namespace, binding, 'representationKind', representationKindFields, checkpoint);
   return typeof actual === 'string' && (actual === expected || lowerFirst(actual) === expected);
 }
 
@@ -7553,13 +7622,14 @@ function renderQualifierNumber(value) {
 }
 
 class AddressParser {
-  constructor(input, options = {}) {
+  constructor(input, options = {}, positional = false) {
     this.input = input;
+    this.positional = positional;
     this.options = options;
     this.index = 0;
     this.warnings = [];
     this.maxPositionIndex = normalizeMaxPositionIndex(options.maxPositionIndex);
-    this.propertySyntax = hasPropertySyntax(input);
+    this.propertySyntax = positional || hasPropertySyntax(input);
     this.propertyWork = 0;
   }
 
@@ -7573,10 +7643,12 @@ class AddressParser {
 
     const root = { type: 'root', kind: rootChar === '$' ? 'absolute' : 'contextual' };
     const selectors = [];
+    const selectorOffsets = this.positional ? [] : null;
     let qualifierExpression = null;
 
     while (!this.atEnd()) {
       const char = this.peek();
+      if (char !== ':') selectorOffsets?.push(this.index);
       if (this.propertySyntax && char !== ':' && selectors.length >= 256) propertyLimit('selectors', 256);
       if (char === '&') { selectors.push(this.parsePropertySelector()); continue; }
       if (char === ':') {
@@ -7615,6 +7687,15 @@ class AddressParser {
       qualifierExpression,
       isExact: selectors.every(isExactSelector),
     };
+    if (this.positional) {
+      validateLocalRanks(selectors, selectorOffsets);
+      return {
+        type: 'SansaPositionalAddress', root, steps: selectors, qualifierExpression,
+        isExact: address.isExact,
+        canonical: renderPropertyAddress(address, quotePayload, renderQualifierNumber,
+          step => localRankText(step.direction, step.rank, this.maxPositionIndex)),
+      };
+    }
     address.canonical = this.propertySyntax ? renderPropertyAddress(address, quotePayload, renderQualifierNumber) : renderLegacyAddress(address);
     return address;
   }
@@ -7624,9 +7705,26 @@ class AddressParser {
     const start = this.index;
     while (isIdentifierContinue(this.peek())) {
       this.index += 1;
-      if (this.index - start > 7) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
+      if (this.index - start > (this.positional ? 9 : 7)) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
     }
     const property = this.input.slice(start, this.index);
+    if (this.positional && ['first', 'last', 'fromFirst', 'fromLast'].includes(property)) {
+      const direction = property === 'last' || property === 'fromLast' ? 'last' : 'first';
+      if (property === 'first' || property === 'last') return { type: 'localRank', direction, rank: 1 };
+      this.consume('(');
+      const rankStart = this.index;
+      if (!/^[1-9]$/.test(this.peek())) this.fail('Expected a positive decimal rank', 'SANSA_POSITION_INVALID_RANK');
+      const maximum = String(Math.min(this.maxPositionIndex, SANSA_MAX_POSITION_INDEX) + 1);
+      while (isDigit(this.peek())) {
+        this.index++;
+        if (this.index - rankStart > maximum.length) this.fail('Local rank exceeds the configured ceiling', 'SANSA_POSITION_RANK_LIMIT_EXCEEDED', rankStart);
+      }
+      const raw = this.input.slice(rankStart, this.index);
+      if (raw.length === maximum.length && raw > maximum) this.fail('Local rank exceeds the configured ceiling', 'SANSA_POSITION_RANK_LIMIT_EXCEEDED', rankStart);
+      this.consume(')');
+      return { type: 'localRank', direction, rank: Number(raw) };
+    }
+
     if (!['key', 'tag'].includes(property)) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
     this.consume('(');
     if (isLayout(this.peek())) this.fail('Whitespace is not allowed inside a SANSA address', 'SANSA_UNEXPECTED_WHITESPACE');

@@ -43,11 +43,15 @@ function array(value) {
   return value;
 }
 export function hasPropertyAst(address) {
+  const denyRank = () => { throw new PropertyAddressError(
+    'Local ranks require positional Resolve', 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR'); };
+  if (data(address, 'type', true) === 'SansaPositionalAddress') denyRank();
   const selectors = data(address, 'selectors', true);
   if (!Array.isArray(selectors)) return false;
   for (let i = 0; i < selectors.length; i++) {
-    const selector = data(selectors, String(i));
-    if (data(selector, 'type') === 'propertyFilter') return true;
+    const type = data(data(selectors, String(i)), 'type');
+    if (type === 'localRank') denyRank();
+    if (type === 'propertyFilter') return true;
   }
   return false;
 }
@@ -62,7 +66,7 @@ function scalarCount(value, limit, kind) {
   return value;
 }
 // Bounded, iterative canonical rendering of plain caller data. Ignore caller flags.
-export function renderPropertyAddress(address, quote, number) {
+export function renderPropertyAddress(address, quote, number, rank) {
   if (data(address, 'type') !== 'SansaAddress') throw new PropertyAddressError('Invalid address type');
   const root = data(address, 'root');
   if (data(root, 'type') !== 'root' || !['absolute', 'contextual'].includes(data(root, 'kind'))) throw new PropertyAddressError('Invalid root');
@@ -112,6 +116,9 @@ export function renderPropertyAddress(address, quote, number) {
         if (!['key', 'tag'].includes(property)) throw new PropertyAddressError('Unknown property');
         emit('&' + property + '(' + quoted(scalarCount(data(s, 'value'), MAX_PAYLOAD, 'payloadScalars')) + ')'); break;
       }
+      case 'localRank':
+        if (rank) { emit(rank(s)); break; }
+        throw new PropertyAddressError('Unknown selector');
       default: throw new PropertyAddressError('Unknown selector');
     }
   }

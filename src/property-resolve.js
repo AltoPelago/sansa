@@ -29,13 +29,22 @@ function faultCode(error) {
 function diagnostic(code, selector, selectorIndex, extra = {}) {
   return {code, message: 'Property resolution failed', property: selector.property, selectorIndex, ...extra};
 }
-export function prepareProperties(namespace, selectors) {
-  let facet;
+export function prepareProperties(namespace, selectors, checkpoint) {
+  let facet, interruption;
+  const check = () => {
+    if (!checkpoint) return;
+    try { checkpoint(); }
+    catch (error) { interruption = { error }; throw error; }
+  };
   try {
     facet = namespace.properties;
+    check();
     const methods = {};
     const method = name => {
-      if (!Object.hasOwn(methods, name)) methods[name] = facet?.[name];
+      if (!Object.hasOwn(methods, name)) {
+        methods[name] = facet?.[name];
+        check();
+      }
       return methods[name];
     };
     for (let selectorIndex = 0; selectorIndex < selectors.length; selectorIndex++) {
@@ -49,6 +58,7 @@ export function prepareProperties(namespace, selectors) {
     // no metadata reads and later callbacks cannot silently remove the contract.
     return {facet, methods};
   } catch (error) {
+    if (interruption) throw interruption.error;
     const index = selectors.findIndex(s => s.type === 'propertyFilter');
     return {error: diagnostic(faultCode(error), selectors[index], index)};
   }
@@ -65,9 +75,16 @@ function scalar(value) {
 export function propertyContext(scopeRoot, evaluationRoot) {
   return Object.freeze({scopeRoot, evaluationRoot});
 }
-export function selectProperty(binding, context, prepared, selector, selectorIndex, budget) {
+export function selectProperty(binding, context, prepared, selector, selectorIndex, budget, checkpoint) {
   const {facet, methods} = prepared;
-  const call = (name, candidate, ctx) => methods[name].call(facet, candidate, ctx);
+  let interruption;
+  const call = (name, candidate, ctx) => {
+    if (checkpoint) {
+      try { checkpoint(); }
+      catch (error) { interruption = { error }; throw error; }
+    }
+    return Reflect.apply(methods[name], facet, [candidate, ctx]);
+  };
   const charge = () => {
     if (budget.inspected >= budget.limit) throw new PropertyFailure('SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED');
     budget.inspected++;
@@ -92,6 +109,7 @@ export function selectProperty(binding, context, prepared, selector, selectorInd
     if (tag === undefined) invalid();
     return {match: tag === selector.value};
   } catch (error) {
+    if (interruption) throw interruption.error;
     const code = faultCode(error);
     return {error: diagnostic(code, selector, selectorIndex, code === 'SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED' ? {budget: 'maxPropertyInspections', limit: budget.limit, observed: budget.limit + 1} : {})};
   }

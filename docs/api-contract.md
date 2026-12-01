@@ -427,6 +427,59 @@ Resolve invariants:
 - An exact expression must not produce more than one binding; multiplicity violations fail with `SANSA_RESOLVE_EXACT_MULTIPLICITY_VIOLATION`.
 - Resolve evaluates admitted selector filters, including opted-in property suffixes, but performs no Query expression/value evaluation, projection, sorting, slicing, aggregation, or mutation.
 
+## Experimental standalone positional Resolve
+
+`parsePositionalAddress`, `renderPositionalAddress`, and
+`resolvePositionalAddress` expose the read-only pilot. The legacy parser,
+Resolve, Query, and target consumers retain their existing admission rules.
+The pilot produces a distinct address type. Local ranks make the expression
+non-exact.
+
+```js
+resolvePositionalAddress('$.catalog.*&tag("category").*&tag("product")&last', {
+  root,
+  properties,
+  positionTraversal: {
+    ordered: true,
+    children(binding) { return binding.orderedChildren; },
+  },
+});
+```
+
+The example uses ordered child views already held by the host. The facet
+opts the host into cooperative, bounded iteration. Its `children` hook must
+offer one opaque binding per advance and release iterator resources on close.
+The evaluator reads each admitted iterator value once. A host can also supply
+bounded single-result `member` and `position` hooks and `name` and `index`
+metadata hooks inside the facet. Rank-bearing traversal uses this facet, and
+property access uses the namespace's authoritative `properties` facet.
+
+Supported navigation covers named members, zero-based indexed children and
+ranges, and direct or recursive expansion. A recursive group needs a new
+navigation stage before it can take a rank. Parent, attribute/local-space,
+identity, and name-pattern navigation are outside this pilot's bounded
+adapter contract. Those forms still use their existing rules in ordinary
+Resolve.
+
+Each completed navigation produces one ordered group per incoming
+occurrence. Apply the filters before the group's local rank. Ranks are
+one-based through 1,000,000, with the existing configured index ceiling
+applied to rank minus one. Out-of-range ranks contribute an empty branch.
+
+The pilot defaults are 10,000 candidate inspections, 1,000 groups, and
+8,192 live retained bindings. These are separate from existing
+`maxBindings` and property inspection accounting. Supply
+`maxPositionCandidates`, `maxPositionGroups`, or
+`maxPositionBufferedBindings` to set a finite allowance from zero through
+1,000,000. Supply `shouldCancel` for synchronous cooperative cancellation.
+The pilot validates its options and checks cancellation before acquiring the
+root. A rank-free expression then uses ordinary Resolve. Candidate, group,
+live-buffer, and in-flight cancellation checks apply during rank-bearing
+traversal. If a host getter signals cancellation, the evaluator stops before
+the dependent callback or metadata read. A failed or cancelled call returns
+an empty binding set. Position selection runs after completing navigation
+and filtering, so a front rank cannot hide a preceding limit or failure.
+
 ## Experimental Mutate API
 
 `planMutation` accepts a structured mutation request, a namespace adapter, and optional resolve options. It returns an immutable mutation plan or explicit planning diagnostics:
