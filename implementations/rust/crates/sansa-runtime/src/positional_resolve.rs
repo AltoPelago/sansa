@@ -50,8 +50,9 @@ pub trait PositionMetadata<B> {
 
 /// A snapshot of the namespace's authorized ordered traversal callbacks.
 ///
-/// Without a direct lookup, the resolver scans ordered children. A snapshot
+/// Without a direct lookup, the resolver uses ordered children. A snapshot
 /// without metadata exposes unnamed children indexed by their cursor ordinals.
+/// Ordinal-only scans stop at the requested index or inclusive range end.
 pub struct PositionTraversal<'a, B> {
     pub children: Option<&'a dyn OrderedChildren<B>>,
     pub member: Option<&'a dyn PositionMember<B>>,
@@ -602,6 +603,11 @@ fn navigate<B>(
         return Ok(());
     }
 
+    let ordinal_only = hooks.metadata.is_none();
+    if ordinal_only && matches!(selector, Selector::Member { .. }) {
+        return Ok(());
+    }
+
     if let Selector::PositionRange {
         start: Some(start),
         end: Some(end),
@@ -629,13 +635,17 @@ fn navigate<B>(
                 }
             }
             Selector::Position { index } => {
-                let explicit = read_index(hooks, &binding, state)?;
-                if explicit == Some(*index) {
+                let matched = if ordinal_only {
+                    ordinal == *index
+                } else {
+                    read_index(hooks, &binding, state)? == Some(*index)
+                };
+                if matched {
                     output.push(binding, state)?;
                     state.retained -= usize::from(fallback.is_some());
                     return Ok(());
                 }
-                if ordinal == *index {
+                if !ordinal_only && ordinal == *index {
                     state.retain()?;
                     fallback = Some(binding);
                 }
@@ -644,6 +654,9 @@ fn navigate<B>(
                 let index = read_index(hooks, &binding, state)?.unwrap_or(ordinal);
                 if index >= start.unwrap_or(0) && end.is_none_or(|end| index <= end) {
                     output.push(binding, state)?;
+                }
+                if ordinal_only && *end == Some(ordinal) {
+                    return Ok(());
                 }
             }
             Selector::DirectExpansion => output.push(binding, state)?,

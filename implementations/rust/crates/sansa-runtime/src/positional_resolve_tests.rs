@@ -28,6 +28,7 @@ struct Snapshot {
     missing_root: bool,
     no_traversal: bool,
     no_children: bool,
+    no_metadata: bool,
     direct_lookups: bool,
     fail_at_offer: Option<usize>,
     cancel_at: Option<&'static str>,
@@ -194,7 +195,7 @@ impl PositionalNamespace for Snapshot {
             children: (!self.no_children).then_some(self),
             member: self.direct_lookups.then_some(self),
             position: self.direct_lookups.then_some(self),
-            metadata: Some(self),
+            metadata: (!self.no_metadata).then_some(self),
         }))
     }
 }
@@ -622,4 +623,44 @@ fn prepared_ast_uses_its_own_index_admission_and_contextual_root() {
     let output = resolve_parsed_positional_address(&parsed.address, &snapshot, &options);
     assert!(output.is_ok());
     assert!(output.bindings.is_empty());
+}
+
+#[test]
+fn ordinal_only_navigation_stops_when_the_selection_is_decided() {
+    for children in [&[1usize; 32][..], &[1usize; 96][..]] {
+        for address in ["$[0]&first", "$[0..0]&first", "$[..0]&first"] {
+            let snapshot = Snapshot {
+                nodes: vec![
+                    Node {
+                        children,
+                        ..Node::default()
+                    },
+                    Node::default(),
+                ],
+                no_metadata: true,
+                ..Snapshot::default()
+            };
+            let options = PositionalResolveOptions {
+                max_position_candidates: 1,
+                max_position_buffered_bindings: 2,
+                ..PositionalResolveOptions::default()
+            };
+            let output = resolve(&snapshot, address, &options);
+            assert_eq!(output.bindings, [1], "{address}: {output:?}");
+            assert_eq!(snapshot.offers.get(), 1);
+            assert_eq!(snapshot.closes.get(), 1);
+        }
+    }
+
+    let snapshot = Snapshot {
+        no_metadata: true,
+        ..Snapshot::fixture()
+    };
+    let options = PositionalResolveOptions {
+        max_position_candidates: 0,
+        ..PositionalResolveOptions::default()
+    };
+    let output = resolve(&snapshot, "$.dup&first", &options);
+    assert!(output.is_ok() && output.bindings.is_empty());
+    assert_eq!(snapshot.views.get(), 0);
 }
