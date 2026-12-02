@@ -29,6 +29,7 @@ struct Snapshot {
     no_traversal: bool,
     no_children: bool,
     no_metadata: bool,
+    checked_comparisons: bool,
     direct_lookups: bool,
     fail_at_offer: Option<usize>,
     cancel_at: Option<&'static str>,
@@ -154,7 +155,17 @@ impl PositionIndex<usize> for Snapshot {
 
 impl PositionMetadata<usize> for Snapshot {
     fn name(&self, binding: &usize) -> PositionAdapterResult<Option<String>> {
+        assert!(
+            !self.checked_comparisons,
+            "no owned name read for a checked comparison"
+        );
         Ok(self.nodes[*binding].name.map(str::to_owned))
+    }
+    fn matches_name(&self, binding: &usize, expected: &str) -> PositionAdapterResult<bool> {
+        if self.checked_comparisons {
+            return Ok(self.nodes[*binding].name == Some(expected));
+        }
+        PositionMetadata::name(self, binding).map(|name| name.as_deref() == Some(expected))
     }
     fn index(&self, binding: &usize) -> PositionAdapterResult<Option<usize>> {
         bump(&self.index_reads);
@@ -270,7 +281,23 @@ impl PropertyAccess for Snapshot {
         binding: &usize,
         _: &PropertyAccessContext<'_, usize>,
     ) -> Result<Option<String>, PropertyAccessError> {
+        assert!(
+            !self.checked_comparisons,
+            "no owned key read for a checked comparison"
+        );
         Ok(self.nodes[*binding].name.map(str::to_owned))
+    }
+    fn matches_key(
+        &self,
+        binding: &usize,
+        context: &PropertyAccessContext<'_, usize>,
+        expected: &str,
+    ) -> Result<bool, PropertyAccessError> {
+        if self.checked_comparisons {
+            return Ok(self.nodes[*binding].name == Some(expected));
+        }
+        self.key(binding, context)
+            .map(|key| key.as_deref() == Some(expected))
     }
     fn node_kind(
         &self,
@@ -290,8 +317,30 @@ impl PropertyAccess for Snapshot {
         binding: &usize,
         _: &PropertyAccessContext<'_, usize>,
     ) -> Result<Option<String>, PropertyAccessError> {
+        assert!(
+            !self.checked_comparisons,
+            "no owned tag read for a checked comparison"
+        );
         bump(&self.tags);
         Ok(self.nodes[*binding].tag.map(str::to_owned))
+    }
+    fn matches_node_tag(
+        &self,
+        binding: &usize,
+        context: &PropertyAccessContext<'_, usize>,
+        expected: &str,
+    ) -> Result<bool, PropertyAccessError> {
+        if self.checked_comparisons {
+            bump(&self.tags);
+            self.signal("tag_comparison");
+            return self.nodes[*binding]
+                .tag
+                .map(|tag| tag == expected)
+                .ok_or(PropertyAccessError::InvalidMetadata);
+        }
+        self.node_tag(binding, context)?
+            .map(|tag| tag == expected)
+            .ok_or(PropertyAccessError::InvalidMetadata)
     }
 }
 
@@ -663,4 +712,35 @@ fn ordinal_only_navigation_stops_when_the_selection_is_decided() {
     let output = resolve(&snapshot, "$.dup&first", &options);
     assert!(output.is_ok() && output.bindings.is_empty());
     assert_eq!(snapshot.views.get(), 0);
+}
+
+#[test]
+fn ranked_comparisons_can_skip_owned_metadata_and_observe_cancellation() {
+    let snapshot = Snapshot {
+        checked_comparisons: true,
+        ..Snapshot::fixture()
+    };
+    let options = PositionalResolveOptions::default();
+    let output = resolve(
+        &snapshot,
+        r#"$.catalog&key("catalog").*&tag("category")&first"#,
+        &options,
+    );
+    assert_eq!(output.bindings, [2]);
+    assert_eq!(snapshot.scope_reads.get(), 5);
+    assert_eq!(snapshot.tags.get(), 4);
+
+    let snapshot = Snapshot {
+        checked_comparisons: true,
+        cancel_at: Some("tag_comparison"),
+        ..Snapshot::fixture()
+    };
+    let cancel = || snapshot.cancelled.get();
+    let options = PositionalResolveOptions {
+        should_cancel: Some(&cancel),
+        ..PositionalResolveOptions::default()
+    };
+    let output = resolve(&snapshot, r#"$.catalog.*&tag("category")&first"#, &options);
+    failure(&output, "SANSA_RESOLVE_POSITION_CANCELLED", Some(2));
+    assert_eq!(snapshot.tags.get(), 1);
 }

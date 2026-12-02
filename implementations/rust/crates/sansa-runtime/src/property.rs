@@ -50,6 +50,17 @@ pub trait PropertyAccess {
     ) -> Result<Option<String>, PropertyAccessError> {
         Ok(None)
     }
+    /// Compare the incoming key after scope authorization and root hiding.
+    /// Adapters with borrowed metadata can compare it without copying.
+    fn matches_key(
+        &self,
+        binding: &Self::Binding,
+        context: &PropertyAccessContext<'_, Self::Binding>,
+        expected: &str,
+    ) -> Result<bool, PropertyAccessError> {
+        self.key(binding, context)
+            .map(|key| key.as_deref() == Some(expected))
+    }
     fn node_kind(
         &self,
         _binding: &Self::Binding,
@@ -63,6 +74,19 @@ pub trait PropertyAccess {
         _context: &PropertyAccessContext<'_, Self::Binding>,
     ) -> Result<Option<String>, PropertyAccessError> {
         Ok(None)
+    }
+
+    /// Compare the intrinsic tag after confirming that this binding is a
+    /// NodeLiteral. A missing tag is invalid metadata; an empty tag is valid.
+    fn matches_node_tag(
+        &self,
+        binding: &Self::Binding,
+        context: &PropertyAccessContext<'_, Self::Binding>,
+        expected: &str,
+    ) -> Result<bool, PropertyAccessError> {
+        let tag = self.node_tag(binding, context)?;
+        let tag = tag.ok_or(PropertyAccessError::InvalidMetadata)?;
+        Ok(tag == expected)
     }
 }
 
@@ -195,11 +219,9 @@ impl<'a, B: Clone + Eq> PropertyInspection<'a, B> {
                 return Ok(false);
             }
             checkpoint()?;
-            let key = facet.key(binding, context);
+            let matched = facet.matches_key(binding, context, value);
             checkpoint()?;
-            return key
-                .map(|v| v.as_deref() == Some(value))
-                .map_err(|e| fault(e, property, index));
+            return matched.map_err(|e| fault(e, property, index));
         }
         checkpoint()?;
         let kind = facet.node_kind(binding, context);
@@ -207,11 +229,8 @@ impl<'a, B: Clone + Eq> PropertyInspection<'a, B> {
         if kind.map_err(|e| fault(e, property, index))? != PropertyNodeKind::NodeLiteral {
             return Ok(false);
         }
-        let tag = facet.node_tag(binding, context);
+        let matched = facet.matches_node_tag(binding, context, value);
         checkpoint()?;
-        let tag = tag
-            .map_err(|e| fault(e, property, index))?
-            .ok_or_else(|| fault(PropertyAccessError::InvalidMetadata, property, index))?;
-        Ok(tag == value)
+        matched.map_err(|e| fault(e, property, index))
     }
 }
