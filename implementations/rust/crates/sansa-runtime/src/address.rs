@@ -45,6 +45,87 @@ pub struct Address {
     pub canonical: String,
 }
 
+/// Which end of an ordered group a local rank counts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RankDirection {
+    First,
+    Last,
+}
+
+impl RankDirection {
+    fn suffix(self, rank: usize) -> &'static str {
+        match (self, rank) {
+            (Self::First, 1) => "&first",
+            (Self::Last, 1) => "&last",
+            (Self::First, _) => "&fromFirst",
+            (Self::Last, _) => "&fromLast",
+        }
+    }
+}
+
+/// An ordinary selector or a one-based local rank.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PositionalStep {
+    Selector(Selector),
+    LocalRank {
+        direction: RankDirection,
+        rank: usize,
+    },
+}
+
+/// An opt-in Addressing expression validated by the positional parser.
+///
+/// Its data is read-only and cannot be used as a legacy [`Address`].
+pub struct PositionalAddress {
+    root: Root,
+    steps: Vec<PositionalStep>,
+    qualifier_start: Option<usize>,
+    canonical: String,
+}
+
+impl PositionalAddress {
+    #[must_use]
+    pub fn root(&self) -> Root {
+        self.root
+    }
+
+    #[must_use]
+    pub fn steps(&self) -> &[PositionalStep] {
+        &self.steps
+    }
+
+    /// Borrow the validated, canonical qualifier text after the colon.
+    #[must_use]
+    pub fn qualifier_text(&self) -> Option<&str> {
+        self.qualifier_start.map(|start| &self.canonical[start..])
+    }
+
+    #[must_use]
+    pub fn is_exact(&self) -> bool {
+        self.steps.iter().all(|step| match step {
+            PositionalStep::Selector(selector) => is_exact_selector(selector),
+            PositionalStep::LocalRank { .. } => false,
+        })
+    }
+}
+
+impl std::fmt::Debug for PositionalAddress {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Canonical text represents qualifiers without recursively formatting them.
+        formatter
+            .debug_tuple("PositionalAddress")
+            .field(&self.canonical)
+            .finish()
+    }
+}
+
+/// Parsed positional address together with any ordinary index warnings.
+#[derive(Debug)]
+pub struct PositionalParseOutput {
+    pub address: PositionalAddress,
+    pub warnings: Vec<ParseWarning>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Root {
     Absolute,
@@ -180,80 +261,188 @@ pub fn parse_address_with_options(
     Parser::new(input, options).parse()
 }
 
-#[must_use]
-pub fn render_address(address: &Address) -> String {
-    let mut output = match address.root {
-        Root::Absolute => String::from("$"),
-        Root::Contextual => String::from("?"),
-    };
-    for selector in &address.selectors {
-        match selector {
-            Selector::PropertyFilter { property, value } => {
-                output.push('&');
-                output.push_str(property.as_str());
-                output.push('(');
-                output.push_str(&quote(value));
-                output.push(')');
-            }
-            Selector::ChildIdentity { identity } => {
-                output.push_str(".\\");
-                output.push_str(identity);
-                output.push('\\');
-            }
-            Selector::Member { name, .. } if is_identifier(name) => {
-                output.push('.');
-                output.push_str(name);
-            }
-            Selector::Member { name, .. } => {
-                output.push_str(".[");
-                output.push_str(&quote(name));
-                output.push(']');
-            }
-            Selector::Position { index } => {
-                output.push('[');
-                output.push_str(&index.to_string());
-                output.push(']');
-            }
-            Selector::PositionRange { start, end } => {
-                output.push('[');
-                if let Some(value) = start {
-                    output.push_str(&value.to_string());
+/// Parse an opt-in local-rank expression with portable index limits.
+///
+/// This API prepares addressing syntax only. It does not resolve bindings or
+/// grant any traversal capability. Error and warning offsets are UTF-8 bytes.
+pub fn parse_positional_address(input: &str) -> Result<PositionalAddress, ParseError> {
+    parse_positional_address_with_options(input, ParseOptions::default())
+        .map(|output| output.address)
+}
+
+/// Parse an opt-in expression with explicit ordinary index limits.
+///
+/// A local rank must be in `1..=1_000_000` and its rank minus one must also be
+/// within [`ParseOptions::max_position_index`]. Only ordinary indexes can
+/// exceed the portable limit with a warning. Preparation uses the positional
+/// pilot's source, selector, property argument, and canonical text bounds.
+pub fn parse_positional_address_with_options(
+    input: &str,
+    options: ParseOptions,
+) -> Result<PositionalParseOutput, ParseError> {
+    const MAX_SOURCE_CODE_UNITS: usize = 131_072;
+    if input.len() > MAX_SOURCE_CODE_UNITS
+        && input.encode_utf16().take(MAX_SOURCE_CODE_UNITS + 1).count() > MAX_SOURCE_CODE_UNITS
+    {
+        return Err(property_limit("addressCodeUnits", MAX_SOURCE_CODE_UNITS, 0));
+    }
+
+    let mut parser = Parser::new(input, options);
+    parser.properties = true;
+    let mut group = Group::Rankable;
+    let mut combination_error = None;
+    let AddressParts {
+        root,
+        steps,
+        qualifier_expression,
+    } = parser.parse_parts(|parser| {
+        let index = parser.index;
+        let step = parser.parse_positional_step()?;
+        // Complete lexical parsing before reporting invalid rank combinations.
+        if combination_error.is_none() {
+            combination_error = group.accept(&step, index).err();
+        }
+        Ok(step)
+    })?;
+    if let Some(error) = combination_error {
+        return Err(error);
+    }
+
+    canonical_bound(
+        steps.iter().map(|step| match step {
+            PositionalStep::Selector(selector) => selector_canonical_scalars(selector),
+            PositionalStep::LocalRank { direction, rank } => {
+                let suffix = direction.suffix(*rank).len();
+                if *rank == 1 {
+                    suffix
+                } else {
+                    suffix + 2 + rank.to_string().len()
                 }
-                output.push_str("..");
-                if let Some(value) = end {
-                    output.push_str(&value.to_string());
+            }
+        }),
+        qualifier_expression.as_ref(),
+        parser.index,
+    )?;
+
+    let mut canonical = render_root(root);
+    for step in &steps {
+        match step {
+            PositionalStep::Selector(selector) => render_selector(selector, &mut canonical),
+            PositionalStep::LocalRank { direction, rank } => {
+                canonical.push_str(direction.suffix(*rank));
+                if *rank != 1 {
+                    canonical.push('(');
+                    canonical.push_str(&rank.to_string());
+                    canonical.push(')');
                 }
-                output.push(']');
-            }
-            Selector::Parent => output.push_str(".^"),
-            Selector::AttributeSpace => output.push_str(".@"),
-            Selector::LocalSpace { name } => {
-                output.push_str(".<");
-                output.push_str(&quote(name));
-                output.push('>');
-            }
-            Selector::DirectExpansion => output.push_str(".*"),
-            Selector::DescendantExpansion => output.push_str(".**"),
-            Selector::NamePattern { pattern } => {
-                output.push_str(".(");
-                output.push_str(&quote(pattern));
-                output.push(')');
-            }
-            Selector::SemanticTypeFilter { name } => {
-                output.push('#');
-                output.push_str(name);
-            }
-            Selector::RepresentationKindFilter { name } => {
-                output.push('%');
-                output.push_str(name);
             }
         }
     }
-    if let Some(expression) = &address.qualifier_expression {
+    let qualifier_start = qualifier_expression.as_ref().map(|_| canonical.len() + 1);
+    render_qualifier_suffix(qualifier_expression.as_ref(), &mut canonical);
+    Ok(PositionalParseOutput {
+        address: PositionalAddress {
+            root,
+            steps,
+            qualifier_start,
+            canonical,
+        },
+        warnings: parser.warnings,
+    })
+}
+
+/// Borrow the validated canonical text of a positional address.
+#[must_use]
+pub fn render_positional_address(address: &PositionalAddress) -> &str {
+    &address.canonical
+}
+
+#[must_use]
+pub fn render_address(address: &Address) -> String {
+    let mut output = render_root(address.root);
+    for selector in &address.selectors {
+        render_selector(selector, &mut output);
+    }
+    render_qualifier_suffix(address.qualifier_expression.as_ref(), &mut output);
+    output
+}
+
+fn render_root(root: Root) -> String {
+    String::from(match root {
+        Root::Absolute => "$",
+        Root::Contextual => "?",
+    })
+}
+
+fn render_selector(selector: &Selector, output: &mut String) {
+    match selector {
+        Selector::PropertyFilter { property, value } => {
+            output.push('&');
+            output.push_str(property.as_str());
+            output.push('(');
+            output.push_str(&quote(value));
+            output.push(')');
+        }
+        Selector::ChildIdentity { identity } => {
+            output.push_str(".\\");
+            output.push_str(identity);
+            output.push('\\');
+        }
+        Selector::Member { name, .. } if is_identifier(name) => {
+            output.push('.');
+            output.push_str(name);
+        }
+        Selector::Member { name, .. } => {
+            output.push_str(".[");
+            output.push_str(&quote(name));
+            output.push(']');
+        }
+        Selector::Position { index } => {
+            output.push('[');
+            output.push_str(&index.to_string());
+            output.push(']');
+        }
+        Selector::PositionRange { start, end } => {
+            output.push('[');
+            if let Some(value) = start {
+                output.push_str(&value.to_string());
+            }
+            output.push_str("..");
+            if let Some(value) = end {
+                output.push_str(&value.to_string());
+            }
+            output.push(']');
+        }
+        Selector::Parent => output.push_str(".^"),
+        Selector::AttributeSpace => output.push_str(".@"),
+        Selector::LocalSpace { name } => {
+            output.push_str(".<");
+            output.push_str(&quote(name));
+            output.push('>');
+        }
+        Selector::DirectExpansion => output.push_str(".*"),
+        Selector::DescendantExpansion => output.push_str(".**"),
+        Selector::NamePattern { pattern } => {
+            output.push_str(".(");
+            output.push_str(&quote(pattern));
+            output.push(')');
+        }
+        Selector::SemanticTypeFilter { name } => {
+            output.push('#');
+            output.push_str(name);
+        }
+        Selector::RepresentationKindFilter { name } => {
+            output.push('%');
+            output.push_str(name);
+        }
+    }
+}
+
+fn render_qualifier_suffix(expression: Option<&QualifierExpression>, output: &mut String) {
+    if let Some(expression) = expression {
         output.push(':');
         output.push_str(&render_qualifier_expression(expression));
     }
-    output
 }
 
 #[must_use]
@@ -326,6 +515,55 @@ impl Drop for QualifierTerm {
     }
 }
 
+enum Group {
+    Rankable,
+    Ranked,
+    Recursive,
+}
+
+impl Group {
+    fn accept(&mut self, step: &PositionalStep, index: usize) -> Result<(), ParseError> {
+        let reason = match step {
+            PositionalStep::LocalRank { .. } if matches!(self, Self::Rankable) => {
+                *self = Self::Ranked;
+                return Ok(());
+            }
+            PositionalStep::LocalRank { .. } => {
+                "A local group admits one rank and cannot rank a direct recursive expansion"
+            }
+            PositionalStep::Selector(
+                Selector::PropertyFilter { .. }
+                | Selector::SemanticTypeFilter { .. }
+                | Selector::RepresentationKindFilter { .. },
+            ) => {
+                if !matches!(self, Self::Ranked) {
+                    return Ok(());
+                }
+                "Filters must precede the local rank"
+            }
+            PositionalStep::Selector(selector) => {
+                *self = if matches!(selector, Selector::DescendantExpansion) {
+                    Self::Recursive
+                } else {
+                    Self::Rankable
+                };
+                return Ok(());
+            }
+        };
+        Err(ParseError::new(
+            reason,
+            index,
+            "SANSA_POSITION_INVALID_COMBINATION",
+        ))
+    }
+}
+
+struct AddressParts<S> {
+    root: Root,
+    steps: Vec<S>,
+    qualifier_expression: Option<QualifierExpression>,
+}
+
 struct Parser<'a> {
     input: &'a str,
     index: usize,
@@ -348,78 +586,15 @@ impl<'a> Parser<'a> {
     }
 
     fn parse(&mut self) -> Result<ParseOutput, ParseError> {
-        let root = match self.peek() {
-            Some('$') => Root::Absolute,
-            Some('?') => Root::Contextual,
-            None => return self.fail("Expected SANSA address root", "SANSA_EMPTY_ADDRESS"),
-            Some(_) => {
-                return self.fail(
-                    "Expected SANSA address root '$' or '?'",
-                    "SANSA_EXPECTED_ROOT",
-                );
-            }
-        };
-        self.advance();
-        let mut selectors = Vec::new();
-        let mut qualifier_expression = None;
-        while !self.at_end() {
-            if self.properties && self.peek() != Some(':') && selectors.len() >= 256 {
-                return Err(property_limit("selectors", 256, self.index));
-            }
-            match self.peek() {
-                Some('&') => selectors.push(self.parse_property()?),
-                Some(':') => {
-                    self.advance();
-                    if self.at_end() {
-                        return self
-                            .fail("Expected qualifier expression", "SANSA_EXPECTED_QUALIFIER");
-                    }
-                    qualifier_expression = Some(if self.properties {
-                        self.parse_property_qualifiers()?
-                    } else {
-                        self.parse_qualifier_expression()?
-                    });
-                    break;
-                }
-                Some('.') => selectors.push(self.parse_dot_selector()?),
-                Some('[') => selectors.push(self.parse_position_selector()?),
-                Some('#') => {
-                    self.advance();
-                    selectors.push(Selector::SemanticTypeFilter {
-                        name: self.parse_identifier("semantic type filter")?,
-                    });
-                }
-                Some('%') => {
-                    self.advance();
-                    selectors.push(Selector::RepresentationKindFilter {
-                        name: self.parse_identifier("representation kind filter")?,
-                    });
-                }
-                Some(ch) if is_layout(ch) => {
-                    return self.fail(
-                        "Whitespace is not allowed inside a SANSA address",
-                        "SANSA_UNEXPECTED_WHITESPACE",
-                    );
-                }
-                Some(ch) => {
-                    return self.fail(
-                        format!("Unexpected character '{ch}'"),
-                        "SANSA_UNEXPECTED_CHARACTER",
-                    );
-                }
-                None => break,
-            }
-        }
-        if let Some(ch) = self.peek() {
-            return self.fail(
-                format!("Unexpected trailing character '{ch}'"),
-                "SANSA_TRAILING_INPUT",
-            );
-        }
-        let is_exact = selectors.iter().all(is_exact_selector);
+        let AddressParts {
+            root,
+            steps,
+            qualifier_expression,
+        } = self.parse_parts(Self::parse_selector)?;
+        let is_exact = steps.iter().all(is_exact_selector);
         let mut address = Address {
             root,
-            selectors,
+            selectors: steps,
             qualifier_expression,
             is_exact,
             canonical: String::new(),
@@ -434,6 +609,134 @@ impl<'a> Parser<'a> {
         })
     }
 
+    fn parse_parts<S>(
+        &mut self,
+        mut parse_step: impl FnMut(&mut Self) -> Result<S, ParseError>,
+    ) -> Result<AddressParts<S>, ParseError> {
+        let root = match self.peek() {
+            Some('$') => Root::Absolute,
+            Some('?') => Root::Contextual,
+            None => return self.fail("Expected SANSA address root", "SANSA_EMPTY_ADDRESS"),
+            Some(_) => {
+                return self.fail(
+                    "Expected SANSA address root '$' or '?'",
+                    "SANSA_EXPECTED_ROOT",
+                );
+            }
+        };
+        self.advance();
+        let mut steps = Vec::new();
+        while !self.at_end() && self.peek() != Some(':') {
+            if self.properties && steps.len() >= 256 {
+                return Err(property_limit("selectors", 256, self.index));
+            }
+            steps.push(parse_step(self)?);
+        }
+        let qualifier_expression = if self.match_char(':') {
+            if self.at_end() {
+                return self.fail("Expected qualifier expression", "SANSA_EXPECTED_QUALIFIER");
+            }
+            Some(if self.properties {
+                self.parse_property_qualifiers()?
+            } else {
+                self.parse_qualifier_expression()?
+            })
+        } else {
+            None
+        };
+        if let Some(ch) = self.peek() {
+            return self.fail(
+                format!("Unexpected trailing character '{ch}'"),
+                "SANSA_TRAILING_INPUT",
+            );
+        }
+        Ok(AddressParts {
+            root,
+            steps,
+            qualifier_expression,
+        })
+    }
+
+    fn parse_selector(&mut self) -> Result<Selector, ParseError> {
+        match self.peek() {
+            Some('&') => {
+                let property = self.parse_property_name(None)?;
+                self.parse_property(property)
+            }
+            Some('.') => self.parse_dot_selector(),
+            Some('[') => self.parse_position_selector(),
+            Some('#') => {
+                self.advance();
+                Ok(Selector::SemanticTypeFilter {
+                    name: self.parse_identifier("semantic type filter")?,
+                })
+            }
+            Some('%') => {
+                self.advance();
+                Ok(Selector::RepresentationKindFilter {
+                    name: self.parse_identifier("representation kind filter")?,
+                })
+            }
+            Some(ch) if is_layout(ch) => self.fail(
+                "Whitespace is not allowed inside a SANSA address",
+                "SANSA_UNEXPECTED_WHITESPACE",
+            ),
+            Some(ch) => self.fail(
+                format!("Unexpected character '{ch}'"),
+                "SANSA_UNEXPECTED_CHARACTER",
+            ),
+            None => unreachable!("selector parsing starts at a nonempty suffix"),
+        }
+    }
+
+    fn parse_positional_step(&mut self) -> Result<PositionalStep, ParseError> {
+        if self.peek() != Some('&') {
+            return self.parse_selector().map(PositionalStep::Selector);
+        }
+
+        let name = self.parse_property_name(Some("fromFirst".len()))?;
+        let (direction, parameterized) = match name {
+            "first" => (RankDirection::First, false),
+            "last" => (RankDirection::Last, false),
+            "fromFirst" => (RankDirection::First, true),
+            "fromLast" => (RankDirection::Last, true),
+            _ => return self.parse_property(name).map(PositionalStep::Selector),
+        };
+        let rank = if parameterized {
+            self.parse_local_rank()?
+        } else {
+            1
+        };
+        Ok(PositionalStep::LocalRank { direction, rank })
+    }
+
+    fn parse_local_rank(&mut self) -> Result<usize, ParseError> {
+        self.consume('(')?;
+        let start = self.index;
+        if !matches!(self.peek(), Some('1'..='9')) {
+            return self.fail(
+                "Expected a positive decimal rank",
+                "SANSA_POSITION_INVALID_RANK",
+            );
+        }
+        let maximum = self.options.max_position_index.min(MAX_POSITION_INDEX) + 1;
+        let mut rank = 0;
+        while let Some(digit @ b'0'..=b'9') = self.input.as_bytes().get(self.index).copied() {
+            // The previous value never exceeds the portable ceiling.
+            rank = rank * 10 + usize::from(digit - b'0');
+            if rank > maximum {
+                return Err(ParseError::new(
+                    "Local rank exceeds the configured ceiling",
+                    start,
+                    "SANSA_POSITION_RANK_LIMIT_EXCEEDED",
+                ));
+            }
+            self.index += 1;
+        }
+        self.consume(')')?;
+        Ok(rank)
+    }
+
     fn charge_property(&mut self, count: usize) -> Result<(), ParseError> {
         if self.properties {
             self.property_work = self.property_work.saturating_add(count);
@@ -443,13 +746,24 @@ impl<'a> Parser<'a> {
         }
         Ok(())
     }
-    fn parse_property(&mut self) -> Result<Selector, ParseError> {
+    fn parse_property_name(&mut self, max_length: Option<usize>) -> Result<&'a str, ParseError> {
         self.consume('&')?;
         let start = self.index;
         while self.peek().is_some_and(is_identifier_continue) {
             self.advance();
+            if max_length.is_some_and(|limit| self.index - start > limit) {
+                return Err(ParseError::new(
+                    "Unknown property selector",
+                    start,
+                    "SANSA_UNKNOWN_PROPERTY_SELECTOR",
+                ));
+            }
         }
-        let property = match &self.input[start..self.index] {
+        Ok(&self.input[start..self.index])
+    }
+
+    fn parse_property(&mut self, name: &str) -> Result<Selector, ParseError> {
+        let property = match name {
             "key" => PropertyName::Key,
             "tag" => PropertyName::Tag,
             _ => {
@@ -1141,19 +1455,59 @@ pub(crate) fn validate_property_ast(address: &Address) -> Result<(), ParseError>
 }
 
 fn property_canonical_bound(address: &Address, index: usize) -> Result<(), ParseError> {
+    canonical_bound(
+        address.selectors.iter().map(selector_canonical_scalars),
+        address.qualifier_expression.as_ref(),
+        index,
+    )
+}
+
+fn quoted_canonical_scalars(value: &str) -> usize {
+    2 + value
+        .chars()
+        .map(|ch| {
+            if matches!(ch, '\\' | '"' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}') {
+                2
+            } else {
+                1
+            }
+        })
+        .sum::<usize>()
+}
+
+fn selector_canonical_scalars(selector: &Selector) -> usize {
+    match selector {
+        Selector::PropertyFilter { property, value } => {
+            3 + property.as_str().len() + quoted_canonical_scalars(value)
+        }
+        Selector::Member { name, .. } => {
+            if is_identifier(name) {
+                1 + name.len()
+            } else {
+                3 + quoted_canonical_scalars(name)
+            }
+        }
+        Selector::ChildIdentity { identity } => 3 + identity.len(),
+        Selector::Position { index } => 2 + index.to_string().len(),
+        Selector::PositionRange { start, end } => {
+            4 + start.map_or(0, |i| i.to_string().len()) + end.map_or(0, |i| i.to_string().len())
+        }
+        Selector::Parent | Selector::AttributeSpace | Selector::DirectExpansion => 2,
+        Selector::DescendantExpansion => 3,
+        Selector::LocalSpace { name } => 3 + quoted_canonical_scalars(name),
+        Selector::NamePattern { pattern } => 3 + quoted_canonical_scalars(pattern),
+        Selector::SemanticTypeFilter { name } | Selector::RepresentationKindFilter { name } => {
+            1 + name.len()
+        }
+    }
+}
+
+fn canonical_bound(
+    selector_lengths: impl Iterator<Item = usize>,
+    qualifier_expression: Option<&QualifierExpression>,
+    index: usize,
+) -> Result<(), ParseError> {
     let mut count = 1usize;
-    let quoted = |value: &str| {
-        2 + value
-            .chars()
-            .map(|ch| {
-                if matches!(ch, '\\' | '"' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}') {
-                    2
-                } else {
-                    1
-                }
-            })
-            .sum::<usize>()
-    };
     let mut charge = |amount: usize| -> Result<(), ParseError> {
         count = count.saturating_add(amount);
         if count > 65536 {
@@ -1162,34 +1516,10 @@ fn property_canonical_bound(address: &Address, index: usize) -> Result<(), Parse
             Ok(())
         }
     };
-    for selector in &address.selectors {
-        charge(match selector {
-            Selector::PropertyFilter { property, value } => {
-                3 + property.as_str().len() + quoted(value)
-            }
-            Selector::Member { name, .. } => {
-                if is_identifier(name) {
-                    1 + name.len()
-                } else {
-                    3 + quoted(name)
-                }
-            }
-            Selector::ChildIdentity { identity } => 3 + identity.len(),
-            Selector::Position { index } => 2 + index.to_string().len(),
-            Selector::PositionRange { start, end } => {
-                4 + start.map_or(0, |i| i.to_string().len())
-                    + end.map_or(0, |i| i.to_string().len())
-            }
-            Selector::Parent | Selector::AttributeSpace | Selector::DirectExpansion => 2,
-            Selector::DescendantExpansion => 3,
-            Selector::LocalSpace { name } => 3 + quoted(name),
-            Selector::NamePattern { pattern } => 3 + quoted(pattern),
-            Selector::SemanticTypeFilter { name } | Selector::RepresentationKindFilter { name } => {
-                1 + name.len()
-            }
-        })?;
+    for length in selector_lengths {
+        charge(length)?;
     }
-    if let Some(expression) = &address.qualifier_expression {
+    if let Some(expression) = qualifier_expression {
         charge(expression.terms.len())?; // Colon plus union separators.
         let mut stack: Vec<_> = expression.terms.iter().collect();
         while let Some(term) = stack.pop() {
@@ -1199,7 +1529,7 @@ fn property_canonical_bound(address: &Address, index: usize) -> Result<(), Parse
             }
             for argument in &term.arguments {
                 charge(match argument {
-                    QualifierArgument::Quoted(value) => quoted(value),
+                    QualifierArgument::Quoted(value) => quoted_canonical_scalars(value),
                     QualifierArgument::Number(value) => value.len(),
                 })?;
             }
@@ -1235,5 +1565,189 @@ mod tests {
         assert_eq!(output.address.canonical, "$.items[1000000]");
         assert_eq!(output.warnings.len(), 1);
         assert_eq!(output.warnings[0].code, "SANSA_NON_PORTABLE_POSITION_INDEX");
+    }
+
+    #[test]
+    fn positional_parser_preserves_selector_types_and_canonicalizes_rank_one() {
+        let address = parse_positional_address(
+            r#"? .items[0].*&tag("")#Product%Node&fromLast(1).name&fromFirst(2):Text["é"]"#,
+        )
+        .expect_err("address layout is invalid");
+        assert_eq!(address.code, "SANSA_UNEXPECTED_WHITESPACE");
+
+        let address = parse_positional_address(
+            r#"?.items[0].*&tag("")#Product%Node&fromLast(1).name&fromFirst(2):Text["é"]"#,
+        )
+        .expect("positional expression");
+        assert_eq!(address.root(), Root::Contextual);
+        assert!(!address.is_exact());
+        assert_eq!(
+            address.steps()[1],
+            PositionalStep::Selector(Selector::Position { index: 0 }),
+        );
+        assert_eq!(
+            address.steps()[6..],
+            [
+                PositionalStep::LocalRank {
+                    direction: RankDirection::Last,
+                    rank: 1
+                },
+                PositionalStep::Selector(Selector::Member {
+                    name: "name".into(),
+                    quoted: false
+                }),
+                PositionalStep::LocalRank {
+                    direction: RankDirection::First,
+                    rank: 2
+                }
+            ],
+        );
+        assert_eq!(
+            render_positional_address(&address),
+            r#"?.items[0].*&tag("")#Product%Node&last.name&fromFirst(2):Text["é"]"#,
+        );
+        assert_eq!(address.qualifier_text(), Some(r#"Text["é"]"#));
+        let exact = parse_positional_address("$.items[0]").expect("ordinary index");
+        assert!(exact.is_exact());
+        assert_eq!(exact.qualifier_text(), None);
+        let root_rank = parse_positional_address("$&first").expect("root can be ranked");
+        assert!(!root_rank.is_exact());
+    }
+
+    #[test]
+    fn rank_ceiling_is_one_based_and_cannot_be_relaxed_beyond_portable() {
+        let options = ParseOptions {
+            max_position_index: 8,
+        };
+        let path = "$[8]&fromFirst(9)";
+        let address =
+            parse_positional_address_with_options(path, options).expect("at both ceilings");
+        assert_eq!(render_positional_address(&address.address), path);
+        assert!(address.warnings.is_empty());
+
+        for (path, options) in [
+            ("$&fromFirst(10)", options),
+            (
+                "$&fromLast(1000001)",
+                ParseOptions {
+                    max_position_index: usize::MAX,
+                },
+            ),
+            (
+                "$&fromFirst(99999999999999999999999)",
+                ParseOptions::default(),
+            ),
+        ] {
+            let error = parse_positional_address_with_options(path, options).expect_err("ceiling");
+            assert_eq!(error.code, "SANSA_POSITION_RANK_LIMIT_EXCEEDED", "{path}");
+        }
+        for path in ["$&first", "$&fromLast(1)", "$[0]&last"] {
+            parse_positional_address_with_options(
+                path,
+                ParseOptions {
+                    max_position_index: 0,
+                },
+            )
+            .expect("rank one with a zero-based index ceiling of zero");
+        }
+        let output = parse_positional_address_with_options(
+            "$[1000000]&fromLast(1000000)",
+            ParseOptions {
+                max_position_index: 1_000_000,
+            },
+        )
+        .expect("ordinary relaxed index retains its warning");
+        assert_eq!(output.warnings.len(), 1);
+        assert_eq!(output.warnings[0].code, "SANSA_NON_PORTABLE_POSITION_INDEX");
+        assert_eq!(output.warnings[0].index, 2);
+    }
+
+    #[test]
+    fn invalid_rank_syntax_and_grouping_report_the_offending_byte_offset() {
+        for rank in ["", "0", "01", "-1", "+1", " 1", "١"] {
+            let error = parse_positional_address(&format!("$&fromFirst({rank})"))
+                .expect_err("invalid rank");
+            assert_eq!(error.code, "SANSA_POSITION_INVALID_RANK", "{rank}");
+            assert_eq!(error.index, "$&fromFirst(".len());
+        }
+
+        for (source, offending) in [
+            ("$&first&last", "&last"),
+            ("$&first#Product", "#Product"),
+            ("$&first%Node", "%Node"),
+            (r#"$&first&tag("x")"#, "&tag"),
+        ] {
+            let error = parse_positional_address(source).expect_err("invalid combination");
+            assert_eq!(error.code, "SANSA_POSITION_INVALID_COMBINATION");
+            assert!(source[error.index..].starts_with(offending));
+        }
+
+        let source = r#"$.["猫"].**&tag("猫")&last"#;
+        let error = parse_positional_address(source).expect_err("direct recursive rank");
+        assert_eq!(error.code, "SANSA_POSITION_INVALID_COMBINATION");
+        assert_eq!(error.index, source.rfind("&last").expect("rank index"));
+        parse_positional_address(r#"$.**&tag("猫").items[0]&last"#).expect("navigation regroups");
+
+        assert_eq!(
+            parse_positional_address("$&first&last ")
+                .expect_err("lexical error precedes grouping")
+                .code,
+            "SANSA_UNEXPECTED_WHITESPACE",
+        );
+    }
+
+    #[test]
+    fn positional_preparation_bounds_cover_rank_syntax_and_rank_free_input() {
+        let too_many_code_units = format!("$&tag(\"{}\")", "𐐀".repeat(65_536));
+        let too_many_steps = format!("${}&first", ".x".repeat(256));
+        let too_large_property = format!("$&tag(\"{}\")&last", "é".repeat(4097));
+        let canonical_overflow = format!("$.[\"{}\"]&first", "\\n".repeat(32_764));
+        for (source, kind, limit) in [
+            (too_many_code_units, "addressCodeUnits", 131_072),
+            (too_many_steps, "selectors", 256),
+            (too_large_property, "payloadScalars", 4096),
+            (canonical_overflow, "canonicalScalars", 65_536),
+        ] {
+            let error = parse_positional_address(&source).expect_err("preparation is bounded");
+            assert_eq!(error.code, "SANSA_PROPERTY_LIMIT_EXCEEDED");
+            assert_eq!(error.limit_kind, Some(kind));
+            assert_eq!(error.limit, Some(limit));
+            assert_eq!(error.observed, Some(limit + 1));
+        }
+
+        let maximum_canonical = format!("$.[\"{}\"]&first", "\\n".repeat(32_762));
+        let address =
+            parse_positional_address(&maximum_canonical).expect("exact canonical ceiling");
+        assert_eq!(render_positional_address(&address).chars().count(), 65_536);
+
+        let deeply_nested = format!("$&last:{}T{}", "T<".repeat(20_000), ">".repeat(20_000));
+        let address = parse_positional_address(&deeply_nested).expect("iterative qualifier parser");
+        assert_eq!(render_positional_address(&address), deeply_nested);
+        let qualifier = address.qualifier_text().expect("canonical qualifier");
+        assert_eq!(qualifier, &deeply_nested["$&last:".len()..]);
+        assert!(format!("{qualifier:#?}").len() <= deeply_nested.len());
+
+        let long_ordinary = format!("${}", ".x".repeat(257));
+        parse_address(&long_ordinary).expect("legacy rank-free address limit is unchanged");
+        let error = parse_positional_address(&long_ordinary).expect_err("opt-in bounds apply");
+        assert_eq!(error.limit_kind, Some("selectors"));
+    }
+
+    #[test]
+    fn legacy_entry_points_keep_rank_syntax_closed_and_payload_opaque() {
+        for path in ["$&first", "$&last", "$&fromFirst(1)", "$&fromLast(2)"] {
+            let error = parse_address(path).expect_err("legacy Addressing rejects rank");
+            assert_eq!(error.code, "SANSA_UNKNOWN_PROPERTY_SELECTOR");
+            crate::query::parse_query(&format!("from {path}\nselect .name"))
+                .expect_err("legacy Query rejects rank");
+        }
+        let bad = parse_positional_address(r#"$&headTag("product")&first"#)
+            .expect_err("owned-head property stays closed");
+        assert_eq!(bad.code, "SANSA_UNKNOWN_PROPERTY_SELECTOR");
+        let source = r#"$&key("&first&last")"#;
+        let address = parse_address(source).expect("quoted ranks are payload");
+        assert_eq!(address.canonical, source);
+        let address = parse_positional_address(source).expect("quoted ranks are payload");
+        assert_eq!(render_positional_address(&address), source);
     }
 }
