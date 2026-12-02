@@ -43,6 +43,12 @@ pub trait PositionMetadata<B> {
     fn name(&self, _binding: &B) -> PositionAdapterResult<Option<String>> {
         Ok(None)
     }
+    /// Compare the incoming name of one admitted offer. Adapters with
+    /// borrowed metadata can compare it without copying.
+    fn matches_name(&self, binding: &B, expected: &str) -> PositionAdapterResult<bool> {
+        self.name(binding)
+            .map(|name| name.as_deref() == Some(expected))
+    }
     fn index(&self, _binding: &B) -> PositionAdapterResult<Option<usize>> {
         Ok(None)
     }
@@ -629,7 +635,7 @@ fn navigate<B>(
         match selector {
             Selector::Member { name, .. } => {
                 if let Some(metadata) = hooks.metadata
-                    && state.callback(|| metadata.name(&binding))?.as_deref() == Some(name.as_str())
+                    && state.callback(|| metadata.matches_name(&binding, name))?
                 {
                     output.push(binding, state)?;
                 }
