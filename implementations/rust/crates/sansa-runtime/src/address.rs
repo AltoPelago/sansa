@@ -94,6 +94,16 @@ impl PositionalAddress {
         &self.steps
     }
 
+    // Rank-free delegation still needs iterative qualifier preparation.
+    pub(crate) fn ordinary_address(&self) -> Result<Address, ParseError> {
+        let options = ParseOptions {
+            max_position_index: usize::MAX,
+        };
+        let mut parser = Parser::new(&self.canonical, options);
+        parser.properties = true;
+        parser.parse().map(|output| output.address)
+    }
+
     /// Borrow the validated, canonical qualifier text after the colon.
     #[must_use]
     pub fn qualifier_text(&self) -> Option<&str> {
