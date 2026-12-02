@@ -4,6 +4,7 @@ pub mod address;
 pub mod evaluate;
 pub mod mutate;
 pub mod mutate_target;
+pub mod positional_resolve;
 pub mod property;
 pub mod query;
 pub mod resolve;

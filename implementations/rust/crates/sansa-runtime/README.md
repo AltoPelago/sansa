@@ -55,8 +55,17 @@ assert!(!address.is_exact());
 ```
 
 The returned `PositionalAddress` exposes validated, read-only steps and canonical
-qualifier text. This slice covers syntax and canonical rendering. Rust Resolve and Query still use the
-existing `Address` API and reject local ranks in source.
+qualifier text.
+
+The experimental `positional_resolve` module accepts local ranks in standalone
+read-only Resolve. Use `resolve_positional_address` for source or
+`resolve_parsed_positional_address` for a validated positional address. Implement
+`PositionalNamespace` to provide ordered traversal. Its snapshot can borrow
+existing storage and supply a bounded child cursor plus optional direct member
+and position lookups. Ranked Resolve checks candidate, group, live buffer,
+binding, and property allowances and accepts a cooperative cancellation callback.
+Cursor cleanup uses Rust drop. Legacy Resolve and Query keep using `Address` and
+reject local ranks.
 
 Hosts implement `resolve::Namespace` over their own opaque binding handles,
 including the defaulted value and canonical-address hooks consumed by

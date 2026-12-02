@@ -94,7 +94,16 @@ impl<'a, B: Clone + Eq> PropertyInspection<'a, B> {
         selectors: &[Selector],
         limit: u32,
     ) -> Result<Self, Box<Diagnostic>> {
-        for (index, selector) in selectors.iter().enumerate() {
+        Self::prepare_checked(facet, selectors.iter().enumerate(), limit, || Ok(()))
+    }
+
+    pub(crate) fn prepare_checked<'s>(
+        facet: Option<&'a dyn PropertyAccess<Binding = B>>,
+        selectors: impl Iterator<Item = (usize, &'s Selector)>,
+        limit: u32,
+        checkpoint: impl Fn() -> Result<(), Box<Diagnostic>>,
+    ) -> Result<Self, Box<Diagnostic>> {
+        for (index, selector) in selectors {
             if let Selector::PropertyFilter { property, .. } = selector {
                 let Some(access) = facet else {
                     return Err(diagnostic(
@@ -103,10 +112,12 @@ impl<'a, B: Clone + Eq> PropertyInspection<'a, B> {
                         index,
                     ));
                 };
+                checkpoint()?;
                 let supported = match property {
                     PropertyName::Key => access.supports_key(),
                     PropertyName::Tag => access.supports_nodes(),
                 };
+                checkpoint()?;
                 if !supported {
                     return Err(diagnostic(
                         match property {
@@ -142,11 +153,12 @@ impl<'a, B: Clone + Eq> PropertyInspection<'a, B> {
         context: &PropertyAccessContext<'_, B>,
         property: PropertyName,
         index: usize,
+        checkpoint: &impl Fn() -> Result<(), Box<Diagnostic>>,
     ) -> Result<PropertyScopeRole, Box<Diagnostic>> {
-        let role = self
-            .facet
-            .scope(binding, context)
-            .map_err(|e| fault(e, property, index))?;
+        checkpoint()?;
+        let role = self.facet.scope(binding, context);
+        checkpoint()?;
+        let role = role.map_err(|e| fault(e, property, index))?;
         if role == PropertyScopeRole::Outside {
             return Err(fault(PropertyAccessError::ScopeViolation, property, index));
         }
@@ -163,27 +175,41 @@ impl<'a, B: Clone + Eq> PropertyInspection<'a, B> {
         value: &str,
         index: usize,
     ) -> Result<bool, Box<Diagnostic>> {
+        self.matches_checked(binding, context, property, value, index, || Ok(()))
+    }
+
+    pub(crate) fn matches_checked(
+        &mut self,
+        binding: &B,
+        context: &PropertyAccessContext<'_, B>,
+        property: PropertyName,
+        value: &str,
+        index: usize,
+        checkpoint: impl Fn() -> Result<(), Box<Diagnostic>>,
+    ) -> Result<bool, Box<Diagnostic>> {
         self.charge(property, index)?;
-        let role = self.authorize(binding, context, property, index)?;
+        let role = self.authorize(binding, context, property, index, &checkpoint)?;
         let facet = self.facet;
         if property == PropertyName::Key {
             if role == PropertyScopeRole::Root {
                 return Ok(false);
             }
-            return facet
-                .key(binding, context)
+            checkpoint()?;
+            let key = facet.key(binding, context);
+            checkpoint()?;
+            return key
                 .map(|v| v.as_deref() == Some(value))
                 .map_err(|e| fault(e, property, index));
         }
-        if facet
-            .node_kind(binding, context)
-            .map_err(|e| fault(e, property, index))?
-            != PropertyNodeKind::NodeLiteral
-        {
+        checkpoint()?;
+        let kind = facet.node_kind(binding, context);
+        checkpoint()?;
+        if kind.map_err(|e| fault(e, property, index))? != PropertyNodeKind::NodeLiteral {
             return Ok(false);
         }
-        let tag = facet
-            .node_tag(binding, context)
+        let tag = facet.node_tag(binding, context);
+        checkpoint()?;
+        let tag = tag
             .map_err(|e| fault(e, property, index))?
             .ok_or_else(|| fault(PropertyAccessError::InvalidMetadata, property, index))?;
         Ok(tag == value)

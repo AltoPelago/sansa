@@ -169,7 +169,7 @@ impl<Binding> ResolveOutput<Binding> {
         self.errors.is_empty()
     }
 
-    fn success(bindings: Vec<Binding>) -> Self {
+    pub(crate) fn success(bindings: Vec<Binding>) -> Self {
         Self {
             bindings,
             errors: Vec::new(),
@@ -177,7 +177,7 @@ impl<Binding> ResolveOutput<Binding> {
         }
     }
 
-    fn failure(error: Diagnostic) -> Self {
+    pub(crate) fn failure(error: Diagnostic) -> Self {
         Self {
             bindings: Vec::new(),
             errors: vec![error],
@@ -305,6 +305,49 @@ pub(crate) fn normalize_address(
     };
     Ok(address)
 }
+pub(crate) fn resolve_root<N: Namespace>(
+    root: Root,
+    namespace: &N,
+    options: &ResolveOptions<N::Binding>,
+) -> Result<N::Binding, Box<Diagnostic>> {
+    match root {
+        Root::Absolute => namespace.root().ok_or_else(|| {
+            Box::new(resolve_error(
+                "SANSA_RESOLVE_MISSING_ROOT",
+                "SANSA resolve namespace does not expose a root binding",
+                None,
+            ))
+        }),
+        Root::Contextual => options
+            .contextual_root
+            .clone()
+            .or_else(|| namespace.contextual_root())
+            .ok_or_else(|| {
+                Box::new(resolve_error(
+                    "SANSA_RESOLVE_UNSUPPORTED_CONTEXTUAL_ROOT",
+                    "Contextual root requires a contextualRoot binding",
+                    None,
+                ))
+            }),
+    }
+}
+
+pub(crate) fn resolve_prepared_address<N: Namespace>(
+    address: &Address,
+    namespace: &N,
+    options: &ResolveOptions<N::Binding>,
+) -> ResolveOutput<N::Binding> {
+    resolve_valid_address(
+        address,
+        namespace,
+        options,
+        &mut IdentityInspection {
+            inspected: &mut 0,
+            guard: None,
+        },
+    )
+}
+
 fn resolve_valid_address<N: Namespace>(
     address: &Address,
     namespace: &N,
@@ -323,29 +366,10 @@ fn resolve_valid_address<N: Namespace>(
         .selectors
         .iter()
         .any(|s| matches!(s, Selector::ChildIdentity { .. }));
-    let root = match address.root {
-        Root::Absolute => namespace.root().ok_or_else(|| {
-            resolve_error(
-                "SANSA_RESOLVE_MISSING_ROOT",
-                "SANSA resolve namespace does not expose a root binding",
-                None,
-            )
-        }),
-        Root::Contextual => options
-            .contextual_root
-            .clone()
-            .or_else(|| namespace.contextual_root())
-            .ok_or_else(|| {
-                resolve_error(
-                    "SANSA_RESOLVE_UNSUPPORTED_CONTEXTUAL_ROOT",
-                    "Contextual root requires a contextualRoot binding",
-                    None,
-                )
-            }),
-    };
+    let root = resolve_root(address.root, namespace, options);
     let root = match root {
         Ok(root) => root,
-        Err(error) => return ResolveOutput::failure(error),
+        Err(error) => return ResolveOutput::failure(*error),
     };
     let mut properties = if address
         .selectors
@@ -1017,7 +1041,7 @@ fn glob_matches(pattern: &str, value: &str) -> bool {
     token == tokens.len()
 }
 
-fn resolve_error(
+pub(crate) fn resolve_error(
     code: impl Into<String>,
     message: impl Into<String>,
     selector_index: Option<usize>,
@@ -1028,7 +1052,11 @@ fn resolve_error(
     diagnostic
 }
 
-fn binding_limit_error(limit: usize, observed: usize, selector_index: Option<usize>) -> Diagnostic {
+pub(crate) fn binding_limit_error(
+    limit: usize,
+    observed: usize,
+    selector_index: Option<usize>,
+) -> Diagnostic {
     let mut diagnostic = resolve_error(
         "SANSA_RESOLVE_BINDING_LIMIT_EXCEEDED",
         format!("Resolve produced more than {limit} bindings"),
