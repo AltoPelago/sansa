@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAddress, parseQuery, resolveAddress} from '../src/index.js';
+import {parseAddress, parsePositionalAddress, parseQuery, resolveAddress} from '../src/index.js';
+import {exampleGroups, examples} from '../tools/playground/examples.mjs';
 import {rowsFromNamespace, scopedNamespace, selectionRows} from '../tools/playground/namespace.mjs';
 import {playgroundImports} from '../scripts/playground.mjs';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync} from 'node:fs';
@@ -77,6 +78,8 @@ test('browser import map handles conditional package exports and source cursor s
   assert.equal(imports['@altopelago/aeon-sdk/sansa'], '/aeon/sdk/sansa.js');
   assert.equal(imports['@altopelago/sansa'], '/src/index.js');
   assert.equal(imports['@altopelago/sansa/parsing/selector-cursor'], '/src/selector-cursor.js');
+  assert.equal(imports['@aeon/positional-playground'], '/aeon/experiments/sansa-positional/dist/index.js');
+  assert.equal(imports['/aeon/packages/sdk/dist/sansa.js'], imports['@altopelago/aeon-sdk/sansa']);
 });
 
 test('website source composer keeps structural IDs on member, list and attribute rows', () => {
@@ -106,13 +109,23 @@ test('source composer preserves custom Radix16 strings and reserved radix16 lite
   assert.equal(rows.find(row => row.path === '$.reserved').type, 'RadixLiteral');
 });
 
-test('shipped playground examples load and have valid address and Query expressions', () => {
-  const context = vm.createContext({window: {}, document: {querySelector: () => ({innerHTML: ''})}});
-  vm.runInContext(readFileSync(new URL('../tools/playground/examples.mjs', import.meta.url), 'utf8'), context);
-  const examples = Object.values(context.window.SansaPlaygroundExamples);
-  assert.equal(examples.length, 26);
-  for (const example of examples) {
-    assert.equal(parseAddress(example.address).ok, true, example.label);
-    if (example.view === 'query') assert.equal(parseQuery(example.query).ok, true, example.label);
+test('example categories preserve every sample and keep ranks in experimental Resolve', () => {
+  const ids = exampleGroups.flatMap(group => Object.keys(group.examples));
+  assert.deepEqual(Object.keys(examples), ids);
+  assert.equal(new Set(ids).size, ids.length);
+  const ranks = new Set();
+  for (const example of Object.values(examples)) {
+    if (example.view === 'positional') {
+      const parsed = parsePositionalAddress(example.address);
+      assert.equal(parsed.ok, true, example.label);
+      const rank = parsed.address.steps.find(step => step.type === 'localRank');
+      assert.ok(rank, example.label);
+      ranks.add(`${rank.direction}:${rank.rank}`);
+      assert.equal(parseAddress(example.address).ok, false, example.label);
+    } else {
+      assert.equal(parseAddress(example.address).ok, true, example.label);
+      if (example.view === 'query') assert.equal(parseQuery(example.query).ok, true, example.label);
+    }
   }
+  assert.deepEqual(ranks, new Set(['first:1', 'last:1', 'first:2', 'last:2']));
 });

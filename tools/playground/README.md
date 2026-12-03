@@ -33,6 +33,10 @@ modules. Documents are evaluated in the browser.
 
 ## Try
 
+Open **Examples**, choose a category, then choose an example to preview its AEON
+source and address or query. **Load example** switches to the matching operation
+and runs the sample.
+
 - **Child identities:** chain `$.inventory.items.\item1\.\name1\` and inspect the
   actual structural result path.
 - **Reordered list:** the identity still selects the same authored ID at index 1.
@@ -70,6 +74,27 @@ APIs still determine validity and admission. See [tooling scope](../../docs/chil
 For complete original/reordered/moved/replacement examples, paste the linked
 [source snapshots](../../fixtures/child-identity-workflows/README.md) into the
 source editor and follow the [workflow guide](../../docs/child-identity-workflows.md).
+
+### Positional selectors
+
+The **Positional selectors (experimental)** category includes `&first`, `&last`,
+`&fromFirst(2)`, `&fromLast(2)`, one rank per parent, and a tag filter before the
+rank. Load any of these examples to enter **Positional (experimental)** and see
+the matching structural paths. Ranks are one-based and local to each parent.
+
+This mode uses AEON's separate TypeScript positional experiment. After building
+the AEON workspace, build the experiment from `implementations/typescript`
+in the AEON checkout, then reload the SANSA playground:
+
+```sh
+npm --prefix experiments/sansa-positional ci --ignore-scripts
+npm --prefix experiments/sansa-positional run build
+```
+
+The mode runs standalone Resolve from the document root. Enter the expression
+in the address editor. Ordinary Resolve, Query and the SANSA Composer keep
+their existing grammar. The local server serves the built adapter and routes
+its SANSA imports to this checkout, with no release or deployment step.
 
 ## Value operations
 

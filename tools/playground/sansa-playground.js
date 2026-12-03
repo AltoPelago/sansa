@@ -1,3 +1,5 @@
+import { exampleGroups, examples } from "./examples.mjs";
+
 document.addEventListener("DOMContentLoaded", () => {
   const shell = document.querySelector("[data-sansa-playground]");
   if (!shell) return;
@@ -31,12 +33,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const queryClauseOptions = shell.querySelector("[data-sansa-query-clause-options]");
   const queryPreview = shell.querySelector("[data-sansa-query-preview]");
   const queryValidation = shell.querySelector("[data-sansa-query-validation]");
+  const scopeOption = shell.querySelector("[data-sansa-scope-option]");
+  const positionalHint = shell.querySelector("[data-sansa-positional-hint]");
   const examplesOpen = shell.querySelector("[data-sansa-examples-open]");
   const examplesModal = shell.querySelector("[data-sansa-examples-modal]");
   const examplesClose = shell.querySelectorAll("[data-sansa-examples-close]");
-  const exampleTabs = shell.querySelectorAll("[data-sansa-example-key]");
+  const exampleCategory = shell.querySelector("[data-sansa-example-category]");
+  const exampleChoice = shell.querySelector("[data-sansa-example-choice]");
   const exampleSource = shell.querySelector("[data-sansa-example-source]");
   const exampleExpression = shell.querySelector("[data-sansa-example-expression]");
+  const exampleExpressionTitle = shell.querySelector("[data-sansa-example-expression-title]");
+  const exampleDescription = shell.querySelector("[data-sansa-example-description]");
   const exampleLoad = shell.querySelector("[data-sansa-example-load]");
 
   if (!source || !address || !query || !result || !diagnostics || !loading) return;
@@ -49,6 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ]).then(([runtime, sansa, sdk, projection]) => ({
     runRuntime: runtime.runRuntime,
     parseAddress: sansa.parseAddress,
+    parsePositionalAddress: sansa.parsePositionalAddress,
     renderAddress: sansa.renderAddress,
     parseQuery: sansa.parseQuery,
     evaluateQuery: sansa.evaluateQuery,
@@ -57,7 +65,6 @@ document.addEventListener("DOMContentLoaded", () => {
     ...projection
   }));
 
-  const examples = window.SansaPlaygroundExamples || {};
   const state = {
     mode: "transport",
     view: "resolve",
@@ -85,7 +92,6 @@ document.addEventListener("DOMContentLoaded", () => {
       temporalTarget: null
     },
     queryRenderedOptions: [],
-    example: Object.keys(examples)[0] || "",
     parseAddress: null,
     resolveAddress: null,
     selectionRows: null,
@@ -427,7 +433,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
   function hasSelectorSurface(parsedAddress) {
-    return parsedAddress.selectors.some((selector) => [
+    return (parsedAddress.selectors ?? parsedAddress.steps).some((selector) => [
       "childIdentity",
       "directExpansion",
       "descendantExpansion",
@@ -442,7 +448,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function addressWarnings(parsedAddress) {
     const warnings = [];
     if (parsedAddress.root.kind === "contextual") {
-      warnings.push("Contextual root uses the selected scope root.");
+      warnings.push(state.view === "positional"
+        ? "Contextual root uses the document root."
+        : "Contextual root uses the selected scope root.");
     }
     if (parsedAddress.qualifierExpression) {
       warnings.push("Qualifier syntax parses, but extraction ignores qualifier semantics.");
@@ -621,13 +629,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const requestId = ++state.requestId;
     loading.hidden = false;
     try {
-      const { runRuntime, parseAddress, renderAddress, parseQuery, evaluateQuery, resolveAddress, createAeonNamespace, scopedNamespace, rowsFromNamespace, selectionRows } = await runtimeReady;
+      const { runRuntime, parseAddress, parsePositionalAddress, renderAddress, parseQuery, evaluateQuery, resolveAddress, createAeonNamespace, scopedNamespace, rowsFromNamespace, selectionRows } = await runtimeReady;
+      if (requestId !== state.requestId) return;
       state.parseAddress = parseAddress;
       state.resolveAddress = resolveAddress;
       state.selectionRows = selectionRows;
       state.parseQuery = parseQuery;
-      if (requestId !== state.requestId) return;
-
       const mapping = mapMode(state.mode);
       const lineOffset = sourceDiagnosticLineOffset(source.value, state.mode);
       const runtimeResult = runRuntime(sourceForMode(source.value, state.mode), {
@@ -646,12 +653,23 @@ document.addEventListener("DOMContentLoaded", () => {
         renderDiagnostics(runtimeResult.meta, [], lineOffset);
         return;
       }
-      const eventRows = new Map(rowsFromEvents(runtimeResult.aes ?? []).map(row => [row.path, row]));
-      const documentNamespace = createAeonNamespace(runtimeResult.aes ?? []);
+      const events = runtimeResult.aes ?? [];
+      let positionalHost;
+      if (state.view === "positional") {
+        const { createAeonPositionalHost } = await import("@aeon/positional-playground").catch(error => {
+          throw new Error("Could not load the AEON positional experiment. Build it in the selected AEON checkout and reload.", { cause: error });
+        });
+        if (requestId !== state.requestId) return;
+        positionalHost = createAeonPositionalHost(events);
+      }
+      const eventRows = new Map(rowsFromEvents(events).map(row => [row.path, row]));
+      const documentNamespace = positionalHost ?? createAeonNamespace(events);
       state.rows = rowsFromNamespace(documentNamespace).map(row => ({...row, event: eventRows.get(row.path)?.event}));
       state.namespace = null;
-      state.namespace = scopedNamespace(documentNamespace, shell.querySelector("[data-sansa-scope]").value);
-      renderComposerOptions();
+      if (!positionalHost) {
+        state.namespace = scopedNamespace(documentNamespace, shell.querySelector("[data-sansa-scope]").value);
+        renderComposerOptions();
+      }
 
       if (state.view === "query") {
         const evaluation = evaluateQuery(query.value.trim(), state.namespace, { addressActivation: "trusted", resolve: resolveOptions() });
@@ -660,18 +678,20 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      const parsed = parseAddress(address.value.trim());
+      const parsed = (positionalHost ? parsePositionalAddress : parseAddress)(address.value.trim());
       if (!parsed.ok) {
         renderParseError(parsed);
         return;
       }
 
-      const canonical = renderAddress(parsed.address);
+      const canonical = positionalHost ? parsed.address.canonical : renderAddress(parsed.address);
       if (address.value.trim() !== canonical) address.dataset.canonical = canonical;
       else delete address.dataset.canonical;
 
       const warnings = addressWarnings(parsed.address);
-      const selection = resolveAddress(parsed.address, state.namespace, resolveOptions());
+      const selection = positionalHost
+        ? positionalHost.resolve(parsed.address, { ...resolveOptions(), contextualRoot: positionalHost.root })
+        : resolveAddress(parsed.address, state.namespace, resolveOptions());
       if (!selection.ok) {
         result.classList.remove("is-valid");
         result.classList.add("is-invalid");
@@ -683,6 +703,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderMatches(matches, parsed.address, warnings);
       renderDiagnostics(runtimeResult.meta, warnings, lineOffset);
     } catch (error) {
+      if (requestId !== state.requestId) return;
       showFirstSourceError(null);
       result.classList.remove("is-valid");
       result.classList.add("is-invalid");
@@ -696,6 +717,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function scheduleResolve() {
+    state.requestId += 1;
     window.clearTimeout(scheduleResolve.timer);
     scheduleResolve.timer = window.setTimeout(resolveNow, 120);
   }
@@ -1398,10 +1420,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function syncView() {
     const queryView = state.view === "query";
+    const positionalView = state.view === "positional";
     address.hidden = queryView;
     query.hidden = !queryView;
     if (inputTitle) inputTitle.textContent = queryView ? "SANSA query" : "SANSA address";
-    if (resultTitle) resultTitle.textContent = queryView ? "Query result" : "Resolve result";
+    if (resultTitle) resultTitle.textContent = {query: "Query result", resolve: "Resolve result", positional: "Positional Resolve result"}[state.view];
+    scopeOption.hidden = positionalView;
+    positionalHint.hidden = !positionalView;
+    composerOpen.forEach(button => { button.disabled = positionalView; });
     viewButtons.forEach((button) => {
       const active = button.dataset.sansaView === state.view;
       button.classList.toggle("is-active", active);
@@ -1409,25 +1435,26 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function showExampleCategory() {
+    const group = exampleGroups.find(group => group.id === exampleCategory.value);
+    if (!group) return;
+    exampleChoice.replaceChildren(...Object.entries(group.examples).map(([key, example]) => new Option(example.label, key)));
+    showExamplePreview();
+  }
+
   function showExamplePreview() {
-    const example = examples[state.example];
+    const example = examples[exampleChoice.value];
     if (!example) return;
-    exampleSource.textContent = example.source || "";
-    if (exampleExpression) {
-      exampleExpression.textContent = example.view === "query"
-        ? example.query || ""
-        : `${example.addressKind || "selector"}: ${example.address || "$"}`;
-    }
-    exampleTabs.forEach((tab) => {
-      const active = tab.dataset.sansaExampleKey === state.example;
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-pressed", active ? "true" : "false");
-    });
+    exampleSource.textContent = example.source;
+    exampleExpression.textContent = example.view === "query" ? example.query : example.address;
+    exampleExpressionTitle.textContent = example.view === "query" ? "Query" : "Address";
+    exampleDescription.textContent = example.description ?? "";
+    exampleDescription.hidden = !example.description;
   }
 
   function openExamples() {
     showExamplePreview();
-    window.AeonAccessibility?.openModal(examplesModal, examplesOpen);
+    window.AeonAccessibility?.openModal(examplesModal, examplesOpen, exampleCategory);
   }
 
   function closeExamples() {
@@ -1503,7 +1530,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   viewButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      state.view = button.dataset.sansaView === "query" ? "query" : "resolve";
+      state.view = button.dataset.sansaView;
       syncView();
       scheduleResolve();
     });
@@ -1511,19 +1538,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   examplesOpen?.addEventListener("click", openExamples);
   examplesClose.forEach((button) => button.addEventListener("click", closeExamples));
-  exampleTabs.forEach((button) => {
-    button.addEventListener("click", () => {
-      state.example = button.dataset.sansaExampleKey || state.example;
-      showExamplePreview();
-    });
-  });
+  exampleCategory.addEventListener("change", showExampleCategory);
+  exampleChoice.addEventListener("change", showExamplePreview);
   exampleLoad?.addEventListener("click", () => {
-    const example = examples[state.example];
+    const example = examples[exampleChoice.value];
     if (!example) return;
     setEditorValue(source, example.source || "");
     setEditorValue(address, example.address || "$");
     if (example.query) setEditorValue(query, example.query);
-    state.view = example.view === "query" ? "query" : "resolve";
+    state.view = example.view;
     state.mode = example.mode || "transport";
     shell.querySelector("[data-sansa-scope]").value = example.scope ?? "$";
     shell.querySelector("[data-sansa-inspections]").value = example.inspections ?? 10000;
@@ -1546,7 +1569,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   syncModeButtons();
   syncView();
-  showExamplePreview();
+  exampleCategory.replaceChildren(...exampleGroups.map(group => new Option(group.label, group.id)));
+  showExampleCategory();
   const initialExample = examples.identity;
   if (initialExample) {
     setEditorValue(source, initialExample.source);

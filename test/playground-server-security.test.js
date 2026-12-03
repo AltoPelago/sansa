@@ -19,6 +19,10 @@ test('HTML aliases retain safe import-map data and resolve the same local assets
     mkdirSync(target, {recursive: true});
     writeFileSync(join(target, 'package.json'), JSON.stringify(pkg));
   }
+  const positionalDist = join(root, 'implementations/typescript/experiments/sansa-positional/dist');
+  mkdirSync(positionalDist, {recursive: true});
+  writeFileSync(join(positionalDist, 'index.js'), 'export const createAeonPositionalHost = () => {};');
+  writeFileSync(join(positionalDist, 'other.js'), 'export const other = 1;');
   const server = createPlaygroundServer({aeonRoot: root});
   const request = (url, method = 'GET') => new Promise(resolve => {
     let status, headers;
@@ -46,6 +50,11 @@ test('HTML aliases retain safe import-map data and resolve the same local assets
       assert.equal((await request(path)).status, 200, path);
     }
   }
+  const positional = await request('/aeon/experiments/sansa-positional/dist/index.js');
+  assert.equal(positional.status, 200);
+  assert.match(positional.headers['content-type'], /text\/javascript/);
+  assert.match(positional.body.toString(), /createAeonPositionalHost/);
+  assert.equal((await request('/aeon/experiments/sansa-positional/dist/other.js')).status, 404);
   const arithmetic = await request('/tools/playground/arithmetic.html');
   assert.equal(arithmetic.status, 200);
   assert.match(arithmetic.headers['content-type'], /text\/html/);
