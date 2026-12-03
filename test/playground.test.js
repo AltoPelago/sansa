@@ -129,3 +129,26 @@ test('example categories preserve every sample and keep ranks in experimental Re
   }
   assert.deepEqual(ranks, new Set(['first:1', 'last:1', 'first:2', 'last:2']));
 });
+
+test('invalid positional syntax stops before importing the host or projecting rows', async () => {
+  const controller = readFileSync(new URL('../tools/playground/sansa-playground.js', import.meta.url), 'utf8');
+  const resolveNow = controller.slice(controller.indexOf('  async function resolveNow()'), controller.indexOf('  function scheduleResolve()'));
+  let diagnostic;
+  const context = vm.createContext({
+    state: {view: 'positional', mode: 'transport', requestId: 0, rows: ['previous result']},
+    loading: {hidden: true},
+    source: {value: 'items = [1, 2]'},
+    address: {value: '$.items.*&fromFirst(0)'},
+    runtimeReady: Promise.resolve({ parsePositionalAddress, runRuntime: () => ({aes: [], meta: {errors: []}}) }),
+    mapMode: () => ({runtimeMode: 'transport'}),
+    sourceDiagnosticLineOffset: () => 0,
+    sourceForMode: text => text,
+    showFirstSourceError() {},
+    renderParseError: result => { diagnostic = result.errors[0].code; },
+  });
+  vm.runInContext(resolveNow, context);
+  await context.resolveNow();
+  assert.equal(diagnostic, 'SANSA_POSITION_INVALID_RANK');
+  assert.equal(context.state.rows.length, 0);
+  assert.equal(context.loading.hidden, true);
+});

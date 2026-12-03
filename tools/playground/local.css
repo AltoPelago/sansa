@@ -55,3 +55,7 @@ kbd { font: 10px/1.3 system-ui, sans-serif; opacity: .6; padding-left: 12px; }
 @media (max-width: 540px) {
   .sansa-example-picker { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-height: 560px) {
+  .sansa-examples-panel { grid-template-rows: auto auto auto auto; overflow-y: auto; }
+  .sansa-examples-panel .sansa-example-preview { overflow: visible; }
+}

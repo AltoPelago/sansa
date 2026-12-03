@@ -625,6 +625,11 @@ document.addEventListener("DOMContentLoaded", () => {
     updateDiagnosticsForCaret();
   }
 
+  function projectRows(events, namespace, rowsFromNamespace) {
+    const eventRows = new Map(rowsFromEvents(events).map(row => [row.path, row]));
+    return rowsFromNamespace(namespace).map(row => ({ ...row, event: eventRows.get(row.path)?.event }));
+  }
+
   async function resolveNow() {
     const requestId = ++state.requestId;
     loading.hidden = false;
@@ -654,19 +659,27 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       const events = runtimeResult.aes ?? [];
+      const positionalView = state.view === "positional";
+      const expression = address.value.trim();
+      const positionalAddress = positionalView ? parsePositionalAddress(expression) : null;
+      let positionalOptions;
       let positionalHost;
-      if (state.view === "positional") {
+      state.namespace = null;
+      if (positionalView) {
+        state.rows = [];
+        if (!positionalAddress.ok) {
+          renderParseError(positionalAddress);
+          return;
+        }
+        positionalOptions = resolveOptions();
         const { createAeonPositionalHost } = await import("@aeon/positional-playground").catch(error => {
           throw new Error("Could not load the AEON positional experiment. Build it in the selected AEON checkout and reload.", { cause: error });
         });
         if (requestId !== state.requestId) return;
         positionalHost = createAeonPositionalHost(events);
-      }
-      const eventRows = new Map(rowsFromEvents(events).map(row => [row.path, row]));
-      const documentNamespace = positionalHost ?? createAeonNamespace(events);
-      state.rows = rowsFromNamespace(documentNamespace).map(row => ({...row, event: eventRows.get(row.path)?.event}));
-      state.namespace = null;
-      if (!positionalHost) {
+      } else {
+        const documentNamespace = createAeonNamespace(events);
+        state.rows = projectRows(events, documentNamespace, rowsFromNamespace);
         state.namespace = scopedNamespace(documentNamespace, shell.querySelector("[data-sansa-scope]").value);
         renderComposerOptions();
       }
@@ -678,19 +691,19 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      const parsed = (positionalHost ? parsePositionalAddress : parseAddress)(address.value.trim());
+      const parsed = positionalAddress ?? parseAddress(expression);
       if (!parsed.ok) {
         renderParseError(parsed);
         return;
       }
 
       const canonical = positionalHost ? parsed.address.canonical : renderAddress(parsed.address);
-      if (address.value.trim() !== canonical) address.dataset.canonical = canonical;
+      if (expression !== canonical) address.dataset.canonical = canonical;
       else delete address.dataset.canonical;
 
       const warnings = addressWarnings(parsed.address);
       const selection = positionalHost
-        ? positionalHost.resolve(parsed.address, { ...resolveOptions(), contextualRoot: positionalHost.root })
+        ? positionalHost.resolve(parsed.address, { ...positionalOptions, contextualRoot: positionalHost.root })
         : resolveAddress(parsed.address, state.namespace, resolveOptions());
       if (!selection.ok) {
         result.classList.remove("is-valid");
@@ -699,6 +712,7 @@ document.addEventListener("DOMContentLoaded", () => {
         renderDiagnostics(runtimeResult.meta, warnings, lineOffset, selection.errors);
         return;
       }
+      if (positionalHost) state.rows = projectRows(events, positionalHost, rowsFromNamespace);
       const matches = selectionRows(selection, state.rows);
       renderMatches(matches, parsed.address, warnings);
       renderDiagnostics(runtimeResult.meta, warnings, lineOffset);
