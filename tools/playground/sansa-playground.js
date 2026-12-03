@@ -660,7 +660,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       const events = runtimeResult.aes ?? [];
       const positionalView = state.view === "positional";
-      const expression = address.value.trim();
+      const expression = state.view === "query" ? "" : address.value.trim();
       const positionalAddress = positionalView ? parsePositionalAddress(expression) : null;
       let positionalOptions;
       let positionalHost;
