@@ -17,7 +17,7 @@ export function propertyLimit(limitKind, limit) {
   throw new PropertyAddressError('Property address preparation bound exceeded', 'SANSA_PROPERTY_LIMIT_EXCEEDED', {limitKind, limit, observed: limit + 1});
 }
 // Only unquoted suffix syntax before qualifiers is a property candidate.
-export function hasPropertySyntax(source) {
+export function hasPropertySyntax(source, accepts) {
   if (!source.includes('&')) return false;
   let quoted = false;
   for (let i = 0; i < source.length; i++) {
@@ -25,7 +25,7 @@ export function hasPropertySyntax(source) {
     if (quoted && ch === '\\') { i++; continue; }
     if (ch === '"') { quoted = !quoted; continue; }
     if (!quoted && ch === ':') return false;
-    if (!quoted && ch === '&') return true;
+    if (!quoted && ch === '&' && (!accepts || accepts(source, i + 1))) return true;
   }
   return false;
 }
@@ -42,18 +42,24 @@ function array(value) {
   if (!Array.isArray(value)) throw new PropertyAddressError('Expected address array');
   return value;
 }
-export function hasPropertyAst(address) {
-  const denyRank = () => { throw new PropertyAddressError(
-    'Local ranks require positional Resolve', 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR'); };
-  if (data(address, 'type', true) === 'SansaPositionalAddress') denyRank();
+export function classifyAddressAst(address) {
+  if (data(address, 'type', true) === 'SansaPositionalAddress') return 'positional';
   const selectors = data(address, 'selectors', true);
-  if (!Array.isArray(selectors)) return false;
+  if (!Array.isArray(selectors)) return 'ordinary';
   for (let i = 0; i < selectors.length; i++) {
     const type = data(data(selectors, String(i)), 'type');
-    if (type === 'localRank') denyRank();
-    if (type === 'propertyFilter') return true;
+    if (type === 'localRank') throw unsupportedRank();
+    if (type === 'propertyFilter') return 'property';
   }
-  return false;
+  return 'ordinary';
+}
+export function hasPropertyAst(address) {
+  const kind = classifyAddressAst(address);
+  if (kind === 'positional') throw unsupportedRank();
+  return kind === 'property';
+}
+export function unsupportedRank() {
+  return new PropertyAddressError('Local ranks require positional Resolve', 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR');
 }
 function scalarCount(value, limit, kind) {
   if (typeof value !== 'string') throw new PropertyAddressError('Expected address string');

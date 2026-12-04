@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  evaluateQuery, parseAddress, parsePositionalAddress, renderPositionalAddress,
+  evaluateQuery, parseAddress, parsePositionalAddress, parseQuery, planMutation, renderPositionalAddress,
   resolveAddress, resolvePositionalAddress,
 } from '../src/index.js';
 
@@ -44,6 +44,11 @@ test('local ranks follow filters and preserve occurrence groups for text and AST
     const expected = ['$.catalog[0]['+ordinal+']', '$.catalog[1]['+ordinal+']', '$.catalog[0]['+ordinal+']'];
     assert.deepEqual(addresses(resolvePositionalAddress(source, namespace)), expected);
     assert.deepEqual(addresses(resolvePositionalAddress(parsed.address, namespace)), expected);
+    const direct = resolveAddress(source, namespace);
+    assert.deepEqual(addresses(direct), expected);
+    assert.strictEqual(direct.bindings[0], namespace.root.children[0].children[0].children[ordinal]);
+    assert.strictEqual(direct.bindings[2], direct.bindings[0]);
+    assert.deepEqual(resolveAddress(parsed.address, namespace), direct);
   }
   assert.deepEqual(addresses(resolvePositionalAddress(prefix+'&fromLast(1000000)', namespace)), []);
   assert.deepEqual(addresses(resolvePositionalAddress('$&fromFirst(2)', namespace)), []);
@@ -51,17 +56,42 @@ test('local ranks follow filters and preserve occurrence groups for text and AST
   assert.equal(parsePositionalAddress('$&fromLast(1)').address.canonical,'$&last');
 });
 
-test('positions are denied before host access at the ordinary Resolve and Query ingress', () => {
+test('direct Resolve admits ranks while general parsing and other consumers reject them', () => {
   const address = parsePositionalAddress('$.absent.*&last').address;
+  let visits = 0;
   const namespace = {
-    root() { assert.fail('rank must be rejected before root lookup'); },
-    get positionTraversal() { assert.fail('rank must not acquire capability'); },
+    root() { visits++; return {}; },
+    get positionTraversal() { visits++; return { ordered: true, children: () => [] }; },
   };
   assert.equal(parseAddress(address.canonical).ok, false);
-  assert.equal(resolveAddress(address, namespace).errors[0].code, 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR');
   const forgedLegacy = { ...parseAddress('$.absent').address, selectors: [{type:'member',name:'absent'}, {type:'localRank',direction:'last',rank:1}] };
   assert.equal(resolveAddress(forgedLegacy, namespace).errors[0].code, 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR');
   assert.equal(evaluateQuery('from $.absent.*&last\nselect .', namespace).ok, false);
+  const query = parseQuery('from $.absent\nselect .').query;
+  assert.equal(evaluateQuery({ ...query, from: { ...query.from, address } }, namespace).ok, false);
+  assert.equal(planMutation({ op: 'remove', target: address.canonical }, namespace).ok, false);
+  assert.equal(visits, 0);
+
+  const direct = resolveAddress(address, namespace);
+  assert.equal(direct.ok, true, JSON.stringify(direct.errors));
+  assert.deepEqual(direct.bindings, []);
+  assert.equal(visits, 2);
+});
+
+test('quoted rank spellings keep ordinary Resolve and ranked text validates before host access', () => {
+  const child = { name: 'a"&last' };
+  const root = { children: [child] };
+  let rankReads = 0;
+  const namespace = {
+    root,
+    get positionTraversal() { rankReads++; return { ordered: true, children: () => [] }; },
+  };
+  const literal = '$.[' + JSON.stringify(child.name) + ']';
+  assert.strictEqual(resolveAddress(literal, namespace).bindings[0], child);
+  assert.equal(resolveAddress('$.*&fromFirst(0)', namespace).errors[0].code, 'SANSA_POSITION_INVALID_RANK');
+  assert.equal(resolveAddress('$.*&firstly', namespace).errors[0].code, 'SANSA_UNKNOWN_PROPERTY_SELECTOR');
+  assert.equal(rankReads, 0);
+  assert.equal(resolveAddress('$.*&first', { root }).errors[0].code, 'SANSA_RESOLVE_UNSUPPORTED_POSITION');
 });
 
 test('a fused filter and rank still reports a failure after finding a winner', () => {
@@ -152,6 +182,7 @@ test('rank bounds and grouping grammar are checked before root lookup', () => {
   const hostile = parsePositionalAddress('$&last').address;
   Object.defineProperty(hostile.steps[0], 'rank', { get() { assert.fail('AST accessor executed'); } });
   assert.equal(resolvePositionalAddress(hostile, namespace).ok, false);
+  assert.equal(resolveAddress(hostile, namespace).ok, false);
 });
 
 test('explicit bounded member lookup is singleton and child scan preserves duplicate matches', () => {

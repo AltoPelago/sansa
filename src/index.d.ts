@@ -175,7 +175,15 @@ export type SansaResolveErrorCode =
   | 'SANSA_RESOLVE_PROPERTY_SCOPE_VIOLATION'
   | 'SANSA_RESOLVE_INVALID_PROPERTY_METADATA'
   | 'SANSA_RESOLVE_PROPERTY_ADAPTER_ERROR'
-  | 'SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED';
+  | 'SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED'
+  | 'SANSA_RESOLVE_INVALID_POSITION_LIMIT'
+  | 'SANSA_RESOLVE_INVALID_POSITION_CANCELLATION'
+  | 'SANSA_RESOLVE_POSITION_CANCELLED'
+  | 'SANSA_RESOLVE_UNSUPPORTED_POSITION'
+  | 'SANSA_RESOLVE_POSITION_ADAPTER_ERROR'
+  | 'SANSA_RESOLVE_POSITION_CANDIDATE_LIMIT_EXCEEDED'
+  | 'SANSA_RESOLVE_POSITION_GROUP_LIMIT_EXCEEDED'
+  | 'SANSA_RESOLVE_POSITION_BUFFER_LIMIT_EXCEEDED';
 
 export type SansaGraphErrorCode =
   | 'SANSA_GRAPH_INVALID_INPUT'
@@ -262,7 +270,8 @@ export interface SansaResolveDiagnostic {
   /** Authored identity selected by an identity-related resolution failure. */
   readonly identity?: string;
   readonly property?: 'key' | 'tag';
-  readonly budget?: 'maxPropertyInspections';
+  readonly budget?: 'maxPropertyInspections' | 'maxPositionCandidates' | 'maxPositionGroups' | 'maxPositionBufferedBindings';
+  readonly limitKind?: SansaDiagnostic['limitKind'] | 'addressCodeUnits';
   readonly causeCode?: string;
   readonly limit?: number;
   readonly observed?: number;
@@ -1224,15 +1233,7 @@ export interface SansaPositionalResolveOptions<TBinding extends object = SansaRe
 
 export type SansaPositionalResolveResult<TBinding extends object = SansaResolveBinding> =
   | { readonly ok: true; readonly bindings: readonly TBinding[]; readonly diagnostics: readonly SansaResolveDiagnostic[] }
-  | { readonly ok: false; readonly bindings: readonly []; readonly errors: readonly (Omit<SansaResolveDiagnostic, 'code' | 'budget'> & {
-      readonly code: SansaResolveDiagnostic['code'] | 'SANSA_RESOLVE_INVALID_POSITION_LIMIT'
-        | 'SANSA_RESOLVE_INVALID_POSITION_CANCELLATION' | 'SANSA_RESOLVE_POSITION_CANCELLED'
-        | 'SANSA_RESOLVE_UNSUPPORTED_POSITION' | 'SANSA_RESOLVE_POSITION_ADAPTER_ERROR'
-        | 'SANSA_RESOLVE_POSITION_CANDIDATE_LIMIT_EXCEEDED' | 'SANSA_RESOLVE_POSITION_GROUP_LIMIT_EXCEEDED'
-        | 'SANSA_RESOLVE_POSITION_BUFFER_LIMIT_EXCEEDED';
-      readonly budget?: SansaResolveDiagnostic['budget'] | 'maxPositionCandidates' | 'maxPositionGroups' | 'maxPositionBufferedBindings';
-      readonly limitKind?: SansaDiagnostic['limitKind'] | 'addressCodeUnits';
-    })[] };
+  | { readonly ok: false; readonly bindings: readonly []; readonly errors: readonly SansaResolveDiagnostic[] };
 
 export interface SansaQuery {
   readonly type: 'SansaQuery';
@@ -1748,9 +1749,9 @@ export function applyMutationPlan<TBinding extends object = SansaResolveBinding>
   options?: SansaApplyMutationOptions<TBinding>,
 ): SansaApplyMutationPlanResult<TBinding>;
 export function resolveAddress<TBinding extends object = SansaResolveBinding>(
-  input: string | SansaAddress,
-  namespace: SansaResolveNamespace<TBinding>,
-  options?: SansaResolveOptions<TBinding>,
+  input: string | SansaAddress | SansaPositionalAddress,
+  namespace: SansaPositionalResolveNamespace<TBinding>,
+  options?: SansaPositionalResolveOptions<TBinding>,
 ): SansaResolveResult<TBinding>;
 export function traverseGraph<TBinding extends object = SansaResolveBinding>(
   starts: readonly TBinding[],

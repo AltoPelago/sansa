@@ -2,7 +2,7 @@ import { resolveLocalPositions, localRankText, validateLocalRanks } from './posi
 export { evaluateAeonicCivilAnchor, evaluateAeonicCivilAnchorText, AEONIC_TEMPORAL_CIVIL_ANCHOR_PROFILE, AEONIC_TEMPORAL_CIVIL_ANCHOR_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-anchor.js';
 export { evaluateAeonicCivilClock, evaluateAeonicCivilClockText, AEONIC_TEMPORAL_CIVIL_CLOCK_PROFILE, AEONIC_TEMPORAL_CIVIL_CLOCK_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-clock.js';
 export { evaluateAeonicCivilDateTime, evaluateAeonicCivilDateTimeText, AEONIC_TEMPORAL_CIVIL_DATETIME_PROFILE, AEONIC_TEMPORAL_CIVIL_DATETIME_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-datetime.js';
-import {PropertyAddressError, data as astData, hasPropertySyntax, hasPropertyAst, propertyLimit, renderPropertyAddress, parsePropertyQualifiers} from './property-address.js';
+import {PropertyAddressError, data as astData, classifyAddressAst, hasPropertySyntax, hasPropertyAst, propertyLimit, renderPropertyAddress, parsePropertyQualifiers, unsupportedRank} from './property-address.js';
 import {DEFAULT_PROPERTY_INSPECTIONS, validPropertyLimit, prepareProperties, propertyContext, selectProperty} from './property-resolve.js';
 export { evaluateAeonicTemporal, evaluateAeonicTemporalText, AEONIC_TEMPORAL_CIVIL_DATE_PROFILE, AEONIC_TEMPORAL_CIVIL_DATE_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-date.js';
 export {
@@ -42,6 +42,7 @@ const QUERY_RESOLVE_FRAME = Symbol('query resolve occurrence');
 const QUERY_IDENTITY_BUDGET = Symbol('query identity inspections');
 const IDENTITY_ACTIVATION_GUARD = Symbol('identity activation scope');
 const DEFAULT_IDENTITY_INSPECTIONS = 10_000;
+const localRankNames = ['first', 'last', 'fromFirst', 'fromLast'];
 const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const QUALIFIER_NUMBER_RE = /^[+-]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)$/;
 export const SANSA_MAX_POSITION_INDEX = 999_999;
@@ -160,7 +161,7 @@ export function resolvePositionalAddress(input, namespace, options = {}) {
     if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
     return resolveLocalPositions(parsed.address, namespace, options, {
       resolveRoot, matchesSemanticType, matchesRepresentationKind,
-      resolveOrdinary: () => resolveAddress(source, namespace, options),
+      resolveOrdinary: () => resolveAddressWithAdmission(source, namespace, options),
     });
   } catch (error) {
     if (!(error instanceof PropertyAddressError)) throw error;
@@ -3081,20 +3082,37 @@ function findExpression(expression, predicate) {
 }
 
 function resolveConsumerAddress(input, namespace, options = {}) {
-  return resolveAddress(input, namespace, { ...options, [DENY_CHILD_IDENTITY]: true, [DENY_PROPERTIES]: true });
+  return resolveAddressWithAdmission(input, namespace, { ...options, [DENY_CHILD_IDENTITY]: true, [DENY_PROPERTIES]: true });
 }
 
 export function resolveAddress(input, namespace, options = {}) {
-  let parsed;
+  return resolveAddressWithAdmission(input, namespace, options, true);
+}
+
+function startsLocalRank(source, start) {
+  return localRankNames.some(name => source.startsWith(name, start) && !isIdentifierContinue(source[start + name.length]));
+}
+
+function resolveAddressWithAdmission(input, namespace, options, admitRanks = false) {
+  let parsed, positional;
   try {
-    parsed = typeof input === 'string' ? parseAddress(input, options.parse)
-      : hasPropertyAst(input) ? parseAddress(renderAddress(input), options.parse) : {ok:true,address:input};
+    if (typeof input === 'string') {
+      positional = admitRanks && hasPropertySyntax(input, startsLocalRank);
+      if (!positional) parsed = parseAddress(input, options.parse);
+    } else {
+      const kind = classifyAddressAst(input);
+      positional = kind === 'positional';
+      if (positional && !admitRanks) throw unsupportedRank();
+      if (!positional) parsed = kind === 'property'
+        ? parseAddress(renderAddress(input), options.parse) : {ok:true,address:input};
+    }
   } catch (error) {
     const unsupported = error instanceof PropertyAddressError && error.code === 'SANSA_RESOLVE_UNSUPPORTED_SELECTOR';
     return {ok:false,bindings:[],errors:[resolveError(unsupported ? error.code : 'SANSA_RESOLVE_INVALID_ADDRESS',
       unsupported ? error.message : 'Invalid property address AST', undefined,
       error instanceof PropertyAddressError && !unsupported ? {causeCode: error.code} : {})]};
   }
+  if (positional) return resolvePositionalAddress(input, namespace, options);
   if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
   const hasIdentity = !(typeof input === 'string' && parsed.address.isExact)
     && Array.isArray(parsed.address?.selectors) && parsed.address.selectors.some(s => s?.type === 'childIdentity');
@@ -4161,7 +4179,7 @@ function resolveQueryAddress(address, namespace, options, resolveOptions = optio
   const budget = options[QUERY_IDENTITY_BUDGET];
   return budget === undefined
     ? resolveConsumerAddress(address, namespace, resolveOptions)
-    : resolveAddress(address, namespace, { ...resolveOptions, [QUERY_IDENTITY_BUDGET]: budget, [DENY_PROPERTIES]: !options[QUERY_PROPERTIES], ...(options[QUERY_PROPERTIES] ? {[QUERY_PROPERTIES]:options[QUERY_PROPERTIES], [QUERY_RESOLVE_FRAME]:resolveOptions?.[QUERY_RESOLVE_FRAME]} : {}) });
+    : resolveAddressWithAdmission(address, namespace, { ...resolveOptions, [QUERY_IDENTITY_BUDGET]: budget, [DENY_PROPERTIES]: !options[QUERY_PROPERTIES], ...(options[QUERY_PROPERTIES] ? {[QUERY_PROPERTIES]:options[QUERY_PROPERTIES], [QUERY_RESOLVE_FRAME]:resolveOptions?.[QUERY_RESOLVE_FRAME]} : {}) });
 }
 
 function evaluateQueryFromClause(from, namespace, options) {
@@ -7708,7 +7726,7 @@ class AddressParser {
       if (this.index - start > (this.positional ? 9 : 7)) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
     }
     const property = this.input.slice(start, this.index);
-    if (this.positional && ['first', 'last', 'fromFirst', 'fromLast'].includes(property)) {
+    if (this.positional && localRankNames.includes(property)) {
       const direction = property === 'last' || property === 'fromLast' ? 'last' : 'first';
       if (property === 'first' || property === 'last') return { type: 'localRank', direction, rank: 1 };
       this.consume('(');
