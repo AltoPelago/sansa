@@ -64,6 +64,34 @@ test('positions are denied before host access at the ordinary Resolve and Query 
   assert.equal(evaluateQuery('from $.absent.*&last\nselect .', namespace).ok, false);
 });
 
+test('a fused filter and rank still reports a failure after finding a winner', () => {
+  const namespace = catalog();
+  const candidate = namespace.root.children[0].children[0].children[2];
+  const scope = namespace.properties.scope;
+  namespace.properties.scope = (binding, context) => binding === candidate ? 'outside' : scope(binding, context);
+  for (const rank of ['&first', '&last', '&fromLast(2)']) {
+    const result = resolvePositionalAddress(`$.catalog.*.*&tag("product")${rank}`, namespace);
+    assert.deepEqual(result.bindings, []);
+    assert.equal(result.errors[0].code, 'SANSA_RESOLVE_PROPERTY_SCOPE_VIOLATION');
+    assert.equal(result.errors[0].selectorIndex, 3);
+  }
+});
+
+test('a root filter charges its match and rank preserves cancellation checkpoints', () => {
+  const namespace = {root: {}, positionTraversal: {ordered: true}, representationKindMatches: () => true};
+  const source = '$%Widget&first';
+  const exceeded = resolvePositionalAddress(source, namespace, {maxBindings: 0});
+  assert.equal(exceeded.errors[0].code, 'SANSA_RESOLVE_BINDING_LIMIT_EXCEEDED');
+  assert.equal(exceeded.errors[0].selectorIndex, 0);
+
+  let checks = 0;
+  const cancelled = resolvePositionalAddress(source, namespace, {shouldCancel: () => ++checks >= 13});
+  assert.deepEqual(cancelled.bindings, []);
+  assert.equal(cancelled.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+  assert.equal(cancelled.errors[0].selectorIndex, 1);
+  assert.equal(checks, 13);
+});
+
 test('rank bounds and grouping grammar are checked before root lookup', () => {
   const namespace = { root() { assert.fail('invalid selector must not look up the root'); } };
   for (const source of ['$&fromFirst(0)', '$&fromLast(01)', '$&fromFirst(-2)', '$&fromLast(2.1)',

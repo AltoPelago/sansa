@@ -318,6 +318,40 @@ function compactStage(bindings, ends, step, matches, state) {
   bindings.length = written;
 }
 
+// The final filter still visits and charges every candidate before the rank
+// can succeed. Reuse each consumed group prefix as a ring for a back rank.
+function compactFilterAndRank(bindings, ends, rank, matches, state) {
+  const fromLast = rank.direction === 'last';
+  let start = 0;
+  let written = 0;
+  let matched = 0;
+  for (let group = 0; group < ends.length; group++) {
+    const end = ends[group];
+    let groupMatches = 0;
+    let slot = 0;
+    let winner;
+    for (let index = start; index < end; index++) {
+      state.inspect();
+      const binding = bindings[index];
+      if (!matches(binding)) continue;
+      state.checkBindings(++matched);
+      groupMatches++;
+      if (fromLast) {
+        bindings[start + slot] = binding;
+        if (++slot === rank.rank) slot = 0;
+      } else if (groupMatches === rank.rank) {
+        winner = binding;
+      }
+    }
+    if (fromLast && groupMatches >= rank.rank) winner = bindings[start + slot];
+    if (winner !== undefined) bindings[written++] = winner;
+    ends[group] = written;
+    start = end;
+  }
+  state.retained -= bindings.length - written;
+  bindings.length = written;
+}
+
 export function resolveLocalPositions(address, namespace, options, helpers) {
   const ranked = address.steps.some(step => step.type === 'localRank');
   const limits = {};
@@ -371,19 +405,28 @@ function resolveRankedAddress(address, namespace, options, helpers, state, prope
   const propertyBudget = { inspected: 0, limit: propertyLimit };
   let bindings = [root.binding];
   let ends = [1];
-  for (const [index, step] of address.steps.entries()) {
+  for (let index = 0; index < address.steps.length; index++) {
+    const step = address.steps[index];
     state.index = index;
     state.checkpoint();
     if (navigation.has(step.type)) {
       ({ bindings, ends } = groupStage(bindings, step, hooks, state));
     } else {
-      compactStage(bindings, ends, step, (binding) => {
+      const matches = binding => {
         if (step.type === 'semanticTypeFilter') return helpers.matchesSemanticType(namespace, binding, step.name, checkpoint);
         if (step.type === 'representationKindFilter') return helpers.matchesRepresentationKind(namespace, binding, step.name, checkpoint);
         const result = selectProperty(binding, context, properties, step, index, propertyBudget, checkpoint);
         if (result.error) throw new PositionFailure(result.error.code, result.error.message, index, result.error);
         return result.match;
-      }, state);
+      };
+      const rank = address.steps[index + 1];
+      // Keep the original cancellation checkpoints for a host callback.
+      if (state.cancel === undefined && filters.has(step.type) && rank?.type === 'localRank') {
+        compactFilterAndRank(bindings, ends, rank, matches, state);
+        index++;
+      } else {
+        compactStage(bindings, ends, step, matches, state);
+      }
     }
     if (bindings.length === 0) break;
   }
