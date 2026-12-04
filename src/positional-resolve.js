@@ -133,7 +133,7 @@ function prepareTraversal(namespace, steps, state) {
   return hooks;
 }
 
-function* boundedChildren(binding, hooks, state) {
+function* boundedChildren(binding, hooks, state, visit) {
   state.checkpoint();
   const iterable = hooks.children(binding);
   let cursor;
@@ -159,7 +159,8 @@ function* boundedChildren(binding, hooks, state) {
       if (!candidate || typeof candidate !== 'object') {
         state.fail('SANSA_RESOLVE_POSITION_ADAPTER_ERROR', 'Expected an opaque binding object');
       }
-      yield candidate;
+      if (visit) visit(candidate);
+      else yield candidate;
     }
   } catch (error) {
     failed = true;
@@ -215,10 +216,6 @@ function* boundedDescendants(binding, hooks, state) {
 
 function* navigate(binding, step, hooks, state) {
   const type = step.type;
-  if (type === 'directExpansion') {
-    yield* boundedChildren(binding, hooks, state);
-    return;
-  }
   if (type === 'descendantExpansion') {
     yield* boundedDescendants(binding, hooks, state);
     return;
@@ -275,13 +272,19 @@ function* navigate(binding, step, hooks, state) {
 function groupStage(bindings, step, hooks, state) {
   const next = [];
   const ends = [];
+  const retainCandidate = candidate => {
+    state.checkpoint();
+    state.checkBindings(next.length + 1);
+    state.retain();
+    next.push(candidate);
+  };
   for (const binding of bindings) {
     state.group();
-    for (const candidate of navigate(binding, step, hooks, state)) {
-      state.checkpoint();
-      state.checkBindings(next.length + 1);
-      state.retain();
-      next.push(candidate);
+    if (step.type === 'directExpansion') {
+      // The visitor drains the cursor in one resume and uses the same cleanup path.
+      boundedChildren(binding, hooks, state, retainCandidate).next();
+    } else {
+      for (const candidate of navigate(binding, step, hooks, state)) retainCandidate(candidate);
     }
     ends.push(next.length);
   }
@@ -390,7 +393,7 @@ export function resolveLocalPositions(address, namespace, options, helpers) {
 }
 
 function resolveRankedAddress(address, namespace, options, helpers, state, propertyLimit) {
-  const checkpoint = () => state.checkpoint();
+  const checkpoint = state.cancel === undefined ? undefined : () => state.checkpoint();
   const root = helpers.resolveRoot(address.root, namespace, options, checkpoint);
   if (!root.ok) return resolutionFailure(root.error);
   state.checkpoint();
@@ -412,13 +415,18 @@ function resolveRankedAddress(address, namespace, options, helpers, state, prope
     if (navigation.has(step.type)) {
       ({ bindings, ends } = groupStage(bindings, step, hooks, state));
     } else {
-      const matches = binding => {
-        if (step.type === 'semanticTypeFilter') return helpers.matchesSemanticType(namespace, binding, step.name, checkpoint);
-        if (step.type === 'representationKindFilter') return helpers.matchesRepresentationKind(namespace, binding, step.name, checkpoint);
-        const result = selectProperty(binding, context, properties, step, index, propertyBudget, checkpoint);
-        if (result.error) throw new PositionFailure(result.error.code, result.error.message, index, result.error);
-        return result.match;
-      };
+      let matches;
+      if (step.type === 'propertyFilter') {
+        matches = binding => {
+          const result = selectProperty(binding, context, properties, step, index, propertyBudget, checkpoint);
+          if (result.error) throw new PositionFailure(result.error.code, result.error.message, index, result.error);
+          return result.match;
+        };
+      } else if (step.type === 'semanticTypeFilter') {
+        matches = binding => helpers.matchesSemanticType(namespace, binding, step.name, checkpoint);
+      } else if (step.type === 'representationKindFilter') {
+        matches = binding => helpers.matchesRepresentationKind(namespace, binding, step.name, checkpoint);
+      }
       const rank = address.steps[index + 1];
       // Keep the original cancellation checkpoints for a host callback.
       if (state.cancel === undefined && filters.has(step.type) && rank?.type === 'localRank') {

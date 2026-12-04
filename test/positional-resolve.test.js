@@ -77,6 +77,51 @@ test('a fused filter and rank still reports a failure after finding a winner', (
   }
 });
 
+test('ranked properties admit Unicode pairs and charge before checking later invalid metadata', () => {
+  const first = { text: '🧩' };
+  const later = { text: '\ud800' };
+  const children = [first];
+  const root = {};
+  const reads = [];
+  const read = binding => {
+    reads.push(binding);
+    return binding.text;
+  };
+  const namespace = {
+    root,
+    positionTraversal: { ordered: true, children: () => children },
+    properties: {
+      scope: binding => binding === root ? 'root' : 'inside',
+      key: read,
+      nodeKind: () => 'NodeLiteral',
+      nodeTag: read,
+    },
+  };
+  for (const property of ['key', 'tag']) {
+    const source = `$.*&${property}("🧩")&first`;
+    children.length = 1;
+    reads.length = 0;
+    assert.equal(resolvePositionalAddress(source, namespace).bindings[0], first);
+    assert.deepEqual(reads, [first]);
+
+    children.push(later);
+    reads.length = 0;
+    const malformed = resolvePositionalAddress(source, namespace);
+    assert.deepEqual(malformed.bindings, []);
+    assert.equal(malformed.errors[0].code, 'SANSA_RESOLVE_INVALID_PROPERTY_METADATA');
+    assert.deepEqual(reads, [first, later]);
+
+    reads.length = 0;
+    const limited = resolvePositionalAddress(source, namespace, { maxPropertyInspections: 1 });
+    assert.deepEqual(limited.bindings, []);
+    assert.deepEqual(limited.errors[0], {
+      code: 'SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED', message: 'Property resolution failed',
+      property, selectorIndex: 1, budget: 'maxPropertyInspections', limit: 1, observed: 2,
+    });
+    assert.deepEqual(reads, [first]);
+  }
+});
+
 test('a root filter charges its match and rank preserves cancellation checkpoints', () => {
   const namespace = {root: {}, positionTraversal: {ordered: true}, representationKindMatches: () => true};
   const source = '$%Widget&first';
@@ -273,6 +318,42 @@ test('reads each admitted iterator value once and leaves a denied offer unread',
       assert.equal(result.bindings[0], binding);
       assert.deepEqual([advances, reads, closed], [2, 1, 0]);
     }
+  }
+});
+
+test('a direct-expansion consumer error closes the cursor once and wins over cleanup', () => {
+  for (const [limits, code] of [
+    [{ maxBindings: 0 }, 'SANSA_RESOLVE_BINDING_LIMIT_EXCEEDED'],
+    [{ maxPositionBufferedBindings: 1 }, 'SANSA_RESOLVE_POSITION_BUFFER_LIMIT_EXCEEDED'],
+  ]) {
+    const trace = [];
+    const cursor = {
+      get next() {
+        trace.push('next getter');
+        return function () {
+          assert.equal(this, cursor);
+          trace.push('next call');
+          return { get done() { trace.push('done'); return false; }, get value() { trace.push('value'); return {}; } };
+        };
+      },
+      get return() {
+        trace.push('return getter');
+        return function () {
+          assert.equal(this, cursor);
+          trace.push('return call');
+          throw new Error('cleanup failed');
+        };
+      },
+    };
+    const namespace = {
+      root: {},
+      positionTraversal: { ordered: true, children: () => ({ [Symbol.iterator]: () => cursor }) },
+    };
+    const result = resolvePositionalAddress('$.*&first', namespace, limits);
+    assert.deepEqual(result.bindings, []);
+    assert.equal(result.errors[0].code, code);
+    assert.equal(result.errors[0].selectorIndex, 0);
+    assert.deepEqual(trace, ['next getter', 'next call', 'done', 'value', 'return getter', 'return call']);
   }
 });
 
