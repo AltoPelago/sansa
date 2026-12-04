@@ -86,7 +86,7 @@ class Accounting {
 
   checkBindings(observed) {
     if (observed > this.bindingLimit) this.fail('SANSA_RESOLVE_BINDING_LIMIT_EXCEEDED',
-      'Resolve produced more than ' + this.bindingLimit + ' bindings', { limit: this.bindingLimit, observed });
+      'Resolve produced more than ' + this.bindingLimit + ' bindings', { budget: 'maxBindings', limit: this.bindingLimit, observed });
   }
 }
 

@@ -7,12 +7,22 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+## 0.17.0-rc.1 - 2026-12-05
+
 ### JavaScript Resolve
 
 - Direct `resolveAddress` accepts `&first`, `&last`, `&fromFirst(n)` and
   `&fromLast(n)` with an ordered, bounded traversal adapter. Use the
   positional parser and renderer for ranked ASTs. The existing positional
-  Resolve entry point remains available.
+  Resolve entry point remains available. Query, mutation, instructions and
+  graph operations continue to reject ranks.
+
+### Rust Resolve
+
+- Graduate the standalone positional parser and Resolve entry points in
+  `altopelago-sansa-runtime`. Hosts supply ordered traversal. Ordinary
+  Address, Query, mutation, instruction and graph entry points retain
+  their existing grammar.
 
 ### Documentation
 

@@ -57,7 +57,7 @@ assert!(!address.is_exact());
 The returned `PositionalAddress` exposes validated, read-only steps and canonical
 qualifier text.
 
-The experimental `positional_resolve` module accepts local ranks in standalone
+The `positional_resolve` module accepts local ranks in standalone
 read-only Resolve. Use `resolve_positional_address` for source or
 `resolve_parsed_positional_address` for a validated positional address. Implement
 `PositionalNamespace` to provide ordered traversal. Its snapshot can borrow

@@ -1,4 +1,4 @@
-//! Experimental standalone Resolve for ordered per-parent ranks.
+//! Standalone Resolve for ordered per-parent ranks.
 
 use crate::address::{
     ParseError, ParseOptions, PositionalAddress, PositionalStep, RankDirection, Selector,
@@ -90,7 +90,7 @@ pub trait PositionalNamespace: Namespace {
     ) -> PositionAdapterResult<Option<PositionTraversal<'_, Self::Binding>>>;
 }
 
-/// Options for the experimental Resolve entry points.
+/// Options for the standalone positional Resolve entry points.
 pub struct PositionalResolveOptions<'a, B> {
     /// Limits for source parsing. A prepared address carries its admission from
     /// the parse call that constructed it.
