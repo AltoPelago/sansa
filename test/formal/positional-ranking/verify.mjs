@@ -90,7 +90,11 @@ function fixture(probe) {
         },
         key(binding) { witnesses.push(`key ${binding.address}`); return 'keep'; },
         nodeKind(binding) { witnesses.push(`kind ${binding.address}`); return 'NodeLiteral'; },
-        nodeTag(binding) { witnesses.push(`tag ${binding.address}`); return binding.matched ? 'keep' : 'miss'; },
+        nodeTag(binding) {
+          const tag = binding.matched ? 'keep' : 'miss';
+          witnesses.push(`tag ${tag} ${binding.address}`);
+          return tag;
+        },
       },
     },
   };
@@ -110,7 +114,14 @@ function observe(api, probe, {asAst = false, earlierFilter = false, finalFilter 
     maxPositionBufferedBindings: ceiling,
     ...limits,
   };
-  if (cancel !== undefined) options.shouldCancel = () => witnesses.length >= cancel;
+  if (cancel !== undefined) {
+    let checks = 0;
+    options.shouldCancel = () => {
+      const shouldCancel = witnesses.length - checks >= cancel;
+      witnesses.push(`cancel ${++checks}`);
+      return shouldCancel;
+    };
+  }
   const result = api.resolvePositionalAddress(parsed?.address ?? source, namespace, options);
   for (const binding of result.bindings) assert.equal(binding, byId.get(binding.id), source);
   return { result: {...result, bindings: result.bindings.map(binding => binding.id)}, witnesses };
@@ -129,8 +140,10 @@ for (const [index, probe] of probes.entries()) {
   } else {
     assert.equal(actual.result.ok, true, `Lean case ${index}`);
     assert.deepEqual(actual.result.bindings, expected.winners, `Lean case ${index}`);
-    assert.equal(actual.witnesses.filter(event => event.startsWith('scope ')).length,
-      expected.counts.properties, `Lean case ${index}`);
+    const properties = actual.witnesses.filter(event => event.startsWith('scope ')).length;
+    const offers = actual.witnesses.filter(event => event.startsWith('offer ')).length;
+    const accepted = actual.witnesses.filter(event => event.startsWith('tag keep ')).length;
+    assert.deepEqual({candidates: offers + properties, properties, accepted}, expected.counts, `Lean case ${index}`);
   }
   executions++;
 }
@@ -140,7 +153,7 @@ for (const [index, probe] of probes.entries()) {
 // separately through both full JS entry points.
 for (const probe of probes.filter((_, index) => index % 151 === 0)) {
   for (const options of [
-    {earlierFilter: true}, {cancel: 0}, {cancel: 9}, {cancel: 18},
+    {earlierFilter: true}, {cancel: 0}, {cancel: 9}, {cancel: 18}, {cancel: ceiling},
     {finalFilter: '#keep'}, {finalFilter: '%StringLiteral'},
     {limits: {maxPositionGroups: 2}}, {limits: {maxPositionBufferedBindings: 2}},
     {limits: {maxBindings: 1}},

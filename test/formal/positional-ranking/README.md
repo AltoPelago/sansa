@@ -20,7 +20,8 @@ the original staged implementation and its callback checkpoints.
 
 The Lean model uses ordered abstract candidate events after preflight.
 The JavaScript checks also compare full diagnostics, original binding
-identity, and host callback order against the staged resolver. This is
+identity, and host callback order, including cancellation checkpoints,
+against the staged resolver. This is
 functional evidence for the optimisation. Latency and retained heap still
 require separate qualification. The standalone operation remains experimental.
 

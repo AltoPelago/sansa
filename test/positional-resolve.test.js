@@ -77,6 +77,21 @@ test('a fused filter and rank still reports a failure after finding a winner', (
   }
 });
 
+test('a root filter charges its match and rank preserves cancellation checkpoints', () => {
+  const namespace = {root: {}, positionTraversal: {ordered: true}, representationKindMatches: () => true};
+  const source = '$%Widget&first';
+  const exceeded = resolvePositionalAddress(source, namespace, {maxBindings: 0});
+  assert.equal(exceeded.errors[0].code, 'SANSA_RESOLVE_BINDING_LIMIT_EXCEEDED');
+  assert.equal(exceeded.errors[0].selectorIndex, 0);
+
+  let checks = 0;
+  const cancelled = resolvePositionalAddress(source, namespace, {shouldCancel: () => ++checks >= 13});
+  assert.deepEqual(cancelled.bindings, []);
+  assert.equal(cancelled.errors[0].code, 'SANSA_RESOLVE_POSITION_CANCELLED');
+  assert.equal(cancelled.errors[0].selectorIndex, 1);
+  assert.equal(checks, 13);
+});
+
 test('rank bounds and grouping grammar are checked before root lookup', () => {
   const namespace = { root() { assert.fail('invalid selector must not look up the root'); } };
   for (const source of ['$&fromFirst(0)', '$&fromLast(01)', '$&fromFirst(-2)', '$&fromLast(2.1)',
