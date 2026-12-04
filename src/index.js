@@ -43,6 +43,7 @@ const QUERY_IDENTITY_BUDGET = Symbol('query identity inspections');
 const IDENTITY_ACTIVATION_GUARD = Symbol('identity activation scope');
 const DEFAULT_IDENTITY_INSPECTIONS = 10_000;
 const localRankNames = ['first', 'last', 'fromFirst', 'fromLast'];
+const MAX_POSITIONAL_ADDRESS_CODE_UNITS = 131072;
 const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const QUALIFIER_NUMBER_RE = /^[+-]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)$/;
 export const SANSA_MAX_POSITION_INDEX = 999_999;
@@ -109,11 +110,13 @@ export function parsePositionalAddress(input, options = {}) {
   return parseAddressMode(input, options, true);
 }
 
-function parseAddressMode(input, options, positional) {
+function parseAddressMode(input, options, positional, admitRanks = false) {
   try {
     if (positional && typeof input !== 'string') throw new PropertyAddressError('Expected address text');
-    if (positional && input.length > 131072) propertyLimit('addressCodeUnits', 131072);
-    const parser = new AddressParser(input, options, positional);
+    if (positional && input.length > MAX_POSITIONAL_ADDRESS_CODE_UNITS) {
+      propertyLimit('addressCodeUnits', MAX_POSITIONAL_ADDRESS_CODE_UNITS);
+    }
+    const parser = new AddressParser(input, options, positional, admitRanks);
     const address = parser.parse();
     return { ok: true, address, warnings: parser.warnings };
   } catch (error) {
@@ -159,14 +162,26 @@ export function resolvePositionalAddress(input, namespace, options = {}) {
     const source = typeof input === 'string' ? input : positionalText(input, options.parse ?? {});
     const parsed = parsePositionalAddress(source, options.parse);
     if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
-    return resolveLocalPositions(parsed.address, namespace, options, {
+    return resolveParsedPositionalAddress(parsed.address, source, namespace, options);
+  } catch (error) {
+    return positionalAddressFailure(error);
+  }
+}
+
+function resolveParsedPositionalAddress(address, source, namespace, options) {
+  try {
+    return resolveLocalPositions(address, namespace, options, {
       resolveRoot, matchesSemanticType, matchesRepresentationKind,
       resolveOrdinary: () => resolveAddressWithAdmission(source, namespace, options),
     });
   } catch (error) {
-    if (!(error instanceof PropertyAddressError)) throw error;
-    return { ok: false, bindings: [], errors: [{ code: error.code, message: error.message }] };
+    return positionalAddressFailure(error);
   }
+}
+
+function positionalAddressFailure(error) {
+  if (!(error instanceof PropertyAddressError)) throw error;
+  return { ok: false, bindings: [], errors: [{ code: error.code, message: error.message }] };
 }
 
 export function parseAddressOrThrow(input, options = {}) {
@@ -3089,21 +3104,16 @@ export function resolveAddress(input, namespace, options = {}) {
   return resolveAddressWithAdmission(input, namespace, options, true);
 }
 
-function startsLocalRank(source, start) {
-  return localRankNames.some(name => source.startsWith(name, start) && !isIdentifierContinue(source[start + name.length]));
-}
-
 function resolveAddressWithAdmission(input, namespace, options, admitRanks = false) {
-  let parsed, positional;
+  let parsed, positionalAst = false;
   try {
     if (typeof input === 'string') {
-      positional = admitRanks && hasPropertySyntax(input, startsLocalRank);
-      if (!positional) parsed = parseAddress(input, options.parse);
+      parsed = parseAddressMode(input, options.parse, false, admitRanks);
     } else {
       const kind = classifyAddressAst(input);
-      positional = kind === 'positional';
-      if (positional && !admitRanks) throw unsupportedRank();
-      if (!positional) parsed = kind === 'property'
+      positionalAst = kind === 'positional';
+      if (positionalAst && !admitRanks) throw unsupportedRank();
+      if (!positionalAst) parsed = kind === 'property'
         ? parseAddress(renderAddress(input), options.parse) : {ok:true,address:input};
     }
   } catch (error) {
@@ -3112,8 +3122,11 @@ function resolveAddressWithAdmission(input, namespace, options, admitRanks = fal
       unsupported ? error.message : 'Invalid property address AST', undefined,
       error instanceof PropertyAddressError && !unsupported ? {causeCode: error.code} : {})]};
   }
-  if (positional) return resolvePositionalAddress(input, namespace, options);
+  if (positionalAst) return resolvePositionalAddress(input, namespace, options);
   if (!parsed.ok) return { ok: false, bindings: [], errors: parsed.errors };
+  if (typeof input === 'string' && parsed.address.type === 'SansaPositionalAddress') {
+    return resolveParsedPositionalAddress(parsed.address, input, namespace, options);
+  }
   const hasIdentity = !(typeof input === 'string' && parsed.address.isExact)
     && Array.isArray(parsed.address?.selectors) && parsed.address.selectors.some(s => s?.type === 'childIdentity');
   if (hasIdentity && typeof input !== 'string') {
@@ -7640,9 +7653,10 @@ function renderQualifierNumber(value) {
 }
 
 class AddressParser {
-  constructor(input, options = {}, positional = false) {
+  constructor(input, options = {}, positional = false, admitRanks = false) {
     this.input = input;
     this.positional = positional;
+    this.admitRanks = admitRanks;
     this.options = options;
     this.index = 0;
     this.warnings = [];
@@ -7661,7 +7675,7 @@ class AddressParser {
 
     const root = { type: 'root', kind: rootChar === '$' ? 'absolute' : 'contextual' };
     const selectors = [];
-    const selectorOffsets = this.positional ? [] : null;
+    const selectorOffsets = this.positional || (this.admitRanks && this.propertySyntax) ? [] : null;
     let qualifierExpression = null;
 
     while (!this.atEnd()) {
@@ -7721,12 +7735,17 @@ class AddressParser {
   parsePropertySelector() {
     this.consume('&');
     const start = this.index;
+    const ranksAllowed = this.positional || this.admitRanks;
     while (isIdentifierContinue(this.peek())) {
       this.index += 1;
-      if (this.index - start > (this.positional ? 9 : 7)) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
+      if (this.index - start > (ranksAllowed ? 9 : 7)) this.fail('Unknown property selector', 'SANSA_UNKNOWN_PROPERTY_SELECTOR', start);
     }
     const property = this.input.slice(start, this.index);
-    if (this.positional && localRankNames.includes(property)) {
+    if (ranksAllowed && localRankNames.includes(property)) {
+      if (!this.positional && this.input.length > MAX_POSITIONAL_ADDRESS_CODE_UNITS) {
+        propertyLimit('addressCodeUnits', MAX_POSITIONAL_ADDRESS_CODE_UNITS);
+      }
+      this.positional = true;
       const direction = property === 'last' || property === 'fromLast' ? 'last' : 'first';
       if (property === 'first' || property === 'last') return { type: 'localRank', direction, rank: 1 };
       this.consume('(');

@@ -1749,6 +1749,11 @@ export function applyMutationPlan<TBinding extends object = SansaResolveBinding>
   options?: SansaApplyMutationOptions<TBinding>,
 ): SansaApplyMutationPlanResult<TBinding>;
 export function resolveAddress<TBinding extends object = SansaResolveBinding>(
+  input: string | SansaAddress,
+  namespace: SansaResolveNamespace<TBinding>,
+  options?: SansaResolveOptions<TBinding>,
+): SansaResolveResult<TBinding>;
+export function resolveAddress<TBinding extends object = SansaResolveBinding>(
   input: string | SansaAddress | SansaPositionalAddress,
   namespace: SansaPositionalResolveNamespace<TBinding>,
   options?: SansaPositionalResolveOptions<TBinding>,

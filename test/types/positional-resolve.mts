@@ -29,3 +29,9 @@ export function readRankedLimit(source: string) {
   return !result.ok && result.errors[0].code === 'SANSA_RESOLVE_POSITION_CANDIDATE_LIMIT_EXCEEDED'
     ? result.errors[0].budget : undefined;
 }
+
+export function resolveOrdinaryWithUnorderedFacet() {
+  const root = { id: 'root' };
+  const namespace = { root, positionTraversal: { ordered: false as const } };
+  return resolveAddress('$', namespace);
+}

@@ -107,6 +107,30 @@ test('a fused filter and rank still reports a failure after finding a winner', (
   }
 });
 
+test('direct rank admission stops at the first invalid selector', () => {
+  const invalid = '$&bad' + '&no'.repeat(512) + '&first';
+  const startsWith = String.prototype.startsWith;
+  let suffixProbes = 0;
+  let rootReads = 0;
+  const namespace = { root() { rootReads++; return {}; } };
+  try {
+    String.prototype.startsWith = function (...args) {
+      if (this === invalid && args[1] > 2) suffixProbes++;
+      return Reflect.apply(startsWith, this, args);
+    };
+    assert.equal(resolveAddress(invalid, namespace).errors[0].code, 'SANSA_UNKNOWN_PROPERTY_SELECTOR');
+  } finally {
+    String.prototype.startsWith = startsWith;
+  }
+  assert.equal(suffixProbes, 0);
+
+  const overlong = '$&first' + ' '.repeat(131072);
+  const result = resolveAddress(overlong, namespace);
+  assert.equal(result.errors[0].code, 'SANSA_PROPERTY_LIMIT_EXCEEDED');
+  assert.equal(result.errors[0].limitKind, 'addressCodeUnits');
+  assert.equal(rootReads, 0);
+});
+
 test('ranked properties admit Unicode pairs and charge before checking later invalid metadata', () => {
   const first = { text: '🧩' };
   const later = { text: '\ud800' };

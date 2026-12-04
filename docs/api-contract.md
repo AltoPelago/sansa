@@ -388,7 +388,9 @@ The default exported profile, `aeonValueSemanticsDefaultProfile`, uses Unicode s
 
 Custom profile objects must provide a complete string contract: `compareStrings`, `lowerString`, and `upperString` together. They may also provide `compareTemporal` for temporal comparison and `compareRadix` for explicitly enabled radix comparison. Partial string hook objects are rejected rather than merged with defaults, because mixed collation, normalization, and case-mapping rules would create an implicit profile that is not portable. The minimum profile does not apply custom string collation to `hex`, `radix`, `encoding`, `separator`, `symbol`, or `sansaAddress` as domain semantics; those families keep their deterministic payload or address-expression behavior unless an explicit profile defines a richer domain.
 
-`resolveAddress` accepts either an address string or a parsed `SansaAddress` and returns:
+`resolveAddress` accepts an address string, a parsed `SansaAddress`, or a
+validated `SansaPositionalAddress` for [ranked direct Resolve](#local-ranks-in-direct-javascript-resolve).
+It returns one of these results.
 
 ```js
 { ok: true, bindings, diagnostics }
@@ -435,6 +437,8 @@ Resolve invariants:
 `resolvePositionalAddress` entry point remains available for existing
 callers. Local ranks make the expression non-exact, including a rank on
 the root. Direct read-only Resolve is the rank-admitting consumer.
+Direct Resolve applies the ranked source-length limit when parsing
+recognizes the first rank, before executing any host callbacks.
 
 ```js
 resolveAddress('$.catalog.*&tag("category").*&tag("product")&last', {

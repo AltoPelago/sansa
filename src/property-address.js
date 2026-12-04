@@ -17,7 +17,7 @@ export function propertyLimit(limitKind, limit) {
   throw new PropertyAddressError('Property address preparation bound exceeded', 'SANSA_PROPERTY_LIMIT_EXCEEDED', {limitKind, limit, observed: limit + 1});
 }
 // Only unquoted suffix syntax before qualifiers is a property candidate.
-export function hasPropertySyntax(source, accepts) {
+export function hasPropertySyntax(source) {
   if (!source.includes('&')) return false;
   let quoted = false;
   for (let i = 0; i < source.length; i++) {
@@ -25,7 +25,7 @@ export function hasPropertySyntax(source, accepts) {
     if (quoted && ch === '\\') { i++; continue; }
     if (ch === '"') { quoted = !quoted; continue; }
     if (!quoted && ch === ':') return false;
-    if (!quoted && ch === '&' && (!accepts || accepts(source, i + 1))) return true;
+    if (!quoted && ch === '&') return true;
   }
   return false;
 }
