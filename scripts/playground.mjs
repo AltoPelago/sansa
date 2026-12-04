@@ -50,21 +50,32 @@ export function playgroundImports(aeonRoot) {
   return {imports};
 }
 
-function runNpm(args, cwd) {
-  const windows = process.platform === 'win32';
-  const command = windows ? (process.env.ComSpec ?? 'cmd.exe') : 'npm';
-  const commandArgs = windows ? ['/d', '/c', 'npm', ...args] : args;
+function runNpm(args, cwd, signal) {
+  signal?.throwIfAborted();
+  const npmCli = process.env.npm_execpath;
+  let command = 'npm';
+  let commandArgs = args;
+  if (npmCli && basename(npmCli) === 'npm-cli.js') {
+    command = process.execPath;
+    commandArgs = [npmCli, ...args];
+  } else if (process.platform === 'win32') {
+    command = process.env.ComSpec ?? 'cmd.exe';
+    commandArgs = ['/d', '/c', 'npm', ...args];
+  }
   return new Promise((resolve, reject) => {
-    const child = spawn(command, commandArgs, {cwd, stdio: 'inherit'});
-    child.once('error', reject);
-    child.once('exit', (code, signal) => {
-      if (code === 0) resolve();
-      else reject(new Error(`npm ${args[0]} failed (${signal ?? code}).`));
+    const child = spawn(command, commandArgs, {cwd, stdio: 'inherit', signal});
+    let spawnError;
+    child.once('error', error => { spawnError = error; });
+    child.once('close', (code, exitSignal) => {
+      if (spawnError) reject(spawnError);
+      else if (code === 0) resolve();
+      else reject(new Error(`npm ${args[0]} failed (${exitSignal ?? code}).`));
     });
   });
 }
 
-export async function buildPositionalAdapter(aeonRoot) {
+export async function buildPositionalAdapter(aeonRoot, {signal} = {}) {
+  signal?.throwIfAborted();
   const workspace = resolve(aeonRoot, 'implementations/typescript');
   const experimentPath = 'experiments/sansa-positional';
   const source = join(workspace, experimentPath);
@@ -83,8 +94,9 @@ export async function buildPositionalAdapter(aeonRoot) {
     await cp(join(workspace, 'tsconfig.base.json'), join(staging, 'tsconfig.base.json'));
     await symlink(join(workspace, 'packages'), join(staging, 'packages'), 'junction');
     await symlink(join(workspace, 'node_modules'), join(staging, 'node_modules'), 'junction');
-    await runNpm(['ci', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund'], experiment);
-    await runNpm(['run', 'build', '--ignore-scripts'], experiment);
+    await runNpm(['ci', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund'], experiment, signal);
+    await runNpm(['run', 'build', '--ignore-scripts'], experiment, signal);
+    signal?.throwIfAborted();
     return await readFile(join(experiment, 'dist', 'index.js'));
   } finally {
     await rm(staging, {recursive: true, force: true});
@@ -115,9 +127,10 @@ export function createPlaygroundServer({aeonRoot, positionalAdapter = null}) {
         return response.end(request.method === 'HEAD' ? undefined : html);
       }
       if (pathname === positionalModule) {
-        if (positionalAdapter === null) return reply(404, 'Positional adapter unavailable.');
+        const adapter = await positionalAdapter;
+        if (adapter === null) return reply(404, 'Positional adapter unavailable.');
         response.writeHead(200, {'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store'});
-        return response.end(request.method === 'HEAD' ? undefined : positionalAdapter);
+        return response.end(request.method === 'HEAD' ? undefined : adapter);
       }
       if (pathname.startsWith('/src/')) {
         root = resolve(repo, 'src'); relative = pathname.slice(5);
@@ -149,18 +162,35 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const aeonRoot = findAeonRoot(arg('--aeon-root') ?? process.env.SANSA_PLAYGROUND_AEON_ROOT);
     const port = Number(arg('--port') ?? 4174);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Port must be an integer from 0 to 65535.');
-    let positionalAdapter = null;
-    try {
-      positionalAdapter = await buildPositionalAdapter(aeonRoot);
-      if (!positionalAdapter) console.warn('Positional Resolve unavailable. The selected AEON checkout has no positional experiment.');
-    } catch (error) {
-      console.warn(`Positional Resolve unavailable. ${error.message}\nCheck the AEON TypeScript workspace dependencies and build, then restart the SANSA playground.`);
-    }
+    const controller = new AbortController();
+    let finishBuild;
+    const positionalAdapter = new Promise(resolve => { finishBuild = resolve; });
     const server = createPlaygroundServer({aeonRoot, positionalAdapter});
-    server.on('error', error => { console.error(error.message); process.exitCode = 1; });
-    server.listen(port, '127.0.0.1', () => {
+    function stop(exitCode) {
+      process.exitCode = exitCode;
+      controller.abort();
+      server.close();
+    }
+    process.once('SIGINT', () => stop(130));
+    process.once('SIGTERM', () => stop(143));
+    server.on('error', error => {
+      console.error(error.message);
+      stop(1);
+    });
+    server.listen(port, '127.0.0.1', async () => {
       console.log(`SANSA source playground: http://127.0.0.1:${server.address().port}/tools/playground/`);
       console.log(`SANSA: ${resolve(repo, 'src/index.js')}\nAEON: ${aeonRoot}`);
+      let adapter = null;
+      try {
+        adapter = await buildPositionalAdapter(aeonRoot, {signal: controller.signal});
+        if (!adapter) console.warn('Positional Resolve unavailable. The selected AEON checkout has no positional experiment.');
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.warn(`Positional Resolve unavailable. ${error.message}\nCheck the AEON TypeScript workspace dependencies and build, then restart the SANSA playground.`);
+        }
+      } finally {
+        finishBuild(adapter);
+      }
     });
   } catch (error) {
     console.error(error.message);

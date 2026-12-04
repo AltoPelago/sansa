@@ -57,6 +57,17 @@ test('HTML aliases retain safe import-map data and resolve the same local assets
   assert.equal((await request('/aeon/experiments/sansa-positional/dist/other.js')).status, 404);
   const unavailable = createPlaygroundServer({aeonRoot: root});
   assert.equal((await request('/aeon/experiments/sansa-positional/dist/index.js', 'GET', unavailable)).status, 404);
+  let finishBuild;
+  const building = createPlaygroundServer({aeonRoot: root, positionalAdapter: new Promise(resolve => { finishBuild = resolve; })});
+  let adapterReplied = false;
+  const waiting = request('/aeon/experiments/sansa-positional/dist/index.js', 'GET', building).then(response => {
+    adapterReplied = true;
+    return response;
+  });
+  assert.equal((await request('/tools/playground/', 'GET', building)).status, 200);
+  assert.equal(adapterReplied, false);
+  finishBuild(Buffer.from('export const adapter = true;'));
+  assert.equal((await waiting).status, 200);
   const arithmetic = await request('/tools/playground/arithmetic.html');
   assert.equal(arithmetic.status, 200);
   assert.match(arithmetic.headers['content-type'], /text\/html/);

@@ -84,9 +84,10 @@ the matching structural paths. Ranks are one-based and local to each parent.
 
 The launcher builds AEON's separate TypeScript positional experiment at startup
 using its npm lockfile and the selected checkout's built SDK. The first run may
-need to download the locked dependency. If the experiment is missing or its
-build fails, the terminal explains the problem and the standard Resolve and
-Query views still start. For a stale AEON build, install its workspace
+need to download the locked dependency. Resolve and Query open immediately.
+A positional example waits for the build when needed. If the experiment is
+missing or its build fails, the terminal explains the problem. For a stale
+AEON build, install its workspace
 dependencies from the frozen lockfile, rebuild AEON, then restart the playground.
 
 In `items = ["A", "B", "C"]`, `$.items[0]` addresses `"A"` by its zero-based
