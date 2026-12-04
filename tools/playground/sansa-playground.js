@@ -673,7 +673,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         positionalOptions = resolveOptions();
         const { createAeonPositionalHost } = await import("@aeon/positional-playground").catch(error => {
-          throw new Error("Could not load the AEON positional experiment. Build it in the selected AEON checkout and reload.", { cause: error });
+          throw new Error("Could not load the AEON positional experiment. Check the SANSA playground startup output, then restart and reload.", { cause: error });
         });
         if (requestId !== state.requestId) return;
         positionalHost = createAeonPositionalHost(events);

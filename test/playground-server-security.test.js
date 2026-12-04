@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, mkdirSync, writeFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createPlaygroundServer} from '../scripts/playground.mjs';
+import {buildPositionalAdapter, createPlaygroundServer} from '../scripts/playground.mjs';
 
 test('HTML aliases retain safe import-map data and resolve the same local assets', async t => {
   const root = mkdtempSync(join(tmpdir(), 'sansa-server-security-'));
@@ -21,12 +21,12 @@ test('HTML aliases retain safe import-map data and resolve the same local assets
   }
   const positionalDist = join(root, 'implementations/typescript/experiments/sansa-positional/dist');
   mkdirSync(positionalDist, {recursive: true});
-  writeFileSync(join(positionalDist, 'index.js'), 'export const createAeonPositionalHost = () => {};');
+  writeFileSync(join(positionalDist, 'index.js'), 'export const stale = true;');
   writeFileSync(join(positionalDist, 'other.js'), 'export const other = 1;');
-  const server = createPlaygroundServer({aeonRoot: root});
-  const request = (url, method = 'GET') => new Promise(resolve => {
+  const server = createPlaygroundServer({aeonRoot: root, positionalAdapter: Buffer.from('export const createAeonPositionalHost = () => {};')});
+  const request = (url, method = 'GET', target = server) => new Promise(resolve => {
     let status, headers;
-    server.emit('request', {url, method}, {
+    target.emit('request', {url, method}, {
       writeHead(code, values) { status = code; headers = values; },
       end(body) { resolve({status, headers, body}); },
     });
@@ -55,6 +55,8 @@ test('HTML aliases retain safe import-map data and resolve the same local assets
   assert.match(positional.headers['content-type'], /text\/javascript/);
   assert.match(positional.body.toString(), /createAeonPositionalHost/);
   assert.equal((await request('/aeon/experiments/sansa-positional/dist/other.js')).status, 404);
+  const unavailable = createPlaygroundServer({aeonRoot: root});
+  assert.equal((await request('/aeon/experiments/sansa-positional/dist/index.js', 'GET', unavailable)).status, 404);
   const arithmetic = await request('/tools/playground/arithmetic.html');
   assert.equal(arithmetic.status, 200);
   assert.match(arithmetic.headers['content-type'], /text\/html/);
@@ -65,4 +67,35 @@ test('HTML aliases retain safe import-map data and resolve the same local assets
     assert.equal((await request(path)).status, 200, path);
   }
   assert.equal((await request('/tools/playground/unknown.html')).status, 404);
+});
+
+test('positional startup builds in isolation and rejects partial output', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'sansa-playground-build-'));
+  t.after(() => rmSync(root, {recursive: true, force: true}));
+  assert.equal(await buildPositionalAdapter(root), null);
+
+  const workspace = join(root, 'implementations/typescript');
+  const experiment = join(workspace, 'experiments/sansa-positional');
+  const buildScript = join(experiment, 'src/build.cjs');
+  mkdirSync(join(experiment, 'src'), {recursive: true});
+  mkdirSync(join(workspace, 'packages'));
+  mkdirSync(join(workspace, 'node_modules'));
+  const name = 'positional-startup-fixture';
+  const expected = 'export const adapter = true;';
+  writeFileSync(join(experiment, 'package.json'), JSON.stringify({name, scripts: {
+    prebuild: 'node -e "process.exit(7)"',
+    build: 'node src/build.cjs',
+  }}));
+  writeFileSync(join(experiment, 'package-lock.json'), JSON.stringify({name, lockfileVersion: 3, packages: {'': {name}}}));
+  writeFileSync(join(workspace, 'tsconfig.base.json'), '{}');
+  writeFileSync(join(experiment, 'tsconfig.json'), '{}');
+  const emit = `const fs = require('node:fs');
+    fs.mkdirSync('dist', {recursive: true});
+    fs.writeFileSync('dist/index.js', ${JSON.stringify(expected)});`;
+  writeFileSync(buildScript, emit);
+  assert.equal((await buildPositionalAdapter(root)).toString(), expected);
+  assert.throws(() => readFileSync(join(experiment, 'dist/index.js')), {code: 'ENOENT'});
+
+  writeFileSync(buildScript, `${emit}\nprocess.exit(2);`);
+  await assert.rejects(buildPositionalAdapter(root), /npm run failed \(2\)/);
 });
