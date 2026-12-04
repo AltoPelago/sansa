@@ -7,6 +7,13 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+### JavaScript Resolve
+
+- Direct `resolveAddress` accepts `&first`, `&last`, `&fromFirst(n)` and
+  `&fromLast(n)` with an ordered, bounded traversal adapter. Use the
+  positional parser and renderer for ranked ASTs. The existing positional
+  Resolve entry point remains available.
+
 ### Documentation
 
 - Update current release/migration/provider guidance after verified 0.15.0

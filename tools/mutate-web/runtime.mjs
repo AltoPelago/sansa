@@ -1,4 +1,4 @@
-import { applyMutationPlan, planInstruction, planMutation, resolveAddress, validateMutationPlanTarget } from '../../src/index.js';
+import { applyMutationPlan, parseAddress, planInstruction, planMutation, resolveAddress, validateMutationPlanTarget } from '../../src/index.js';
 import { loadAeonAesRuntime, namespaceFromAeonSource, namespaceFromTelexSource } from '../query-web/runtime.mjs';
 
 const HANDLE_PROPERTY = '__sansaMutateWorkbenchHandle';
@@ -411,7 +411,8 @@ function workbenchPolicyAddressMatches(expression, canonicalAddress, namespace, 
       policyField,
     };
   }
-  const resolved = resolveAddress(expression, namespace);
+  const parsed = parseAddress(expression);
+  const resolved = parsed.ok ? resolveAddress(parsed.address, namespace) : parsed;
   if (!resolved.ok) {
     return {
       ok: false,

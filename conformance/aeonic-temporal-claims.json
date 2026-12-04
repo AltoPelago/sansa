@@ -74,8 +74,8 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "19a1e8d8df8e113129400a617ea6e690c0514806eb4424668fdc23d37a8eff50",
-      "src/index.d.ts": "ef071f8a1642ea656917850f07319a72ce92029c76707337eb30d327a8377176",
+      "src/index.js": "19ea2493690055bcd2ecb53099133e14400b666c9ff4f2ba2e15922f0b10bb1f",
+      "src/index.d.ts": "86a3f1a694034a7429d6b5477a456b56ef9c8eb929aa4907e8ba0dbc00461397",
       "src/aeonic-temporal-civil-date.js": "d71904f4f504db0e053efcb67578232a25c208575012fbdae26d4b6fc399ea8f",
       "src/aeonic-temporal-civil-date.d.ts": "1c096e141942653457d0b731afb472b7eaff361c467470720b143339cc27c3a3",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
@@ -84,10 +84,11 @@
       "scripts/cts-aeonic-temporal-civil-date-adapter.mjs": "2b97c037527a02171a6e9cd9bed214a2183e6203e6eae2c83193ba51745bca5a",
       "scripts/cts-aeonic-temporal.mjs": "e93c83ad16410342b729632ca16efa3f02d3115c87b9fab1ed3f7bd8bc6b356f",
       "scripts/calibrate-aeonic-temporal-capacity.py": "f07262a4520608a693a00837a6118a2b92f58241bdc2135d16db33061f48fa76",
-      "src/property-address.js": "4b97c2141295a4b8ccd2ab5b30389dac55493f00bea0bee5447628c59b4da478",
+      "src/property-address.js": "d2749b13cc99b3715bff9893743f5c21bba103fc4cb0f6fd55e35e58c8c63c86",
       "src/property-resolve.js": "81a50c11da1ad7a2c34adad857389d1c3a067da993d9dd2c8111849f4af49db0"
     },
     "limits": [
+      "2026-12-04: Replayed pinned Civil Date suites and capacity probes after direct Resolve rank admission. Reports match retained evidence after normalizing the working directory.",
       "2026-12-04: Rechecked all three pinned Civil Date selections and 18 capacity probes after optimizing the shared property matcher. Reports match retained evidence after cwd normalization.",
       "2026-12-01: Rechecked all three pinned Civil Date selections and 18 capacity probes after permitting present empty node tags in the shared resolver. Reports match retained evidence after cwd normalization.",
       "Rechecked the pinned frozen capability on 2026-11-27 after revising SANSA node-tag selection. 296 executions and 310 assertions passed.",

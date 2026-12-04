@@ -122,7 +122,8 @@ function observe(api, probe, {asAst = false, earlierFilter = false, finalFilter 
       return shouldCancel;
     };
   }
-  const result = api.resolvePositionalAddress(parsed?.address ?? source, namespace, options);
+  const resolve = api === candidate ? api.resolveAddress : api.resolvePositionalAddress;
+  const result = resolve(parsed?.address ?? source, namespace, options);
   for (const binding of result.bindings) assert.equal(binding, byId.get(binding.id), source);
   return { result: {...result, bindings: result.bindings.map(binding => binding.id)}, witnesses };
 }
