@@ -23,7 +23,7 @@
     }
   ],
   "verification": {
-    "verified_on": "2026-12-01",
+    "verified_on": "2026-12-04",
     "node": "v24.22.2",
     "specification_commit": "a6948968e4e2741f2342249024b266ca6adbfeb7",
     "cts_commit": "3918c78b6650446da59550c2da43c87510625831",
@@ -85,9 +85,10 @@
       "scripts/cts-aeonic-temporal.mjs": "e93c83ad16410342b729632ca16efa3f02d3115c87b9fab1ed3f7bd8bc6b356f",
       "scripts/calibrate-aeonic-temporal-capacity.py": "f07262a4520608a693a00837a6118a2b92f58241bdc2135d16db33061f48fa76",
       "src/property-address.js": "4b97c2141295a4b8ccd2ab5b30389dac55493f00bea0bee5447628c59b4da478",
-      "src/property-resolve.js": "f8a63145ea2224b24d376f81db5807a98eb0a1bdff2d687a38deec52cfd0296e"
+      "src/property-resolve.js": "81a50c11da1ad7a2c34adad857389d1c3a067da993d9dd2c8111849f4af49db0"
     },
     "limits": [
+      "2026-12-04: Rechecked all three pinned Civil Date selections and 18 capacity probes after optimizing the shared property matcher. Reports match retained evidence after cwd normalization.",
       "2026-12-01: Rechecked all three pinned Civil Date selections and 18 capacity probes after permitting present empty node tags in the shared resolver. Reports match retained evidence after cwd normalization.",
       "Rechecked the pinned frozen capability on 2026-11-27 after revising SANSA node-tag selection. 296 executions and 310 assertions passed.",
       "Rechecked the pinned frozen capability selections on 2026-11-22 after making reserved radix base lookup case-sensitive.",
