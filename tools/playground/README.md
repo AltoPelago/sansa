@@ -82,14 +82,17 @@ The **Positional selectors (experimental)** category includes `&first`, `&last`,
 rank. Load any of these examples to enter **Positional (experimental)** and see
 the matching structural paths. Ranks are one-based and local to each parent.
 
-This mode uses AEON's separate TypeScript positional experiment. After building
-the AEON workspace, build the experiment from `implementations/typescript`
-in the AEON checkout, then reload the SANSA playground:
+The launcher builds AEON's separate TypeScript positional experiment at startup
+using its npm lockfile and the selected checkout's built SDK. The first run may
+need to download the locked dependency. Resolve and Query open immediately.
+A positional example waits for the build when needed. If the experiment is
+missing or its build fails, the terminal explains the problem. For a stale
+AEON build, install its workspace
+dependencies from the frozen lockfile, rebuild AEON, then restart the playground.
 
-```sh
-npm --prefix experiments/sansa-positional ci --ignore-scripts
-npm --prefix experiments/sansa-positional run build
-```
+In `items = ["A", "B", "C"]`, `$.items[0]` addresses `"A"` by its zero-based
+list index. `$.items.*&fromLast(1)` ranks the matches from the end and returns
+`$.items[2]`, the path of `"C"`. The suffix is equivalent to `&last`.
 
 The mode runs standalone Resolve from the document root. Enter the expression
 in the address editor. Ordinary Resolve, Query and the SANSA Composer keep
