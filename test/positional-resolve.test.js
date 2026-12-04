@@ -232,6 +232,49 @@ test('missing root, unsupported traversal and property cancellation preserve pre
   assert.equal(kindCalls,0);
 });
 
+test('a checkpoint exception stays distinct from the same checked property fault', () => {
+  const fault = { type: 'SansaPropertyAccessFault', kind: 'scopeViolation' };
+  const first = {};
+  const later = {};
+  const input = '$.*&tag("item")&first';
+  for (const fromCheckpoint of [false, true]) {
+    const trace = [];
+    let stop = false;
+    const namespace = {
+      root: {},
+      positionTraversal: { ordered: true, children: () => [first, later] },
+      properties: {
+        scope(binding) {
+          trace.push(['scope', binding]);
+          if (binding === later) {
+            if (!fromCheckpoint) throw fault;
+            stop = true;
+          }
+          return 'inside';
+        },
+        nodeKind(binding) {
+          trace.push(['kind', binding]);
+          return 'NodeLiteral';
+        },
+        nodeTag(binding) {
+          trace.push(['tag', binding]);
+          return 'item';
+        },
+      },
+    };
+    const result = resolvePositionalAddress(input, namespace, { shouldCancel() {
+      if (stop) throw fault;
+      return false;
+    } });
+    assert.deepEqual(result.bindings, []);
+    assert.equal(result.errors[0].selectorIndex, 1);
+    assert.equal(result.errors[0].code, fromCheckpoint
+      ? 'SANSA_RESOLVE_POSITION_ADAPTER_ERROR'
+      : 'SANSA_RESOLVE_PROPERTY_SCOPE_VIOLATION');
+    assert.deepEqual(trace, [['scope', first], ['kind', first], ['tag', first], ['scope', later]]);
+  }
+});
+
 test('empty groups and repeated parents consume the cumulative group allowance', () => {
   const namespace = catalog();
   const catalogNode = namespace.root.children[0];

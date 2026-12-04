@@ -63,54 +63,53 @@ export function prepareProperties(namespace, selectors, checkpoint) {
     return {error: diagnostic(faultCode(error), selectors[index], index)};
   }
 }
+// Unicode mode matches lone surrogates without matching valid pairs.
+const loneSurrogate = /[\ud800-\udfff]/u;
 function scalar(value) {
   if (value === undefined) return undefined;
-  if (typeof value !== 'string') invalid();
-  for (const ch of value) {
-    const code = ch.codePointAt(0);
-    if (code >= 0xd800 && code <= 0xdfff) invalid();
-  }
+  if (typeof value !== 'string' || loneSurrogate.test(value)) invalid();
   return value;
 }
 export function propertyContext(scopeRoot, evaluationRoot) {
   return Object.freeze({scopeRoot, evaluationRoot});
 }
 export function selectProperty(binding, context, prepared, selector, selectorIndex, budget, checkpoint) {
+  const result = createPropertyMatcher(context, prepared, selector, selectorIndex, budget, checkpoint)(binding);
+  return typeof result === 'boolean' ? {match: result} : {error: result};
+}
+
+// A staged caller can reuse the matcher across bindings. Success is a boolean.
+export function createPropertyMatcher(context, prepared, selector, selectorIndex, budget, checkpoint) {
   const {facet, methods} = prepared;
-  let interruption;
-  const call = (name, candidate, ctx) => {
+  let interrupted = false;
+  const call = (name, binding) => {
     if (checkpoint) {
       try { checkpoint(); }
-      catch (error) { interruption = { error }; throw error; }
+      catch (error) { interrupted = true; throw error; }
     }
-    return Reflect.apply(methods[name], facet, [candidate, ctx]);
+    return Reflect.apply(methods[name], facet, [binding, context]);
   };
-  const charge = () => {
-    if (budget.inspected >= budget.limit) throw new PropertyFailure('SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED');
-    budget.inspected++;
+  return binding => {
+    try {
+      if (budget.inspected >= budget.limit) throw new PropertyFailure('SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED');
+      budget.inspected++;
+      const role = call('scope', binding);
+      if (role === 'outside') throw new PropertyFailure('SANSA_RESOLVE_PROPERTY_SCOPE_VIOLATION');
+      if (role !== (binding === context.scopeRoot ? 'root' : 'inside')) invalid();
+      if (selector.property === 'key') return role !== 'root' && scalar(call('key', binding)) === selector.value;
+      const kind = call('nodeKind', binding);
+      if (kind === 'Other') return false;
+      if (kind !== 'NodeLiteral') invalid();
+      const tag = scalar(call('nodeTag', binding));
+      if (tag === undefined) invalid();
+      return tag === selector.value;
+    } catch (error) {
+      if (interrupted) {
+        interrupted = false;
+        throw error;
+      }
+      const code = faultCode(error);
+      return diagnostic(code, selector, selectorIndex, code === 'SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED' ? {budget: 'maxPropertyInspections', limit: budget.limit, observed: budget.limit + 1} : {});
+    }
   };
-  const authorize = (candidate, ctx) => {
-    const role = call('scope', candidate, ctx);
-    if (role === 'outside') throw new PropertyFailure('SANSA_RESOLVE_PROPERTY_SCOPE_VIOLATION');
-    if (!['root', 'inside'].includes(role) || (role === 'root') !== (candidate === ctx.scopeRoot)) invalid();
-    return role;
-  };
-  const kind = (candidate, ctx) => {
-    const value = call('nodeKind', candidate, ctx);
-    if (value !== 'NodeLiteral' && value !== 'Other') invalid();
-    return value;
-  };
-  try {
-    charge();
-    const role = authorize(binding, context);
-    if (selector.property === 'key') return {match: role === 'root' ? false : scalar(call('key', binding, context)) === selector.value};
-    if (kind(binding, context) !== 'NodeLiteral') return {match: false};
-    const tag = scalar(call('nodeTag', binding, context));
-    if (tag === undefined) invalid();
-    return {match: tag === selector.value};
-  } catch (error) {
-    if (interruption) throw interruption.error;
-    const code = faultCode(error);
-    return {error: diagnostic(code, selector, selectorIndex, code === 'SANSA_RESOLVE_PROPERTY_LIMIT_EXCEEDED' ? {budget: 'maxPropertyInspections', limit: budget.limit, observed: budget.limit + 1} : {})};
-  }
 }

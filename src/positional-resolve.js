@@ -1,5 +1,5 @@
 import { PropertyAddressError } from './property-address.js';
-import { DEFAULT_PROPERTY_INSPECTIONS, prepareProperties, propertyContext, selectProperty, validPropertyLimit } from './property-resolve.js';
+import { createPropertyMatcher, DEFAULT_PROPERTY_INSPECTIONS, prepareProperties, propertyContext, validPropertyLimit } from './property-resolve.js';
 
 const candidateLimits = {
   maxPositionCandidates: 10_000,
@@ -417,10 +417,11 @@ function resolveRankedAddress(address, namespace, options, helpers, state, prope
     } else {
       let matches;
       if (step.type === 'propertyFilter') {
+        const matchProperty = createPropertyMatcher(context, properties, step, index, propertyBudget, checkpoint);
         matches = binding => {
-          const result = selectProperty(binding, context, properties, step, index, propertyBudget, checkpoint);
-          if (result.error) throw new PositionFailure(result.error.code, result.error.message, index, result.error);
-          return result.match;
+          const result = matchProperty(binding);
+          if (typeof result !== 'boolean') throw new PositionFailure(result.code, result.message, index, result);
+          return result;
         };
       } else if (step.type === 'semanticTypeFilter') {
         matches = binding => helpers.matchesSemanticType(namespace, binding, step.name, checkpoint);
