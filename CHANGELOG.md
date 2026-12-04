@@ -7,7 +7,7 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
-## 0.17.0-rc.1 - 2026-12-05
+## 0.17.0 - 2026-12-05
 
 ### JavaScript Resolve
 
