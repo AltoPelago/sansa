@@ -6,6 +6,7 @@ import {basename, extname, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
+const positionalModule = '/aeon/experiments/sansa-positional/dist/index.js';
 
 export function findAeonRoot(explicit) {
   const candidates = explicit ? [resolve(explicit)] : [
@@ -41,6 +42,9 @@ export function playgroundImports(aeonRoot) {
   if (!imports['@aeon/runtime'] || !imports['@altopelago/aeon-sdk/sansa'] || !imports['@altopelago/aeon-highlight']) {
     throw new Error('AEON runtime, SDK and highlight browser entry points are missing from the selected checkout.');
   }
+  imports['@aeon/positional-playground'] = positionalModule;
+  // The AEON source experiment imports its SDK by a path relative to its dist file.
+  imports['/aeon/packages/sdk/dist/sansa.js'] = imports['@altopelago/aeon-sdk/sansa'];
   return {imports};
 }
 
@@ -71,6 +75,9 @@ export function createPlaygroundServer({aeonRoot}) {
         root = resolve(repo, 'src'); relative = pathname.slice(5);
       } else if (pathname.startsWith('/tools/playground/')) {
         root = resolve(repo, 'tools/playground'); relative = pathname.slice('/tools/playground/'.length);
+      } else if (pathname === positionalModule) {
+        root = resolve(aeonRoot, 'implementations/typescript/experiments/sansa-positional/dist');
+        relative = 'index.js';
       } else if (pathname.startsWith('/aeon/')) {
         const match = /^\/aeon\/([a-z0-9-]+)\/(.+)$/.exec(pathname);
         if (!match) return reply(404, 'Not found.');

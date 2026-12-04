@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import vm from 'node:vm';
 import {parseAddress, parseQuery, evaluateQuery, resolveAddress} from '../../src/index.js';
+import {examples} from '../playground/examples.mjs';
 import {rowsFromNamespace, scopedNamespace} from '../playground/namespace.mjs';
 import {verifyPropertySelection} from './property-playground-assertions.mjs';
 
@@ -14,9 +13,6 @@ if (!root || (process.argv[3] !== undefined && process.argv[3] !== '--installed'
 const prefix = process.argv[3] === '--installed' ? 'node_modules/@altopelago/aeon-' : 'implementations/typescript/packages/';
 const url = path => pathToFileURL(resolve(root, prefix + path)).href;
 const [{runRuntime}, {createAeonNamespace}] = await Promise.all([import(url('runtime/dist/index.js')), import(url('sdk/dist/sansa.js'))]);
-const context = vm.createContext({window:{}, document:{querySelector:()=>({innerHTML:''})}});
-vm.runInContext(readFileSync(new URL('../playground/examples.mjs', import.meta.url), 'utf8'), context);
-const examples = JSON.parse(JSON.stringify(context.window.SansaPlaygroundExamples));
 const report = {examples:[], queryPropertiesAdmitted:true, release:false, deployment:false};
 for (const [id, example] of Object.entries(examples).filter(([id]) => id.startsWith('property'))) {
   const compiled = runRuntime(example.source, {mode:'transport', datatypePolicy:'reserved_only', includeAnnotations:true, output:'map'});

@@ -4,7 +4,7 @@
 <title>SANSA source playground</title><link rel="stylesheet" href="./site.css"><link rel="stylesheet" href="./local.css">
 <script type="importmap">__PLAYGROUND_IMPORTS__</script>
 </head><body>
-<header class="local-header"><strong>SANSA <span>Playground</span></strong><span class="local-source-badge">Local source · read-only identity selection</span><nav><a href="./arithmetic.html">Value operations</a><a href="/src/index.js" target="_blank" rel="noopener">Source ↗</a><a href="https://github.com/AltoPelago/sansa" target="_blank" rel="noopener">Repository ↗</a></nav></header>
+<header class="local-header"><strong>SANSA <span>Playground</span></strong><span class="local-source-badge">Local source · read-only</span><nav><a href="./arithmetic.html">Value operations</a><a href="/src/index.js" target="_blank" rel="noopener">Source ↗</a><a href="https://github.com/AltoPelago/sansa" target="_blank" rel="noopener">Repository ↗</a></nav></header>
 <main class="page page--playground page--sansa-playground">
     <section class="sansa-playground-shell reveal-item" data-sansa-playground>
         <h1 class="visually-hidden">SANSA Playground</h1>
@@ -17,6 +17,7 @@
                 <div class="playground-toggle-group" role="group" aria-label="SANSA operation">
                     <button class="playground-toggle is-active" type="button" data-sansa-view="resolve" aria-pressed="true">Resolve</button>
                     <button class="playground-toggle" type="button" data-sansa-view="query" aria-pressed="false">Query</button>
+                    <button class="playground-toggle" type="button" data-sansa-view="positional" aria-pressed="false">Positional (experimental)</button>
                 </div>
             </div>
             <div class="playground-toggle-group" role="group" aria-label="AEON validation mode">
@@ -26,8 +27,9 @@
             </div>
         </div>
         <div class="playground-local-options">
-          <label>Scope root <input data-sansa-scope value="$" spellcheck="false" aria-label="Scope root"></label>
+          <label data-sansa-scope-option>Scope root <input data-sansa-scope value="$" spellcheck="false" aria-label="Scope root"></label>
           <label>Identity inspections <input data-sansa-inspections type="number" value="10000" min="0" step="1" aria-label="Identity inspections"></label>
+          <span data-sansa-positional-hint hidden>Standalone Resolve from the document root.</span>
           <label>Property inspections <input data-sansa-property-inspections type="number" value="10000" min="0" max="1000000" step="1" aria-label="Property inspections"></label>
           <button class="playground-examples-button" data-sansa-run type="button">Run <kbd>⌘/Ctrl ↵</kbd></button>
         </div>
@@ -67,20 +69,34 @@ select .name</textarea>
         </section>
         <div class="playground-modal" id="sansa-examples-modal" data-sansa-examples-modal hidden>
             <button class="playground-modal-backdrop" type="button" data-sansa-examples-close aria-label="Close examples"></button>
-            <section class="playground-modal-panel" role="dialog" aria-modal="true" aria-labelledby="sansa-examples-title" tabindex="-1">
+            <section class="playground-modal-panel sansa-examples-panel" role="dialog" aria-modal="true" aria-labelledby="sansa-examples-title" tabindex="-1">
                 <div class="playground-modal-head">
                     <h2 id="sansa-examples-title">Examples</h2>
                     <button class="playground-modal-close" type="button" data-sansa-examples-close aria-label="Close examples"></button>
                 </div>
-                <div class="playground-example-tabs" role="group" aria-label="SANSA example">
-                    <div data-example-tabs></div>
+                <div class="sansa-example-picker">
+                    <div>
+                        <label for="sansa-example-category">Category</label>
+                        <select id="sansa-example-category" data-sansa-example-category></select>
+                    </div>
+                    <div>
+                        <label for="sansa-example-choice">Example</label>
+                        <select id="sansa-example-choice" data-sansa-example-choice></select>
+                    </div>
                 </div>
                 <div class="sansa-example-preview">
-                    <div class="walkthrough-code-frame playground-example-frame">
-                        <pre class="walkthrough-code"><code data-sansa-example-source></code></pre>
+                    <div>
+                        <h3>AEON source</h3>
+                        <div class="walkthrough-code-frame playground-example-frame">
+                            <pre class="walkthrough-code"><code data-sansa-example-source></code></pre>
+                        </div>
                     </div>
-                    <div class="walkthrough-code-frame playground-example-frame">
-                        <pre class="walkthrough-code"><code data-sansa-example-expression></code></pre>
+                    <div>
+                        <h3 data-sansa-example-expression-title>Address</h3>
+                        <div class="walkthrough-code-frame playground-example-frame">
+                            <pre class="walkthrough-code"><code data-sansa-example-expression></code></pre>
+                        </div>
+                        <p data-sansa-example-description hidden></p>
                     </div>
                 </div>
                 <div class="playground-modal-actions">
@@ -165,10 +181,9 @@ select .name</textarea>
         </div>
     </section>
 </main>
-<script type="module" src="./examples.mjs"></script>
 <script defer src="./accessibility.js"></script>
 <script type="module" src="./aeon-highlight.js"></script>
 <script defer src="./walkthrough.js"></script>
 <script defer src="./aeon-source-composer.js"></script>
-<script defer src="./sansa-playground.js"></script>
+<script type="module" src="./sansa-playground.js"></script>
 </body></html>
