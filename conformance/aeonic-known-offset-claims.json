@@ -1,0 +1,125 @@
+{
+  "claim_format": "aeonite.cts-claims.v1",
+  "cts_protocol": "cts.protocol.v1",
+  "implementation": "@altopelago/sansa JavaScript unreleased source",
+  "claims": [
+    {
+      "surface": "aeonic-temporal-known-offset",
+      "snapshot_id": "aeonic-temporal-known-offset-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.KnownOffset.Conversion",
+      "capability_set": "conversion",
+      "command": "npm run cts:aeonic-known-offset -- --capability-set conversion",
+      "notes": "Complete source-bound frozen snapshot0.1 capability. Proposal lifecycle; no Query/Rust/physical-UTC or release claim."
+    },
+    {
+      "surface": "aeonic-temporal-known-offset",
+      "snapshot_id": "aeonic-temporal-known-offset-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.KnownOffset.Relations",
+      "capability_set": "relations",
+      "command": "npm run cts:aeonic-known-offset -- --capability-set relations",
+      "notes": "Complete source-bound frozen snapshot0.1 capability. Proposal lifecycle; no Query/Rust/physical-UTC or release claim."
+    }
+  ],
+  "verification": {
+    "verified_on": "2026-12-08",
+    "node": "v24.22.2",
+    "source_base_commit": "95173aa9363db8743a737caf92605cadd8328310",
+    "adapted_from": {
+      "repository": "AltoPelago/aeonic",
+      "commit": "85438ee49c9854fed701cae3f3d5b7a97c4342b3",
+      "adaptations": [
+        "Local helper imports, SANSA API/type names and MIT provenance.",
+        "Bounded UTF-8 counting for browser text ingress. Native graph ingress explicitly requires synchronous Node proxy inspection; no import-time Node dependency or asynchronous module loading.",
+        "Complete conversion and relation capabilities, no logical case opt-outs."
+      ]
+    },
+    "specification_commit": "a6948968e4e2741f2342249024b266ca6adbfeb7",
+    "cts_commit": "1700c93ac0c773898977e5fde1fb59ca725f522c",
+    "reports": {
+      "all": "results/aeonic-known-offset-all-2026-12-08.json",
+      "conversion": "results/aeonic-known-offset-conversion-2026-12-08.json",
+      "relations": "results/aeonic-known-offset-relations-2026-12-08.json"
+    },
+    "mutable_report": "results/aeonic-known-offset-next-2026-12-08.json",
+    "capacity_report": "results/aeonic-known-offset-capacity-2026-12-08.json",
+    "report_sha256": {
+      "results/aeonic-known-offset-all-2026-12-08.json": "d3d7a3034cde505e1df5270e44519afe293e9d9e6252c67c60485d703022db7b",
+      "results/aeonic-known-offset-conversion-2026-12-08.json": "1c4ca9d44c3e2771ece49a45800237b2a339a462f2f1fb701bfa812c21890c95",
+      "results/aeonic-known-offset-relations-2026-12-08.json": "3d62a3bdffa16f43594e3cf3e1ae34095ca75260a86f1b1b72e8e6640a0a24f9",
+      "results/aeonic-known-offset-next-2026-12-08.json": "8b2b6a2dbbcc7e78b651a9a68d3f9b25e82a0549008c045839e566eb0ea20824",
+      "results/aeonic-known-offset-capacity-2026-12-08.json": "b6ebc0de5182669c7222cdba4810e195ad0957bb226c1888072d5eb0f1c40d91"
+    },
+    "artifact_sha256": {
+      "manifest_sha256": "274d203eb8d24636f135bca290b21f19b2022f6e43c636b950da4248df36226b",
+      "runner_sha256": "cee9aa6588aa5a4866c150be95152c3fb8933713fda296a8b3c0767461f1fae1",
+      "specification_source_sha256": "54c089b38b08f25369d88880b0ff4326b097fe058830ed123c3ea2578fe193bb",
+      "specification_schema_sha256": "2ec8ff1fe00ad652186d99387edb90d89e37a810bf38e27f3d2ca0d21dbb7fa4"
+    },
+    "helper_sha256": {
+      "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+      "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90",
+      "runners/temporal_civil_date_checks.py": "ff2f4a00155874eb5c0b546e934fb3320dbf2e4c18c69db89bdba14ec0968489",
+      "runners/temporal_civil_datetime_checks.py": "16eb93eb4664751ede5222286e283e4b4c6c87e6a3bbaa706cff5c8ec00d326f",
+      "runners/temporal_known_offset_checks.py": "9f9c14ed5ea0ec6cff8528443a42bdfbf2b3ef0eeae7748fdd286fab638ab4ae"
+    },
+    "test_resource_limits": {
+      "maxRequestBytes": 65536,
+      "maxRequestDepth": 32,
+      "maxTemporalCharacters": 1024,
+      "maxInputPieces": 1024,
+      "maxIntermediatePieces": 1024,
+      "maxOutputPieces": 1024,
+      "maxWork": 2048,
+      "maxFractionDigits": 256,
+      "maxResultBytes": 262144
+    },
+    "implementation_files_sha256": {
+      "src/aeonic-temporal-known-offset.js": "0372cfc47d51b5432997682a559c27957f2aac9cbad68682713f5981466ce7bc",
+      "src/aeonic-temporal-known-offset.d.ts": "f8b72c70e88e8a73010a5fadb544f03de8cf2e1f9c78d9a66c14d7bbc551220a",
+      "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
+      "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
+      "src/index.js": "8f23a4cc9fb54acc1607f5b528176dee370fa8fd9a53b60720b0254635b0eed4",
+      "src/index.d.ts": "3bd106bc59e34a358f2ef65331b1e7413578971f284af806a48be4792665f2d3",
+      "scripts/cts-aeonic-temporal-known-offset-adapter.mjs": "60b0ebdf33199badfc3407be9723a33a775081741fc65cbe038d079f4e470705",
+      "scripts/cts-aeonic-known-offset.mjs": "6962266000a1f7cfe020c7c03cf5949faf47fd31b7814571f8f9cbe62de3dee5",
+      "scripts/calibrate-aeonic-known-offset-capacity.py": "4dea7ad38d1afae263905ef4acb5aa482836f11a95a91ecdc82dea309e236945",
+      "tools/playground/arithmetic-model.mjs": "7798fe2bb421af0b06dd0326a7202487827f47f7bd88ac01909b70d7d54d9180",
+      "tools/playground/arithmetic-evaluator.mjs": "9528ac81ac7fb9e97e971e1fa2a147364fdeddc7e99e451bcf16e16fcfa5c7b1",
+      "tools/playground/arithmetic.mjs": "47d0dad647731c5c2bb8eb6ba1dbceb4e6f7a76cbb4d6f2ab72a0df920cbfe50",
+      "tools/playground/arithmetic.html": "2f45bbcf82698fa677a637cb8ecd088a671b103a589c64dc6d53fdb5dd3848e8",
+      "tools/playground/known-offset-examples.mjs": "3fdc6f193c2fb3293f81774f7c560d9a06c8d02331fd14aef17dfcc0e7bc828e",
+      "test/aeonic-known-offset.test.js": "1e9687c272f86f61492e2ecc7c1e0e74c84d20a2a928c8813b76fddfa3184c17",
+      "test/aeonic-known-offset-driver.test.js": "4a5034340d8b4a6e4e35d04b9b5f91e1c327c02e0b8880974234e931523f6e91",
+      "test/aeonic-known-offset-playground.test.js": "34f7e42ac94f40026157b32121baa5c5ab94b2a2a70d9b6d4f82d1de33eccd96",
+      "test/aeonic-known-offset-claim.test.js": "27ded4aea9832b6ee0f32a74ff65ada94ded22ab55d848c2cd71180ca72eea21",
+      "test/types/aeonic-known-offset.mts": "205f0ec3c5b4ffc675bc75484a43e4dbcc08992803a7a644d4d099da7bf0ee7a",
+      "docs/aeonic-temporal-known-offset.md": "17d41f2fa7e3681988e6bb1d266d000e66bdd11b579e302f7537d55e4eec4fc9",
+      ".github/workflows/aeonic-known-offset.yml": "5ae70c5c830d15703ec24364800c0f9fc0af2908b8c6e92c37ca5a6696f9d926",
+      "package.json": "effc3b3fec77e300e90e3b0c4307cf85d9505f79cf8de9d6d7bc759b9b2434e6"
+    },
+    "qualification": {
+      "basis": "source-inspected-and-controlled-provider-execution",
+      "stable_conformance_claim": true,
+      "source_fingerprints": "implementation_files_sha256",
+      "assessment": "Author inspection and genuine controlled SANSA provider execution; independent consumer QA remains separate. Raw reports retain protocol-only flags."
+    },
+    "limits": [
+      "Exact coordinate-model conversion/relations only; no physical UTC, timezone/WTC, Query/Rust adoption or release claim.",
+      "Native proxy-safe graph ingress requires process.getBuiltinModule inspection. Portable text API runs without process/Buffer in browser workers; nine allowances govern logical operations, not host memory/framing or whole chains.",
+      "19 capacity probes remain separate from stable semantic claims. Mutable target is separate and never redefines frozen0.1.",
+      "Browser verified source conversion and compact returned-bundle chaining +01:00 to +02:00 to Z with original frame retained. Local Node24 verification; hosted Node20/22/24 and independent QA remain separate."
+    ],
+    "author_checks": {
+      "product_tests": {
+        "passed": 814,
+        "skipped_optional_runtime": 94,
+        "failed": 0
+      },
+      "typescript": "TypeScript5.9.3 strict NodeNext: all current temporal/numerical fixtures pass; known-offset exactOptionalPropertyTypes passes in checkout and packed package.",
+      "packed": "Actual npm-packed public native API conversion and original-offset assertions pass; no publication.",
+      "browser": "Actual source UI conversion and returned-bundle continuation observed; separate real-worker test removes process and Buffer. Browser interaction is author verification, not independent QA."
+    }
+  }
+}

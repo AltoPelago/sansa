@@ -191,3 +191,11 @@ operations, edit either authored or derived input in the request JSON, and run.
 Clock/date results offer explicit anchoring actions; anchored results offer
 **Shift as date-time**. Continuations preserve complete bundles and prepare an
 explicit receiving profile for review without automatically executing.
+
+Known offsets use frozen snapshot 0.1. Select **Known offsets** in Value operations
+for conversion, cross-frame equality, reduced-date extents and deferred-domain
+examples. Descriptions follow the edited logical request. Conversion results show
+both current frame and original offset alongside origins and histories. **Convert
+to Z** and **Compare returned bundle** prepare compact requests without executing.
+The browser worker uses the portable text API; native graph admission is an
+explicit Node-only extension where synchronous proxy inspection is available.

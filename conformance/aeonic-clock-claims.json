@@ -85,8 +85,8 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "19ea2493690055bcd2ecb53099133e14400b666c9ff4f2ba2e15922f0b10bb1f",
-      "src/index.d.ts": "86a3f1a694034a7429d6b5477a456b56ef9c8eb929aa4907e8ba0dbc00461397",
+      "src/index.js": "8f23a4cc9fb54acc1607f5b528176dee370fa8fd9a53b60720b0254635b0eed4",
+      "src/index.d.ts": "3bd106bc59e34a358f2ef65331b1e7413578971f284af806a48be4792665f2d3",
       "src/aeonic-temporal-civil-clock.js": "3bbc0cbcbb5251939e144859a9d567c3e89571d3291dc24a3034daf1057f6f49",
       "src/aeonic-temporal-civil-clock.d.ts": "59020c5124a25b8ef79b3c79109fc88207c7c01062183c351f49bb6b2d2f5f05",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
@@ -95,13 +95,13 @@
       "scripts/cts-aeonic-temporal-civil-clock-adapter.mjs": "c717e133cb4093da99dc76a5926417ac53afe319279568440373a92cff4692ed",
       "scripts/cts-aeonic-clock.mjs": "f2000f951af57f72d2467eaf950e9dd24a7e3b64ec71f8bf0b70252ba3a7109c",
       "scripts/calibrate-aeonic-clock-capacity.py": "6b2929e7c9c026ad973ef3cebb3a114ecc0121a4f3402a34b83627abf8c5eb0b",
-      "tools/playground/arithmetic-model.mjs": "edaf3d6f670de2597d2827cae452bd24ed904ab85839991cae82ca758735c3ec",
-      "tools/playground/arithmetic-evaluator.mjs": "4887248bbec6869b1d9d5e6462668ebc94e22afd5fa326b0ac8d4a5c57ffa669",
+      "tools/playground/arithmetic-model.mjs": "7798fe2bb421af0b06dd0326a7202487827f47f7bd88ac01909b70d7d54d9180",
+      "tools/playground/arithmetic-evaluator.mjs": "9528ac81ac7fb9e97e971e1fa2a147364fdeddc7e99e451bcf16e16fcfa5c7b1",
       "tools/playground/arithmetic-worker.mjs": "c4e9683c3202df9c9190b7fb1510c2faa3aa750fe94c7decbb320c0fe769abf4",
-      "tools/playground/arithmetic.mjs": "3fc9ae099d3290d3bdb554e09ad7d5eb80027be36caa1832a63520799db259fc",
-      "tools/playground/arithmetic.html": "a9854d5493bf896a5625fd4992618c39e0137cecb198593b6f83e65a587c574e",
+      "tools/playground/arithmetic.mjs": "47d0dad647731c5c2bb8eb6ba1dbceb4e6f7a76cbb4d6f2ab72a0df920cbfe50",
+      "tools/playground/arithmetic.html": "2f45bbcf82698fa677a637cb8ecd088a671b103a589c64dc6d53fdb5dd3848e8",
       "tools/playground/clock-examples.mjs": "e7f27ddc647fff67aa7a137a46115026e724d62e075c691a398a73d2e62910a4",
-      "package.json": "8c2700811eb757d91ea621615271bf1be7e2659707dccd9f1214cc60438a9b42"
+      "package.json": "effc3b3fec77e300e90e3b0c4307cf85d9505f79cf8de9d6d7bc759b9b2434e6"
     },
     "limits": [
       "2026-12-04: Replayed pinned Civil Clock suites and capacity probes after direct Resolve rank admission. Reports match retained evidence after normalizing the working directory.",
@@ -120,6 +120,21 @@
       "2026-11-20 anchoring addition refreshes only shared src/index.js, src/index.d.ts, tools/playground/arithmetic-model.mjs, tools/playground/arithmetic-evaluator.mjs, tools/playground/arithmetic.mjs, tools/playground/arithmetic.html, package.json fingerprints. Previous engines/adapters/defaults and historical reports remain byte-identical; full source regressions cover shared exports and playground. Complete anchoring evidence is separate in aeonic-anchor-claims.json.",
       "2026-11-20 QA correction: compact continuation JSON preserves receiver byte allowance; anchoring rejects sparse trusted capability lists and normalizes authored trailing zeros with a linear backward scan. Only the listed changed source fingerprints refresh; existing non-anchoring engines/defaults and historical reports remain unchanged. Author fix verification is distinct from independent QA closure."
     ],
-    "integration_base_commit": "ce6c8fde239ff5fa28897c564f49d1cd544fad80"
+    "integration_base_commit": "ce6c8fde239ff5fa28897c564f49d1cd544fad80",
+    "provenance_followups": [
+      {
+        "date": "2026-12-08",
+        "scope": "Known-offset standalone export/playground integration only. Existing engine and logical report bytes unchanged; full product regressions check shared-entry loading.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts",
+          "tools/playground/arithmetic-model.mjs",
+          "tools/playground/arithmetic-evaluator.mjs",
+          "tools/playground/arithmetic.mjs",
+          "tools/playground/arithmetic.html",
+          "package.json"
+        ]
+      }
+    ]
   }
 }

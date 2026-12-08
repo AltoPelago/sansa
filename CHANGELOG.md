@@ -7,6 +7,11 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add standalone known-offset conversion and symbolic relations, JavaScript/TypeScript
+  APIs, frozen conformance commands and a Value operations playground lane.
+  Preserve exact coverage, current/original frames, origins and histories; Query
+  predicates and Rust retain their existing behavior.
+
 ## 0.17.0 - 2026-12-05
 
 ### JavaScript Resolve
