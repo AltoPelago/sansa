@@ -19,7 +19,7 @@
     "report": "results/aeonic-comparison-snapshot-0.1.json",
     "report_normalization": "cwd is recorded as .; other shared-runner fields are retained",
     "implementation_files_sha256": {
-      "src/index.js": "1cc8bfdab74bb59102022ed44fab804e8ff56dcfc67e1ea536bc37cddeb5cb7f",
+      "src/index.js": "8f23a4cc9fb54acc1607f5b528176dee370fa8fd9a53b60720b0254635b0eed4",
       "src/aeonic-comparison.js": "4eb31b7f452b248c4ee189d99e880b73fe20c88ded2d77872f528a9331ae60db",
       "src/aeonic-exact-number.js": "aa81a848394e9bb1d55f8aa03d858e9376ea8783599a857683f3b26a93af7b13",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
@@ -32,6 +32,15 @@
       "2026-11-18: property Addressing adds headTag. Arithmetic/temporal engines, bindings, defaults and frozen reports remain byte-identical; all five frozen suites rechecked. Shared Addressing entry/type/helper fingerprints refreshed only; no new performance acceptance.",
       "2026-11-18: standalone civil-clock exports/types and playground lane added. Shared entry/type/package fingerprints refreshed; prior numerical/date/date-time engines, bindings and defaults unchanged. No Query/Rust/host-capacity expansion or release.",
       "2026-11-20 anchoring addition refreshes only shared src/index.js fingerprints. Previous engines/adapters/defaults and historical reports remain byte-identical; full source regressions cover shared exports and playground. Complete anchoring evidence is separate in aeonic-anchor-claims.json."
+    ],
+    "provenance_followups": [
+      {
+        "date": "2026-12-08",
+        "scope": "Known-offset standalone export/playground integration only. Existing engine and logical report bytes unchanged; full product regressions check shared-entry loading.",
+        "files": [
+          "src/index.js"
+        ]
+      }
     ]
   }
 }

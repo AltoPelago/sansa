@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+import { KNOWN_OFFSET_EXAMPLES } from '../tools/playground/known-offset-examples.mjs';
+import { continueArithmetic, describeArithmeticInput, knownOffsetDisplay, knownOffsetFacts, validateArithmeticInput } from '../tools/playground/arithmetic-model.mjs';
+import { evaluateArithmeticPlayground } from '../tools/playground/arithmetic-evaluator.mjs';
+const example = id => KNOWN_OFFSET_EXAMPLES.find(e => e.id === id);
+const run = request => evaluateArithmeticPlayground({ lane: 'offset', requestText: JSON.stringify(request) });
+test('known-offset playground preserves exact extents, current/original frames and histories', () => {
+  for (const e of KNOWN_OFFSET_EXAMPLES) assert.equal(run(e.request).outcome, ['offset-unknown', 'offset-context', 'offset-domain'].includes(e.id) ? 'diagnostic' : 'value', e.id);
+  const request = structuredClone(example('offset-reduced-month').request);
+  request.input.value.history = { clamping: 'clamping-declared', approximation: 'approximation-declared' };
+  const value = run(request).value, saved = structuredClone(value);
+  assert.equal(value.temporal.pieces.length, 31);
+  assert.equal(value.temporal.pieces[0].start, '2024-02-29T23:30:00');
+  assert.equal(value.temporal.pieces.at(-1).end, '2024-03-30T23:31:00');
+  const continuation = continueArithmetic(value, 'offset', 'convert');
+  const next = run(continuation);
+  assert.deepEqual(next.value, value);
+  assert.equal(next.value.originalOffset, '+01:00');
+  assert.match(knownOffsetDisplay(value), /@ Z$/);
+  assert.ok(knownOffsetFacts(next).some(([k,v]) => k === 'Original offset' && v === '+01:00'));
+  assert.ok(knownOffsetFacts(next).some(([k,v]) => k === 'approximation history' && v === 'approximation-declared'));
+  continuation.input.value.temporal.offset = '+02:00'; assert.deepEqual(value, saved);
+  const compared = run(continueArithmetic(value, 'offset', 'compare'));
+  assert.equal(compared.value.category, 'symbol');
+  assert.match(knownOffsetDisplay(compared.value), /^\|.+\|$/);
+  assert.throws(() => continueArithmetic(compared.value, 'offset', 'convert'), TypeError);
+  assert.throws(() => validateArithmeticInput({ lane: 'offset', requestText: '{}', outputPolicyText: '{}' }), TypeError);
+});
+test('known-offset descriptions track authored, derived and destination edits', () => {
+  const r = structuredClone(example('offset-convert').request);
+  assert.match(describeArithmeticInput('offset', JSON.stringify(r)), /10:30\+01:00 to \+02:00/);
+  r.input.policy.destinationOffset = '-03:00';
+  assert.match(describeArithmeticInput('offset', JSON.stringify(r)), /to -03:00/);
+  r.input.value = run(r).value;
+  assert.match(describeArithmeticInput('offset', JSON.stringify(r)), /exact bundle at -03:00/);
+});
+test('known-offset worker imports the whole package without process or Buffer', async t => {
+  const url = new URL('../tools/playground/arithmetic-worker.mjs', import.meta.url).href;
+  const worker = new Worker("const {parentPort}=require('node:worker_threads');globalThis.Buffer=undefined;globalThis.process=undefined;globalThis.self={postMessage:x=>parentPort.postMessage(x)};import(" + JSON.stringify(url) + ").then(()=>parentPort.on('message',data=>self.onmessage({data}))).catch(e=>{throw e});", { eval: true });
+  t.after(() => worker.terminate());
+  const response = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Known-offset worker timed out')), 8000);
+    worker.once('error', e => { clearTimeout(timer); reject(e); }); worker.once('message', r => { clearTimeout(timer); resolve(r); });
+    worker.postMessage({ lane: 'offset', requestText: JSON.stringify(example('offset-reduced-month').request) });
+  });
+  assert.equal(response.status, 'completed'); assert.equal(response.result.value.temporal.pieces.length, 31);
+  assert.equal(response.result.value.temporal.pieces[0].includeEnd, false);
+});

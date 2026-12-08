@@ -59,6 +59,12 @@ operations playground. Explicit profile selection is required; this adds no
 Query/Rust integration, timezone resolution or package release.
 
 
+The standalone [known-offset API](docs/aeonic-temporal-known-offset.md) adds
+explicit offset conversion and symbolic exact-set relations against snapshot 0.1.
+The Value operations playground preserves current/original frames and history
+through returned-bundle continuations. This coordinate profile makes no physical
+UTC or timezone-resolution claim.
+
 The standalone [date-anchoring API](docs/aeonic-temporal-civil-anchor.md) adds
 `evaluateAeonicCivilAnchor` and `evaluateAeonicCivilAnchorText` against frozen
 anchoring snapshot 0.1. It translates signed clock day carry onto one exact date,

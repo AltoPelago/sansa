@@ -68,8 +68,8 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "19ea2493690055bcd2ecb53099133e14400b666c9ff4f2ba2e15922f0b10bb1f",
-      "src/index.d.ts": "86a3f1a694034a7429d6b5477a456b56ef9c8eb929aa4907e8ba0dbc00461397",
+      "src/index.js": "8f23a4cc9fb54acc1607f5b528176dee370fa8fd9a53b60720b0254635b0eed4",
+      "src/index.d.ts": "3bd106bc59e34a358f2ef65331b1e7413578971f284af806a48be4792665f2d3",
       "src/aeonic-temporal-civil-anchor.js": "9982e379894b09ed3187291c66dd92d835fbbe44792eb8413f6c1f363f454f2c",
       "src/aeonic-temporal-civil-anchor.d.ts": "85929993d1fc33b39f41c7263b73021f7bb71788c63979b5d205b75e2d585ba9",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
@@ -78,13 +78,13 @@
       "scripts/cts-aeonic-temporal-civil-anchor-adapter.mjs": "21b313b48e38bb5b0d164175eed4862a743a266d8a2f9657720c9aaf5548e44c",
       "scripts/cts-aeonic-anchor.mjs": "d51f2e2f0ed0b6e4ee354349be93a1031a5174a5823c5cb6b369f7952633cb32",
       "scripts/calibrate-aeonic-anchor-capacity.py": "6d26310e97b3a48c6b7fe54d2f4742a9f91eb1059759c7357bbce1e7e0ac0ab8",
-      "tools/playground/arithmetic-model.mjs": "edaf3d6f670de2597d2827cae452bd24ed904ab85839991cae82ca758735c3ec",
-      "tools/playground/arithmetic-evaluator.mjs": "4887248bbec6869b1d9d5e6462668ebc94e22afd5fa326b0ac8d4a5c57ffa669",
+      "tools/playground/arithmetic-model.mjs": "7798fe2bb421af0b06dd0326a7202487827f47f7bd88ac01909b70d7d54d9180",
+      "tools/playground/arithmetic-evaluator.mjs": "9528ac81ac7fb9e97e971e1fa2a147364fdeddc7e99e451bcf16e16fcfa5c7b1",
       "tools/playground/arithmetic-worker.mjs": "c4e9683c3202df9c9190b7fb1510c2faa3aa750fe94c7decbb320c0fe769abf4",
-      "tools/playground/arithmetic.mjs": "3fc9ae099d3290d3bdb554e09ad7d5eb80027be36caa1832a63520799db259fc",
-      "tools/playground/arithmetic.html": "a9854d5493bf896a5625fd4992618c39e0137cecb198593b6f83e65a587c574e",
+      "tools/playground/arithmetic.mjs": "47d0dad647731c5c2bb8eb6ba1dbceb4e6f7a76cbb4d6f2ab72a0df920cbfe50",
+      "tools/playground/arithmetic.html": "2f45bbcf82698fa677a637cb8ecd088a671b103a589c64dc6d53fdb5dd3848e8",
       "tools/playground/anchor-examples.mjs": "57ad2b7076ef7732fa10fb09aa95e899e1d9034ff3fde2ec7073da92c9715fbc",
-      "package.json": "8c2700811eb757d91ea621615271bf1be7e2659707dccd9f1214cc60438a9b42"
+      "package.json": "effc3b3fec77e300e90e3b0c4307cf85d9505f79cf8de9d6d7bc759b9b2434e6"
     },
     "limits": [
       "2026-12-04: Replayed pinned Civil Anchor suites and capacity probes after direct Resolve rank admission. Reports match retained evidence after normalizing the working directory.",
@@ -130,6 +130,21 @@
       "after": "Strict NodeNext compilation rejects all4 invalid calls and accepts readonly singleton calls to both entry points.",
       "scope": "Declaration, consumer compile assertions and declaration fingerprint only; previous runtime CTS/admission evidence retained unchanged.",
       "prior_findings": "User-supplied QA independently verified QA-2026-0112/0113/0114 at945eb1b2 and mirrored source fixes at0d392cf8; see SANSA PR59 review comment7022870165. The new typing correction remains author verification pending QA recheck."
-    }
+    },
+    "provenance_followups": [
+      {
+        "date": "2026-12-08",
+        "scope": "Known-offset standalone export/playground integration only. Existing engine and logical report bytes unchanged; full product regressions check shared-entry loading.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts",
+          "tools/playground/arithmetic-model.mjs",
+          "tools/playground/arithmetic-evaluator.mjs",
+          "tools/playground/arithmetic.mjs",
+          "tools/playground/arithmetic.html",
+          "package.json"
+        ]
+      }
+    ]
   }
 }
