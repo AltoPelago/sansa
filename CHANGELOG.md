@@ -7,6 +7,10 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add standalone frozen known-offset coordinate arithmetic, JavaScript/TypeScript
+  APIs and playground continuations. Preserve exact sets/current frames in shifts
+  and return reusable exact Number bundles from singleton differences.
+
 - Add standalone known-offset conversion and symbolic relations, JavaScript/TypeScript
   APIs, frozen conformance commands and a Value operations playground lane.
   Preserve exact coverage, current/original frames, origins and histories; Query

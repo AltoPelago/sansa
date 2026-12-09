@@ -1,0 +1,157 @@
+{
+  "claim_format": "aeonite.cts-claims.v1",
+  "cts_protocol": "cts.protocol.v1",
+  "implementation": "@altopelago/sansa JavaScript unreleased source",
+  "claims": [
+    {
+      "surface": "aeonic-temporal-known-offset-arithmetic",
+      "snapshot_id": "aeonic-temporal-known-offset-arithmetic-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.KnownOffset.Arithmetic",
+      "capability_set": "arithmetic",
+      "command": "npm run cts:aeonic-known-offset-arithmetic -- --capability-set arithmetic",
+      "notes": "Complete source-bound frozen snapshot0.1 capability. Proposal lifecycle; no Query/Rust/physical-time or release claim."
+    }
+  ],
+  "verification": {
+    "verified_on": "2026-12-09",
+    "node": "v24.22.2",
+    "source_base_commit": "dd39ddd3d252154f8875dd0a34bfdf1bb8b48a25",
+    "adapted_from": {
+      "repository": "AltoPelago/aeonic",
+      "commit": "6bb309a7cac3472b4c49820a033f65c6d11af7ca",
+      "source_sha256": "2f4dec70a12e79a26f00d5806331239d07d33d7b022ff796a08e80ceb0fcb8ec",
+      "adaptations": [
+        "Local helper imports, SANSA API/type names and MIT provenance.",
+        "Bounded UTF-8 counting and synchronous runtime-gated Node native proxy inspection; portable text API has no Node/Buffer import.",
+        "Complete shiftClock/difference capability; exact numerical bundles and complete temporal coverage retain the frozen semantics."
+      ]
+    },
+    "specification_commit": "33166ba21274f062d291e3b47756cbc36f38408e",
+    "cts_commit": "e10628e5fa694ee63364490a06172c0fcdd592d4",
+    "reports": {
+      "all": "results/aeonic-known-offset-arithmetic-all-2026-12-09.json",
+      "arithmetic": "results/aeonic-known-offset-arithmetic-arithmetic-2026-12-09.json"
+    },
+    "mutable_report": "results/aeonic-known-offset-arithmetic-next-2026-12-09.json",
+    "capacity_report": "results/aeonic-known-offset-arithmetic-capacity-2026-12-09.json",
+    "predecessor_reports": {
+      "comparison": "results/offset-arithmetic-addition-comparison-2026-12-09.json",
+      "arithmetic": "results/offset-arithmetic-addition-arithmetic-2026-12-09.json",
+      "rational-arithmetic": "results/offset-arithmetic-addition-rational-arithmetic-2026-12-09.json",
+      "temporal": "results/offset-arithmetic-addition-temporal-2026-12-09.json",
+      "datetime": "results/offset-arithmetic-addition-datetime-2026-12-09.json",
+      "clock": "results/offset-arithmetic-addition-clock-2026-12-09.json",
+      "anchor": "results/offset-arithmetic-addition-anchor-2026-12-09.json",
+      "known-offset": "results/offset-arithmetic-addition-known-offset-2026-12-09.json"
+    },
+    "report_sha256": {
+      "results/aeonic-known-offset-arithmetic-all-2026-12-09.json": "8194a21038b12072689d96e3df83762a84ec97f4b9e8cf7869df94f18c980720",
+      "results/aeonic-known-offset-arithmetic-arithmetic-2026-12-09.json": "d37395ce993acc5449904baea80642dddc5ab1e56534e5dc4ebd681610daa94c",
+      "results/aeonic-known-offset-arithmetic-next-2026-12-09.json": "39d0943ee48e759761b638eadf021d3b67a642e96c943cf6e6f4378cdb876a90",
+      "results/aeonic-known-offset-arithmetic-capacity-2026-12-09.json": "81c64a3527e8e00f6ce49c43676d8af058685ff8aef7f5009beb4c9a29c92374",
+      "results/offset-arithmetic-addition-comparison-2026-12-09.json": "6ef80cae35316f50749360a48faabbd2a2b81bbb88adb355c6270d0ddc658156",
+      "results/offset-arithmetic-addition-arithmetic-2026-12-09.json": "f8ddb15561faccda254b221563df72b086c358afee3892b464d23a9ca6749984",
+      "results/offset-arithmetic-addition-rational-arithmetic-2026-12-09.json": "ab9caf2f876a6c89911f9068a276e2a88c84854c6f3101c218729d9b04095315",
+      "results/offset-arithmetic-addition-temporal-2026-12-09.json": "34a483b85306bbd021698df750fac649686e82442fafb960ca7204febcd58126",
+      "results/offset-arithmetic-addition-datetime-2026-12-09.json": "3920b491b9d54d663121f38d71494afac29b95f73fe281d6da7e7e29650913ce",
+      "results/offset-arithmetic-addition-clock-2026-12-09.json": "96a8f0bb4da03c7ac252ca0746543a6574c57e0171fddb0aa812e3b1588d9740",
+      "results/offset-arithmetic-addition-anchor-2026-12-09.json": "1d0f5408bf5bc98b5fd50cf19b690e3bef07a198f44d4a69df728374cac5b57c",
+      "results/offset-arithmetic-addition-known-offset-2026-12-09.json": "d3d7a3034cde505e1df5270e44519afe293e9d9e6252c67c60485d703022db7b"
+    },
+    "artifact_sha256": {
+      "manifest_sha256": "a2ff4d290cbb4d561a9f8e9d7cca955cc1edc4f8a04926bf939d93a5220288b3",
+      "runner_sha256": "b4e03830a26131166daf1fb867c15db253f94a9a6c77c5dd5d5dad1e41928236",
+      "specification_source_sha256": "c69616e9422c3f744373a49e723c9e1f670e7ebf422af66823d44ec45e5e87f2",
+      "specification_schema_sha256": "a1b5586eb2a5d1c054a8dfcc8443352c2f77ce3acee6f877d18d0a23acfeec0a"
+    },
+    "helper_sha256": {
+      "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+      "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90",
+      "runners/run_aeonic_temporal_known_offset.py": "cee9aa6588aa5a4866c150be95152c3fb8933713fda296a8b3c0767461f1fae1",
+      "runners/temporal_civil_date_checks.py": "ff2f4a00155874eb5c0b546e934fb3320dbf2e4c18c69db89bdba14ec0968489",
+      "runners/temporal_civil_datetime_checks.py": "16eb93eb4664751ede5222286e283e4b4c6c87e6a3bbaa706cff5c8ec00d326f",
+      "runners/temporal_known_offset_checks.py": "9f9c14ed5ea0ec6cff8528443a42bdfbf2b3ef0eeae7748fdd286fab638ab4ae",
+      "runners/temporal_known_offset_arithmetic_checks.py": "8816ff96ddd759bca85519962d9b779916df1caad113e382f091fa440f96ada1"
+    },
+    "test_resource_limits": {
+      "maxRequestBytes": 65536,
+      "maxRequestDepth": 32,
+      "maxTemporalCharacters": 1024,
+      "maxInputPieces": 1024,
+      "maxIntermediatePieces": 1024,
+      "maxOutputPieces": 1024,
+      "maxWork": 2048,
+      "maxFractionDigits": 256,
+      "maxResultBytes": 262144,
+      "maxNumericCharacters": 4096,
+      "maxCoefficientDigits": 1024,
+      "maxExponentMagnitude": 1000000,
+      "maxWorkspaceDigits": 4096
+    },
+    "mutable_target": {
+      "target": "aeonic-temporal-known-offset-arithmetic-cts-v1-snapshot-0.2",
+      "artifact_sha256": {
+        "manifest_sha256": "c40a3d8be1fcf43d98a72362560bce88a35b51207ad253785a7d32995241182c",
+        "runner_sha256": "b4e03830a26131166daf1fb867c15db253f94a9a6c77c5dd5d5dad1e41928236",
+        "specification_source_sha256": "c610487b8fed0bd82affb673b84461c0b6c46ae73bf648d02ae252b86432f714",
+        "specification_schema_sha256": "cb2f215f1ab5108612f81466fcfc1faaeac747140ef965c8399b7fb10e9b77c2"
+      }
+    },
+    "implementation_files_sha256": {
+      "src/aeonic-temporal-known-offset-arithmetic.js": "63477be2169804fb94c4e3edc5d3dc9feda9128ff88336a8409bc7dc23f13df1",
+      "src/aeonic-temporal-known-offset-arithmetic.d.ts": "d36d46728497c0fd153ff07ab31b36713b3310b0a94c2f4d9a970ae959ddec90",
+      "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
+      "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
+      "src/index.js": "aeb46922991aa8d2a67cb1a9e93a70601e9a29c87a837f8cbf2a3b76b345ad3c",
+      "src/index.d.ts": "0d52136483e06a396560c0a2e053bf79caea10c30a44fb2e1dfad2a26d7f2e61",
+      "package.json": "b221e03b8e9947eaa5c03a97fa56eaff97915dbfb7a75b5ea95eb62c032fd802",
+      "scripts/cts-aeonic-known-offset-arithmetic.mjs": "8124c6a77571086d200d6fda64d8e68f9ead839e135a6898354a63bb6aeba83a",
+      "scripts/cts-aeonic-temporal-known-offset-arithmetic-adapter.mjs": "7f14b182c87996fccfe07c1554c7fb26a7189d6a1ac8a67a65b0517e14f473fb",
+      "scripts/calibrate-aeonic-known-offset-arithmetic-capacity.py": "a6470d785ba98de2d7e9d773c9962c9248b98caad529c161f9aacb22e64fcc30",
+      "tools/playground/arithmetic-model.mjs": "0ee8dd885fad506df89ed3da828aec2e5514c6ffefaf4ffc23801721c3edc16c",
+      "tools/playground/arithmetic-evaluator.mjs": "10201f6ed858986f8afd545259be4b2c6ce2a6bb43c365af7ddf220dd385d484",
+      "tools/playground/arithmetic-worker.mjs": "c4e9683c3202df9c9190b7fb1510c2faa3aa750fe94c7decbb320c0fe769abf4",
+      "tools/playground/arithmetic.mjs": "8f29866d5af95bc5152e0a366d63951029772fc138e96bebe13d5fbd8e53de4a",
+      "tools/playground/arithmetic.html": "49bb8281e701816ef9dc17a8ad91f32f5a1867ad879d8fa0a356ca9db38f0dda",
+      "tools/playground/offset-arithmetic-examples.mjs": "b4d50a8067f3e381ca88408563c8c6f6a20b2ad9fad86807888b2c1d8d360470",
+      "test/aeonic-known-offset-arithmetic.test.js": "9ae73c175bb2336ceb36d0a7db48a1c54b0cb270c9594a231afddac19e52a2d7",
+      "test/aeonic-known-offset-arithmetic-driver.test.js": "59d9fa3712ff7ab7016d8945e13a4b32f0c7b817495d0bcedeb5fffbf45e85f2",
+      "test/aeonic-known-offset-arithmetic-playground.test.js": "b7525cb5321d62567d7e23ae6573dca1a402e0f5268849fbe330193edd24c6f0",
+      "test/aeonic-known-offset-arithmetic-claim.test.js": "51226e38647534d00115e66cb583c708965f7ea159533f8429760f0ac3788326",
+      "test/types/aeonic-known-offset-arithmetic.mts": "8ae36368457e77ecae75cfe0b02e7fb9dc30a6eac70fa9f53f40cca23c1b7a7c",
+      "docs/aeonic-temporal-known-offset-arithmetic.md": "c2148c5bb4f80bf2057760f34ac55ea12a79fc183aff3c006e37fc65d5dac0a3",
+      ".github/workflows/aeonic-known-offset-arithmetic.yml": "10fe809c185baab3ad539bedff839562c50a8464ae5a10286e04637421b4bec2"
+    },
+    "qualification": {
+      "basis": "source-inspected-and-controlled-provider-execution",
+      "stable_conformance_claim": true,
+      "semantic_execution": true,
+      "report_sha256": {
+        "results/aeonic-known-offset-arithmetic-all-2026-12-09.json": "8194a21038b12072689d96e3df83762a84ec97f4b9e8cf7869df94f18c980720",
+        "results/aeonic-known-offset-arithmetic-arithmetic-2026-12-09.json": "d37395ce993acc5449904baea80642dddc5ab1e56534e5dc4ebd681610daa94c"
+      },
+      "scope": "Author qualification of these genuine complete source-bound frozen provider runs. Raw protocol/replay, mutable and capacity evidence cannot establish this assessment. Independent integration QA remains separate."
+    },
+    "limits": [
+      "Unreleased standalone JavaScript/TypeScript source integration. No Query/Rust, timezone/WTC/physical elapsed-time, package publication or release claim.",
+      "Each frozen all/arithmetic and mutable-next run passes 303 operation cases, four actual-result chains and one non-vacuous law group: 328 calls/412 assertions including 64 arithmetic-law assertions. Raw semantic/provider/stable flags remain false.",
+      "29 default-threshold probes isolate all 13 dimensions with explicit companion allowances. No Cartesian, arbitrary host object, VM-internal enumeration storage, outer framing, process/heap/disk, browser or whole-chain guarantee.",
+      "Native graph ingress requires synchronous Node proxy inspection. Browser workers and older runtimes without that facility use portable text ingress; other SANSA APIs retain their support.",
+      "Eight predecessor frozen surfaces re-executed against unchanged engines/adapters. Current shared exports/UI/package/type fingerprints refresh only; historical logical reports retain their bytes.",
+      "Retained raw reports normalize only cwd to .; values, counts, flags, hashes, limits and failures remain unchanged. Local Node24/Python3.14 author execution is separate from hosted Node20/22/24 evidence and independent QA."
+    ],
+    "author_checks": {
+      "javascript_product_tests": {
+        "total": 929,
+        "passed": 835,
+        "skipped": 94,
+        "failed": 0,
+        "scope": "Optional existing AEON runtime integration tests skip because that external built runtime is unavailable in this worktree. All new arithmetic and playground tests run."
+      },
+      "typescript": "TypeScript5.9.3 strict + exactOptionalPropertyTypes passes against source and the locally packed package.",
+      "package": "Packed public runtime passes difference -> shift and difference -> explicit Number materialization. No publication.",
+      "initial_layout_failure": "One initial product failure was missing external CTS fixture path outside the primary layout; explicit AEONITE_CTS_ROOT resolves it. Initial CTS invocation used a removed temporary specs checkout; dedicated pinned CTS/specs worktrees pass."
+    }
+  }
+}

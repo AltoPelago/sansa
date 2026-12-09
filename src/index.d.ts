@@ -1,3 +1,4 @@
+export * from './aeonic-temporal-known-offset-arithmetic.js';
 export * from './aeonic-temporal-known-offset.js';
 export * from './aeonic-temporal-civil-anchor.js';
 export * from './aeonic-temporal-civil-clock.js';

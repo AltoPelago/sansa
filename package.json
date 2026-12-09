@@ -92,7 +92,9 @@
     "cts:aeonic-anchor": "node scripts/cts-aeonic-anchor.mjs",
     "cts:aeonic-anchor:capacity": "python3 scripts/calibrate-aeonic-anchor-capacity.py --sut 'node scripts/cts-aeonic-temporal-civil-anchor-adapter.mjs'",
     "cts:aeonic-known-offset": "node scripts/cts-aeonic-known-offset.mjs",
-    "cts:aeonic-known-offset:capacity": "python3 scripts/calibrate-aeonic-known-offset-capacity.py --sut 'node scripts/cts-aeonic-temporal-known-offset-adapter.mjs'"
+    "cts:aeonic-known-offset:capacity": "python3 scripts/calibrate-aeonic-known-offset-capacity.py --sut 'node scripts/cts-aeonic-temporal-known-offset-adapter.mjs'",
+    "cts:aeonic-known-offset-arithmetic": "node scripts/cts-aeonic-known-offset-arithmetic.mjs",
+    "cts:aeonic-known-offset-arithmetic:capacity": "python3 scripts/calibrate-aeonic-known-offset-arithmetic-capacity.py --sut 'node scripts/cts-aeonic-temporal-known-offset-arithmetic-adapter.mjs'"
   },
   "keywords": [
     "sansa",

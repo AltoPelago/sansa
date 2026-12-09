@@ -1,5 +1,5 @@
 import {
-  evaluateAeonicKnownOffsetText, evaluateAeonicCivilAnchorText, evaluateAeonicCivilClockText, evaluateAeonicCivilDateTimeText, evaluateAeonicTemporalText, evaluateAeonicArithmeticText, evaluateAeonicRationalArithmeticText,
+  evaluateAeonicKnownOffsetArithmeticText, evaluateAeonicKnownOffsetText, evaluateAeonicCivilAnchorText, evaluateAeonicCivilClockText, evaluateAeonicCivilDateTimeText, evaluateAeonicTemporalText, evaluateAeonicArithmeticText, evaluateAeonicRationalArithmeticText,
   evaluateAeonicArithmeticAndMaterializeText, evaluateAeonicRationalArithmeticAndMaterializeText,
 } from '../../src/index.js';
 import { parseStrictJson, exceedsJsonDepth } from '../../src/aeonic-json.js';
@@ -8,6 +8,7 @@ import { validateArithmeticInput, ARITHMETIC_LIMITS } from './arithmetic-model.m
 
 export function evaluateArithmeticPlayground(input) {
   validateArithmeticInput(input);
+  if (input.lane === 'offsetArithmetic') return evaluateAeonicKnownOffsetArithmeticText(input.requestText);
   if (input.lane === 'offset') return evaluateAeonicKnownOffsetText(input.requestText);
   if (input.lane === 'anchor') return evaluateAeonicCivilAnchorText(input.requestText);
   if (input.lane === 'clock') return evaluateAeonicCivilClockText(input.requestText);

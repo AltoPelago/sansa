@@ -1,3 +1,4 @@
+import { OFFSET_ARITHMETIC_EXAMPLES } from './offset-arithmetic-examples.mjs';
 import { KNOWN_OFFSET_EXAMPLES } from './known-offset-examples.mjs';
 import { ANCHOR_EXAMPLES } from './anchor-examples.mjs';
 import { CLOCK_EXAMPLES } from './clock-examples.mjs';
@@ -6,6 +7,7 @@ import { TEMPORAL_EXAMPLES } from './temporal-examples.mjs';
 import { parseStrictJson, exceedsJsonDepth } from '../../src/aeonic-json.js';
 export const ARITHMETIC_LIMITS = Object.freeze({ requestBytes: 262144, outputPolicyBytes: 16384, policyDepth: 8, resultBytes: 1048576, timeoutMs: 4000 });
 export const ARITHMETIC_LANES = Object.freeze({
+  offsetArithmetic: { title: 'Offset arithmetic', snapshot: '0.1', profile: 'aeonic.operations.temporal.known-offset-arithmetic.v1' },
   offset: { title: 'Known offsets', snapshot: '0.1', profile: 'aeonic.operations.temporal.known-offset.v1' },
   anchor: { title: 'Date anchoring', snapshot: '0.1', profile: 'aeonic.operations.temporal.civil-anchor.v1' },
   clock: { title: 'Civil clocks', snapshot: '0.1', profile: 'aeonic.operations.temporal.civil-clock.v1' },
@@ -30,7 +32,7 @@ export function validateArithmeticInput(input, limits = ARITHMETIC_LIMITS) {
       || typeof input.lane !== 'string' || !Object.hasOwn(ARITHMETIC_LANES, input.lane) || typeof input.requestText !== 'string') {
     throw new TypeError('Expected a finite/rational/civil-date/civil-date-time/civil-clock/anchoring capability and logical JSON request text.');
   }
-  if (['temporal', 'datetime', 'clock', 'anchor', 'offset'].includes(input.lane) && Object.hasOwn(input, 'outputPolicyText')) throw new TypeError('Temporal capabilities require explicit separate operations; numerical convenience policy is unavailable.');
+  if (['temporal', 'datetime', 'clock', 'anchor', 'offset', 'offsetArithmetic'].includes(input.lane) && Object.hasOwn(input, 'outputPolicyText')) throw new TypeError('Temporal capabilities require explicit separate operations; numerical convenience policy is unavailable.');
   const policy = Object.hasOwn(input, 'outputPolicyText') ? input.outputPolicyText : '';
   if (typeof policy !== 'string') throw new TypeError('Output policy must be JSON text.');
   if (policy.length > limits.outputPolicyBytes || utf8Bytes(policy, limits.outputPolicyBytes) > limits.outputPolicyBytes) {
@@ -62,8 +64,13 @@ export const ARITHMETIC_EXAMPLES = [
   { id: 'unrepresentable', lane: 'rational', title: 'A rational is not a Number literal', detail: 'Exact 1/3 cannot be materialized as a finite Number. Explicit quantization is a separate decision.', request: { operation: 'materialize', input: { value: exact('1', '0', '3'), context: context('rational'), policy: { family: 'decimal' } } } },
   { id: 'compact', lane: 'rational', title: 'A compact million-place exponent', detail: 'An already-on-grid value stays compact instead of expanding a million digits.', request: { operation: 'quantize', input: { value: authored('1e1000000'), context: context('rational'), policy: { ...grid, increment: { category: 'exactNumber', coefficient: '1', exponent: '0' } } } } },
 ];
-export const VALUE_EXAMPLES = [...ARITHMETIC_EXAMPLES, ...TEMPORAL_EXAMPLES, ...DATETIME_EXAMPLES, ...CLOCK_EXAMPLES, ...ANCHOR_EXAMPLES, ...KNOWN_OFFSET_EXAMPLES];
+export const VALUE_EXAMPLES = [...ARITHMETIC_EXAMPLES, ...TEMPORAL_EXAMPLES, ...DATETIME_EXAMPLES, ...CLOCK_EXAMPLES, ...ANCHOR_EXAMPLES, ...KNOWN_OFFSET_EXAMPLES, ...OFFSET_ARITHMETIC_EXAMPLES];
 export function continueArithmetic(value, lane, operation) {
+  if (lane === 'offsetArithmetic') {
+    if (value?.temporal?.category !== 'knownOffsetDateTimeSet' || !['shiftClock', 'difference'].includes(operation)) throw new TypeError('Continue with a complete known-offset set.');
+    return { operation, input: { ...(operation === 'shiftClock' ? { value: structuredClone(value), amount: authored('0.2') }
+      : { left: structuredClone(value), right: { temporal: { category: 'knownOffsetDateTime', value: '2024-03-01T09:00:00Z' } } }), context: context(lane) } };
+  }
   if (lane === 'offset') {
     if (value?.temporal?.category !== 'knownOffsetDateTimeSet' || !['convert', 'compare'].includes(operation)) throw new TypeError('A known-offset continuation needs the complete frame and bundle.');
     const input = operation === 'convert'
@@ -114,15 +121,20 @@ export function describeArithmeticInput(lane, requestText) {
     if (exceedsJsonDepth(requestText, 32)) return 'Review the request. The selected API validates it when run.';
     const request = parseStrictJson(requestText), input = request?.input, policy = input?.policy;
     const label = bundle => {
-      const v = ['temporal', 'datetime', 'clock', 'anchor', 'offset'].includes(lane) ? bundle?.temporal ?? bundle?.number : bundle?.number;
+      const v = ['temporal', 'datetime', 'clock', 'anchor', 'offset', 'offsetArithmetic'].includes(lane) ? bundle?.temporal ?? bundle?.number : bundle?.number;
       if (['civilDate', 'civilDateTime', 'civilClock', 'knownOffsetDateTime'].includes(v?.category) || v?.category === 'finiteNumber') return typeof v.value === 'string' ? v.value.slice(0, 60) : 'the operand';
       if (v?.category === 'knownOffsetDateTimeSet') return 'the exact bundle at ' + String(v.offset).slice(0, 6);
       if (['civilDateTimeSet', 'civilClockSet'].includes(v?.category)) return 'the exact point/interval bundle';
       if (v?.category === 'civilDateSet') return 'the exact date-range bundle';
+      if (v?.category === 'exactNumber') return text(v.coefficient) + ' × 10^' + text(v.exponent);
       return 'the derived value';
     };
     if (!input || typeof request.operation !== 'string') return 'Review the request. The selected API validates it when run.';
     const op = request.operation, text = v => typeof v === 'string' ? v.slice(0, 60) : 'unspecified';
+    if (lane === 'offsetArithmetic') {
+      if (op === 'shiftClock') return 'Shift ' + label(input.value) + ' by ' + label(input.amount) + ' coordinate seconds in its current offset frame. Preserve exact coverage and histories.';
+      if (op === 'difference') return 'Subtract ' + label(input.right) + ' from ' + label(input.left) + '. Both must cover one coordinate; return exact coordinate seconds, not physical elapsed time.';
+    }
     if (lane === 'offset' && op === 'convert') return 'Convert ' + label(input.value) + ' to ' + text(policy?.destinationOffset) + '. Preserve exact coverage, original offset and histories; coordinate conversion does not establish physical UTC alignment.';
     if (lane === 'anchor' && op === 'anchor') return 'Anchor ' + label(input.clock) + ' to ' + label(input.anchor) + '. Day 0 uses that date; preserve carry, exact boundaries and both histories.';
     if (lane === 'clock') {
@@ -206,5 +218,21 @@ export function knownOffsetFacts(result) {
   if (result.value.category === 'symbol') {
     for (const side of ['left', 'right']) rows.push([side === 'left' ? 'Left original offset' : 'Right original offset', result.metadata.operandOriginalOffset[side]]);
   } else rows.push(['Current offset', result.value.temporal.offset], ['Original offset', result.value.originalOffset]);
+  return rows;
+}
+
+export function prepareOffsetShiftAmount(value) {
+  if (!['exactNumber', 'finiteNumber'].includes(value?.number?.category)) throw new TypeError('Use a finite numerical bundle as a shift amount.');
+  return { operation: 'shiftClock', input: { value: { temporal: { category: 'knownOffsetDateTime', value: '2024-03-01T09:00:00Z' } }, amount: structuredClone(value), context: context('offsetArithmetic') } };
+}
+export function offsetArithmeticFacts(result) {
+  if (result.value.temporal) return knownOffsetFacts(result);
+  const rows = [['Current clamping', result.metadata.clamping], ['Approximation history', result.value.history]];
+  for (const side of ['left', 'right']) {
+    const prefix = side === 'left' ? 'Left ' : 'Right ';
+    rows.push([prefix + 'current offset', result.metadata.operandOffset[side]], [prefix + 'original offset', result.metadata.operandOriginalOffset[side]],
+      [prefix + 'date origin', result.metadata.operandOrigin[side].dateGranularity], [prefix + 'clock origin', result.metadata.operandOrigin[side].clockForm],
+      [prefix + 'clamping history', result.metadata.operandHistory[side].clamping], [prefix + 'approximation history', result.metadata.operandHistory[side].approximation]);
+  }
   return rows;
 }

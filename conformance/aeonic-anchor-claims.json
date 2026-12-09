@@ -68,8 +68,8 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "8f23a4cc9fb54acc1607f5b528176dee370fa8fd9a53b60720b0254635b0eed4",
-      "src/index.d.ts": "3bd106bc59e34a358f2ef65331b1e7413578971f284af806a48be4792665f2d3",
+      "src/index.js": "aeb46922991aa8d2a67cb1a9e93a70601e9a29c87a837f8cbf2a3b76b345ad3c",
+      "src/index.d.ts": "0d52136483e06a396560c0a2e053bf79caea10c30a44fb2e1dfad2a26d7f2e61",
       "src/aeonic-temporal-civil-anchor.js": "9982e379894b09ed3187291c66dd92d835fbbe44792eb8413f6c1f363f454f2c",
       "src/aeonic-temporal-civil-anchor.d.ts": "85929993d1fc33b39f41c7263b73021f7bb71788c63979b5d205b75e2d585ba9",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
@@ -78,13 +78,13 @@
       "scripts/cts-aeonic-temporal-civil-anchor-adapter.mjs": "21b313b48e38bb5b0d164175eed4862a743a266d8a2f9657720c9aaf5548e44c",
       "scripts/cts-aeonic-anchor.mjs": "d51f2e2f0ed0b6e4ee354349be93a1031a5174a5823c5cb6b369f7952633cb32",
       "scripts/calibrate-aeonic-anchor-capacity.py": "6d26310e97b3a48c6b7fe54d2f4742a9f91eb1059759c7357bbce1e7e0ac0ab8",
-      "tools/playground/arithmetic-model.mjs": "7798fe2bb421af0b06dd0326a7202487827f47f7bd88ac01909b70d7d54d9180",
-      "tools/playground/arithmetic-evaluator.mjs": "9528ac81ac7fb9e97e971e1fa2a147364fdeddc7e99e451bcf16e16fcfa5c7b1",
+      "tools/playground/arithmetic-model.mjs": "0ee8dd885fad506df89ed3da828aec2e5514c6ffefaf4ffc23801721c3edc16c",
+      "tools/playground/arithmetic-evaluator.mjs": "10201f6ed858986f8afd545259be4b2c6ce2a6bb43c365af7ddf220dd385d484",
       "tools/playground/arithmetic-worker.mjs": "c4e9683c3202df9c9190b7fb1510c2faa3aa750fe94c7decbb320c0fe769abf4",
-      "tools/playground/arithmetic.mjs": "47d0dad647731c5c2bb8eb6ba1dbceb4e6f7a76cbb4d6f2ab72a0df920cbfe50",
-      "tools/playground/arithmetic.html": "2f45bbcf82698fa677a637cb8ecd088a671b103a589c64dc6d53fdb5dd3848e8",
+      "tools/playground/arithmetic.mjs": "8f29866d5af95bc5152e0a366d63951029772fc138e96bebe13d5fbd8e53de4a",
+      "tools/playground/arithmetic.html": "49bb8281e701816ef9dc17a8ad91f32f5a1867ad879d8fa0a356ca9db38f0dda",
       "tools/playground/anchor-examples.mjs": "57ad2b7076ef7732fa10fb09aa95e899e1d9034ff3fde2ec7073da92c9715fbc",
-      "package.json": "effc3b3fec77e300e90e3b0c4307cf85d9505f79cf8de9d6d7bc759b9b2434e6"
+      "package.json": "b221e03b8e9947eaa5c03a97fa56eaff97915dbfb7a75b5ea95eb62c032fd802"
     },
     "limits": [
       "2026-12-04: Replayed pinned Civil Anchor suites and capacity probes after direct Resolve rank admission. Reports match retained evidence after normalizing the working directory.",
@@ -135,6 +135,19 @@
       {
         "date": "2026-12-08",
         "scope": "Known-offset standalone export/playground integration only. Existing engine and logical report bytes unchanged; full product regressions check shared-entry loading.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts",
+          "tools/playground/arithmetic-model.mjs",
+          "tools/playground/arithmetic-evaluator.mjs",
+          "tools/playground/arithmetic.mjs",
+          "tools/playground/arithmetic.html",
+          "package.json"
+        ]
+      },
+      {
+        "date": "2026-12-09",
+        "scope": "Known-offset coordinate arithmetic standalone export/type/playground integration only. Existing engine, adapter, profile, limit and historical report bytes unchanged. Eight prior frozen surfaces re-executed; fresh reports recorded in aeonic-known-offset-arithmetic-claims.json. Full product regressions check shared entry loading.",
         "files": [
           "src/index.js",
           "src/index.d.ts",
