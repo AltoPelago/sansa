@@ -43,8 +43,8 @@
       "commit": "64347f19181041f86135e958da5a16ecc4b60b57"
     },
     "implementation_files_sha256": {
-      "src/index.js": "8f23a4cc9fb54acc1607f5b528176dee370fa8fd9a53b60720b0254635b0eed4",
-      "src/index.d.ts": "3bd106bc59e34a358f2ef65331b1e7413578971f284af806a48be4792665f2d3",
+      "src/index.js": "aeb46922991aa8d2a67cb1a9e93a70601e9a29c87a837f8cbf2a3b76b345ad3c",
+      "src/index.d.ts": "0d52136483e06a396560c0a2e053bf79caea10c30a44fb2e1dfad2a26d7f2e61",
       "src/aeonic-rational-arithmetic.js": "acacf42d666446b5a59fa2c92b15f1c34cf7c01a4bef6f8622a715ce44a1c914",
       "src/aeonic-rational-arithmetic.d.ts": "0d99a86a2f604cbcfcad2148e6de8ad755d8251a1e1b1e36503d946dd904d73a",
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
@@ -72,6 +72,14 @@
       {
         "date": "2026-12-08",
         "scope": "Known-offset standalone export/playground integration only. Existing engine and logical report bytes unchanged; full product regressions check shared-entry loading.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts"
+        ]
+      },
+      {
+        "date": "2026-12-09",
+        "scope": "Known-offset coordinate arithmetic standalone export/type/playground integration only. Existing engine, adapter, profile, limit and historical report bytes unchanged. Eight prior frozen surfaces re-executed; fresh reports recorded in aeonic-known-offset-arithmetic-claims.json. Full product regressions check shared entry loading.",
         "files": [
           "src/index.js",
           "src/index.d.ts"

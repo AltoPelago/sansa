@@ -1,0 +1,58 @@
+name: Aeonic known-offset coordinate arithmetic
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot-0-1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    env:
+      AEONITE_CTS_ROOT: ${{ github.workspace }}/known-offset-arithmetic-cts/cts
+      AEONITE_KNOWN_OFFSET_ARITHMETIC_SPECS_ROOT: ${{ github.workspace }}/known-offset-arithmetic-specs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-cts
+          ref: e10628e5fa694ee63364490a06172c0fcdd592d4
+          path: known-offset-arithmetic-cts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-specs
+          ref: 33166ba21274f062d291e3b47756cbc36f38408e
+          path: known-offset-arithmetic-specs
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install shared runner dependencies
+        run: python3 -m pip install -r known-offset-arithmetic-cts/runners/requirements-aeonic-operations.txt
+      - name: Validate claims
+        run: node scripts/validate-cts-claims.mjs --claims conformance/aeonic-known-offset-arithmetic-claims.json
+      - name: Frozen combined and independently selected capabilities
+        run: |
+          npm run cts:aeonic-known-offset-arithmetic
+          npm run cts:aeonic-known-offset-arithmetic -- --capability-set arithmetic
+      - name: Separate mutable target (advisory)
+        continue-on-error: true
+        run: npm run cts:aeonic-known-offset-arithmetic -- --cts known-offset-arithmetic-cts/cts/aeonic-temporal-known-offset-arithmetic/v1/aeonic-temporal-known-offset-arithmetic-cts.v1.next.json
+      - name: Independent default-capacity checks
+        run: npm run cts:aeonic-known-offset-arithmetic:capacity
+      - name: Install locked development dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: API and playground regressions
+        run: npm test
+      - name: TypeScript consumer contracts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sansa-types" --ignore-scripts --no-audit --no-fund typescript@5.9.3
+          node "$RUNNER_TEMP/sansa-types/node_modules/typescript/bin/tsc" --noEmit --strict --exactOptionalPropertyTypes --target ES2022 --module NodeNext --moduleResolution NodeNext test/types/aeonic-known-offset-arithmetic.mts

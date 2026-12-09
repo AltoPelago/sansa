@@ -80,15 +80,15 @@
       "src/aeonic-temporal-known-offset.d.ts": "f8b72c70e88e8a73010a5fadb544f03de8cf2e1f9c78d9a66c14d7bbc551220a",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
-      "src/index.js": "8f23a4cc9fb54acc1607f5b528176dee370fa8fd9a53b60720b0254635b0eed4",
-      "src/index.d.ts": "3bd106bc59e34a358f2ef65331b1e7413578971f284af806a48be4792665f2d3",
+      "src/index.js": "aeb46922991aa8d2a67cb1a9e93a70601e9a29c87a837f8cbf2a3b76b345ad3c",
+      "src/index.d.ts": "0d52136483e06a396560c0a2e053bf79caea10c30a44fb2e1dfad2a26d7f2e61",
       "scripts/cts-aeonic-temporal-known-offset-adapter.mjs": "60b0ebdf33199badfc3407be9723a33a775081741fc65cbe038d079f4e470705",
       "scripts/cts-aeonic-known-offset.mjs": "6962266000a1f7cfe020c7c03cf5949faf47fd31b7814571f8f9cbe62de3dee5",
       "scripts/calibrate-aeonic-known-offset-capacity.py": "4dea7ad38d1afae263905ef4acb5aa482836f11a95a91ecdc82dea309e236945",
-      "tools/playground/arithmetic-model.mjs": "7798fe2bb421af0b06dd0326a7202487827f47f7bd88ac01909b70d7d54d9180",
-      "tools/playground/arithmetic-evaluator.mjs": "9528ac81ac7fb9e97e971e1fa2a147364fdeddc7e99e451bcf16e16fcfa5c7b1",
-      "tools/playground/arithmetic.mjs": "47d0dad647731c5c2bb8eb6ba1dbceb4e6f7a76cbb4d6f2ab72a0df920cbfe50",
-      "tools/playground/arithmetic.html": "2f45bbcf82698fa677a637cb8ecd088a671b103a589c64dc6d53fdb5dd3848e8",
+      "tools/playground/arithmetic-model.mjs": "0ee8dd885fad506df89ed3da828aec2e5514c6ffefaf4ffc23801721c3edc16c",
+      "tools/playground/arithmetic-evaluator.mjs": "10201f6ed858986f8afd545259be4b2c6ce2a6bb43c365af7ddf220dd385d484",
+      "tools/playground/arithmetic.mjs": "8f29866d5af95bc5152e0a366d63951029772fc138e96bebe13d5fbd8e53de4a",
+      "tools/playground/arithmetic.html": "49bb8281e701816ef9dc17a8ad91f32f5a1867ad879d8fa0a356ca9db38f0dda",
       "tools/playground/known-offset-examples.mjs": "3fdc6f193c2fb3293f81774f7c560d9a06c8d02331fd14aef17dfcc0e7bc828e",
       "test/aeonic-known-offset.test.js": "1e9687c272f86f61492e2ecc7c1e0e74c84d20a2a928c8813b76fddfa3184c17",
       "test/aeonic-known-offset-driver.test.js": "4a5034340d8b4a6e4e35d04b9b5f91e1c327c02e0b8880974234e931523f6e91",
@@ -97,7 +97,7 @@
       "test/types/aeonic-known-offset.mts": "205f0ec3c5b4ffc675bc75484a43e4dbcc08992803a7a644d4d099da7bf0ee7a",
       "docs/aeonic-temporal-known-offset.md": "17d41f2fa7e3681988e6bb1d266d000e66bdd11b579e302f7537d55e4eec4fc9",
       ".github/workflows/aeonic-known-offset.yml": "5ae70c5c830d15703ec24364800c0f9fc0af2908b8c6e92c37ca5a6696f9d926",
-      "package.json": "effc3b3fec77e300e90e3b0c4307cf85d9505f79cf8de9d6d7bc759b9b2434e6"
+      "package.json": "b221e03b8e9947eaa5c03a97fa56eaff97915dbfb7a75b5ea95eb62c032fd802"
     },
     "qualification": {
       "basis": "source-inspected-and-controlled-provider-execution",
@@ -120,6 +120,21 @@
       "typescript": "TypeScript5.9.3 strict NodeNext: all current temporal/numerical fixtures pass; known-offset exactOptionalPropertyTypes passes in checkout and packed package.",
       "packed": "Actual npm-packed public native API conversion and original-offset assertions pass; no publication.",
       "browser": "Actual source UI conversion and returned-bundle continuation observed; separate real-worker test removes process and Buffer. Browser interaction is author verification, not independent QA."
-    }
+    },
+    "provenance_followups": [
+      {
+        "date": "2026-12-09",
+        "scope": "Known-offset coordinate arithmetic standalone export/type/playground integration only. Existing engine, adapter, profile, limit and historical report bytes unchanged. Eight prior frozen surfaces re-executed; fresh reports recorded in aeonic-known-offset-arithmetic-claims.json. Full product regressions check shared entry loading.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts",
+          "tools/playground/arithmetic-model.mjs",
+          "tools/playground/arithmetic-evaluator.mjs",
+          "tools/playground/arithmetic.mjs",
+          "tools/playground/arithmetic.html",
+          "package.json"
+        ]
+      }
+    ]
   }
 }

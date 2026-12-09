@@ -199,3 +199,12 @@ both current frame and original offset alongside origins and histories. **Conver
 to Z** and **Compare returned bundle** prepare compact requests without executing.
 The browser worker uses the portable text API; native graph admission is an
 explicit Node-only extension where synchronous proxy inspection is available.
+
+
+**Offset arithmetic** uses frozen snapshot 0.1 with an explicitly selected profile.
+Shift exact known-offset sets without changing their frame; subtract singleton
+coordinates for an exact Number/history bundle. Continue with **Use as shift
+amount**, **Use Number in arithmetic**, or explicitly **Convert result to Z**.
+Requests retain complete compact bundles. The current operation description
+follows edits, while prior temporal metadata stays separate from numerical values.
+This is coordinate arithmetic, with no physical elapsed-time claim.

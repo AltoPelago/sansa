@@ -59,6 +59,12 @@ operations playground. Explicit profile selection is required; this adds no
 Query/Rust integration, timezone resolution or package release.
 
 
+The standalone [known-offset coordinate arithmetic API](docs/aeonic-temporal-known-offset-arithmetic.md)
+adds exact frame-preserving shifts and singleton differences against snapshot 0.1.
+Differences return reusable exact Number/history bundles. The **Offset arithmetic**
+playground lane supports numerical and temporal continuation; offset conversion
+remains an explicit operation in its own lane. Query and Rust are unchanged.
+
 The standalone [known-offset API](docs/aeonic-temporal-known-offset.md) adds
 explicit offset conversion and symbolic exact-set relations against snapshot 0.1.
 The Value operations playground preserves current/original frames and history
