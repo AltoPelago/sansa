@@ -1,0 +1,158 @@
+{
+  "claim_format": "aeonite.cts-claims.v1",
+  "cts_protocol": "cts.protocol.v1",
+  "implementation": "@altopelago/sansa JavaScript unreleased source",
+  "claims": [
+    {
+      "surface": "aeonic-temporal-known-offset-materialization",
+      "snapshot_id": "aeonic-temporal-known-offset-materialization-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.KnownOffset.Materialization",
+      "capability_set": "materialization",
+      "command": "npm run cts:aeonic-known-offset-materialization -- --capability-set materialization",
+      "notes": "Complete source-bound frozen snapshot0.1 capability. Proposal lifecycle; no Query/Rust/physical-time or release claim."
+    }
+  ],
+  "verification": {
+    "verified_on": "2026-12-19",
+    "node": "v24.22.2",
+    "source_base_commit": "61e906453b65b101d0aefde79f973156bdacbc43",
+    "adapted_from": {
+      "repository": "AltoPelago/aeonic",
+      "commit": "76914952b8beb6b4ea266a630d0431b37f3a6b76",
+      "source_sha256": "b9a29519f335c382d3f98afec508c8b01894e104d55dd5e16bbb099c1f8104e3",
+      "adaptations": [
+        "Local helper imports, SANSA API/type names and MIT provenance.",
+        "Bounded UTF-8 counting and synchronous runtime-gated Node native proxy inspection; portable text API has no Node/Buffer import.",
+        "Exact extent matching and complete literal/bundle envelope retain frozen semantics."
+      ]
+    },
+    "specification_commit": "52d3394fc189ed5a44d20f40b6591c37bb3bc1d0",
+    "cts_commit": "23b21da019005678479abdd406e6ced2fabef115",
+    "reports": {
+      "all": "results/aeonic-known-offset-materialization-all-2026-12-19.json",
+      "materialization": "results/aeonic-known-offset-materialization-materialization-2026-12-19.json"
+    },
+    "mutable_report": "results/aeonic-known-offset-materialization-next-2026-12-19.json",
+    "capacity_report": "results/aeonic-known-offset-materialization-capacity-2026-12-19.json",
+    "predecessor_reports": {
+      "comparison": "results/offset-materialization-addition-comparison-2026-12-19.json",
+      "arithmetic": "results/offset-materialization-addition-arithmetic-2026-12-19.json",
+      "rational-arithmetic": "results/offset-materialization-addition-rational-arithmetic-2026-12-19.json",
+      "temporal": "results/offset-materialization-addition-temporal-2026-12-19.json",
+      "datetime": "results/offset-materialization-addition-datetime-2026-12-19.json",
+      "clock": "results/offset-materialization-addition-clock-2026-12-19.json",
+      "anchor": "results/offset-materialization-addition-anchor-2026-12-19.json",
+      "known-offset": "results/offset-materialization-addition-known-offset-2026-12-19.json",
+      "known-offset-arithmetic": "results/offset-materialization-addition-known-offset-arithmetic-2026-12-19.json"
+    },
+    "report_sha256": {
+      "results/aeonic-known-offset-materialization-all-2026-12-19.json": "524d1514b04b84bc3d35b5e7f2af06e9d43bb963851a5e8324262076b78fbc71",
+      "results/aeonic-known-offset-materialization-materialization-2026-12-19.json": "f66fb5cfd887eb557df731e71986abb29690e2bb21d31992f21f22de24f28cf3",
+      "results/aeonic-known-offset-materialization-next-2026-12-19.json": "5ed9e879ddf6d9ac6b175a9ea45e333827e3656d9d2644a1c676172ebfbc2720",
+      "results/aeonic-known-offset-materialization-capacity-2026-12-19.json": "f8160ee0f45dd3961c6167970cc7186f99e995590586bde131e6157bd676e1d6",
+      "results/offset-materialization-addition-comparison-2026-12-19.json": "6ef80cae35316f50749360a48faabbd2a2b81bbb88adb355c6270d0ddc658156",
+      "results/offset-materialization-addition-arithmetic-2026-12-19.json": "f8ddb15561faccda254b221563df72b086c358afee3892b464d23a9ca6749984",
+      "results/offset-materialization-addition-rational-arithmetic-2026-12-19.json": "ab9caf2f876a6c89911f9068a276e2a88c84854c6f3101c218729d9b04095315",
+      "results/offset-materialization-addition-temporal-2026-12-19.json": "34a483b85306bbd021698df750fac649686e82442fafb960ca7204febcd58126",
+      "results/offset-materialization-addition-datetime-2026-12-19.json": "3920b491b9d54d663121f38d71494afac29b95f73fe281d6da7e7e29650913ce",
+      "results/offset-materialization-addition-clock-2026-12-19.json": "96a8f0bb4da03c7ac252ca0746543a6574c57e0171fddb0aa812e3b1588d9740",
+      "results/offset-materialization-addition-anchor-2026-12-19.json": "1d0f5408bf5bc98b5fd50cf19b690e3bef07a198f44d4a69df728374cac5b57c",
+      "results/offset-materialization-addition-known-offset-2026-12-19.json": "d3d7a3034cde505e1df5270e44519afe293e9d9e6252c67c60485d703022db7b",
+      "results/offset-materialization-addition-known-offset-arithmetic-2026-12-19.json": "8194a21038b12072689d96e3df83762a84ec97f4b9e8cf7869df94f18c980720"
+    },
+    "artifact_sha256": {
+      "manifest_sha256": "bb47cf3937a18e25477b1db9e054919107f48873459d8643f45cb88c73176707",
+      "runner_sha256": "90f803ca50ca3c31478a7131f36d63572b83cac533440c25057c4eb3939f0033",
+      "specification_source_sha256": "968f3d66cbca318dfd92b6236048d02ea78508346958ce29e658e47bfaea2400",
+      "specification_schema_sha256": "3865c179cc107f26cfa171d3f6c7f83568e04e509f66a573b71133977b341de3"
+    },
+    "helper_sha256": {
+      "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+      "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90",
+      "runners/run_aeonic_temporal_known_offset.py": "cee9aa6588aa5a4866c150be95152c3fb8933713fda296a8b3c0767461f1fae1",
+      "runners/temporal_civil_date_checks.py": "ff2f4a00155874eb5c0b546e934fb3320dbf2e4c18c69db89bdba14ec0968489",
+      "runners/temporal_civil_datetime_checks.py": "16eb93eb4664751ede5222286e283e4b4c6c87e6a3bbaa706cff5c8ec00d326f",
+      "runners/temporal_known_offset_checks.py": "9f9c14ed5ea0ec6cff8528443a42bdfbf2b3ef0eeae7748fdd286fab638ab4ae",
+      "runners/temporal_known_offset_materialization_checks.py": "281a8f572a7c03d7f881124cc7fe09ce709b0044ddcc4d54a615540796cb8dad"
+    },
+    "test_resource_limits": {
+      "maxRequestBytes": 65536,
+      "maxRequestDepth": 32,
+      "maxTemporalCharacters": 1024,
+      "maxInputPieces": 1024,
+      "maxIntermediatePieces": 1024,
+      "maxOutputPieces": 1024,
+      "maxWork": 2048,
+      "maxFractionDigits": 256,
+      "maxResultBytes": 262144,
+      "maxOutputCharacters": 1024
+    },
+    "mutable_target": {
+      "target": "aeonic-temporal-known-offset-materialization-cts-v1-snapshot-0.2",
+      "artifact_sha256": {
+        "manifest_sha256": "36a278a0368b700eeaa4a6c5fa437299b0b9f3b99943fcbe5b46ccf45c01e8a2",
+        "runner_sha256": "90f803ca50ca3c31478a7131f36d63572b83cac533440c25057c4eb3939f0033",
+        "specification_source_sha256": "6699e2a8105cc179c6c47d823ec11316d738d12d27f32c232b7f286151511de6",
+        "specification_schema_sha256": "9e56d1ceabd152d0cd8bca181bdbe50b61a04408d8ab80cc2b33947d5a343118"
+      }
+    },
+    "implementation_files_sha256": {
+      "src/aeonic-temporal-known-offset-materialization.js": "318a40432c5c555a5093f35df4e5375fd19b845a0163a55d0afae4bf49f7af3b",
+      "src/aeonic-temporal-known-offset-materialization.d.ts": "09f5afbd6cf9b82d039af9d900371fca51ed1b0bab3e57cb312dcd75e41c4431",
+      "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
+      "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
+      "src/index.js": "a8800b447bcc4ec3fd355ab58eb76464462998971e104f0cc9d55f92078e2d7c",
+      "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
+      "package.json": "6ccb8bbe67ac977fbd818be621b6b11e06b75e49c19ec42dec4e4f2fb68c41e8",
+      "scripts/cts-aeonic-known-offset-materialization.mjs": "9dfda526d29d94b458fce6e1520da2b234e4ec4580ba0de811c47e21d5c94ad8",
+      "scripts/cts-aeonic-temporal-known-offset-materialization-adapter.mjs": "c6b30cb2fe57e895d0a0c1451d7a029c2d8357db9b38ed2bcef536261431630c",
+      "scripts/calibrate-aeonic-known-offset-materialization-capacity.py": "340e936df9641d3909ea36fbceb9363f791b3a84b4b1da4a532619c9bc906501",
+      "tools/playground/arithmetic-model.mjs": "dbf8d946b335059b93d2e34ee56f7671c2b6255ec98d5573a5f6f9b4d4c9e9e0",
+      "tools/playground/arithmetic-evaluator.mjs": "5e4e93971a7d1bbe8232d19165cf34e5900031c2a0be7c0872bcca1461738f6f",
+      "tools/playground/arithmetic-worker.mjs": "c4e9683c3202df9c9190b7fb1510c2faa3aa750fe94c7decbb320c0fe769abf4",
+      "tools/playground/arithmetic.mjs": "6a117de35375531bac91dfb543bdd87858da623fd85fe450083ef7791ab94589",
+      "tools/playground/arithmetic.html": "355a51ea3b9d107487ff96bf2e8d3b99c1545c37bc0cda9b85d79d27c4de0c3a",
+      "tools/playground/offset-materialization-examples.mjs": "2a3d19d32cb3bff2a064cbfad92ddbc3511a4399a24989bf8e268858b57670de",
+      "test/aeonic-known-offset-materialization.test.js": "49701b96dbb0b5c1c57826d74a629223b86af5ff52865939a8dd5090ec461bb9",
+      "test/aeonic-known-offset-materialization-driver.test.js": "16335fcca8933038a3da6489b620f7252ae649d9daeb3f1005851b378307ea9f",
+      "test/aeonic-known-offset-materialization-playground.test.js": "dfe07999472c9e9d8eaf92639bbfb850a546adf59c0635e3c7846051e991fac7",
+      "test/aeonic-known-offset-materialization-claim.test.js": "9a5fb09d4b9c8c4e74bb349bc40fcbbb344e88cf6f7957dbf3a841754396f9f8",
+      "test/types/aeonic-known-offset-materialization.mts": "11d5385f53ec476efb270dc4d78acf5aa79a5be9b4065df597cae1d928ccfcc4",
+      "docs/aeonic-temporal-known-offset-materialization.md": "8da0d15cc8938fe42e6680b58911b442c11a729e630532593c5c957b9f8f80d4",
+      ".github/workflows/aeonic-known-offset-materialization.yml": "d5b60a5dbaab2c35ede63d124d336784f58544de7803287dac6bfeceedbb1a50"
+    },
+    "qualification": {
+      "basis": "source-inspected-and-controlled-provider-execution",
+      "stable_conformance_claim": true,
+      "semantic_execution": true,
+      "report_sha256": {
+        "results/aeonic-known-offset-materialization-all-2026-12-19.json": "524d1514b04b84bc3d35b5e7f2af06e9d43bb963851a5e8324262076b78fbc71",
+        "results/aeonic-known-offset-materialization-materialization-2026-12-19.json": "f66fb5cfd887eb557df731e71986abb29690e2bb21d31992f21f22de24f28cf3"
+      },
+      "scope": "Author qualification of genuine complete source-bound frozen provider runs. Raw protocol/replay, mutable and capacity evidence cannot establish this assessment. Independent integration QA remains separate."
+    },
+    "limits": [
+      "Unreleased standalone JavaScript/TypeScript source integration. No Query/Rust, timezone/WTC/physical-time, publication or release claim.",
+      "Each frozen all/materialization and mutable-next run passes 248 operation cases and ten actual-result chains: 268 calls/assertions and nine selector combinations. Raw semantic/provider/stable flags remain false.",
+      "22 capacity controls cover ten dimensions. Eight default thresholds use companion allowances; intermediate/output defaults are structurally nonbinding because an exact form has at most 366 pieces. Selected 365/366 controls are separate. No Cartesian, process/heap/disk, arbitrary host object or whole-chain guarantee.",
+      "Native graph ingress requires synchronous Node proxy inspection. Browser workers and older runtimes without that facility use portable text ingress; other SANSA APIs retain their support.",
+      "Nine predecessor frozen surfaces re-executed against unchanged engines/adapters. Shared exports/UI/package/type fingerprints refresh only; historical logical reports retain their bytes.",
+      "Retained raw reports normalize only cwd to .; values, counts, flags, hashes, limits and failures remain unchanged. Local Node24/Python3.14 execution is separate from hosted Node20/22/24 evidence and independent QA."
+    ],
+    "author_checks": {
+      "javascript_product_tests": {
+        "total": 945,
+        "passed": 851,
+        "skipped": 94,
+        "failed": 0,
+        "scope": "Existing optional external AEON runtime tests skip; all materialization/driver/playground tests execute."
+      },
+      "package_cts": "All four stable JavaScript package lanes pass: value-semantics85, address32, resolve37, query226 with13 existing skips.",
+      "rust": "Formatting and clippy pass; 120 Rust tests pass with one existing ignored test after supplying the explicit CTS root. Initial invocation lacked sibling fixtures in this isolated layout.",
+      "typescript": "TypeScript5.9.3 strict + exactOptionalPropertyTypes passes against source and the packed public package.",
+      "package": "Packed public runtime passes materialize -> shift -> convert -> materialize, retaining original offset. No publication.",
+      "initial_product_check": "Six stale shared-entry claim fingerprints failed before report-backed refresh; other product tests passed. Historical logical reports remain byte-identical."
+    }
+  }
+}

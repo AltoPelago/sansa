@@ -208,3 +208,23 @@ amount**, **Use Number in arithmetic**, or explicitly **Convert result to Z**.
 Requests retain complete compact bundles. The current operation description
 follows edits, while prior temporal metadata stays separate from numerical values.
 This is coordinate arithmetic, with no physical elapsed-time claim.
+
+## Exact known-offset materialization
+
+Choose **Offset materialization · snapshot 0.1** to select an exact date-time
+literal and retain its complete known-offset bundle. Requests explicitly select
+`dateGranularity` and `clockForm`; the description follows current JSON inputs.
+Examples cover all-year minute coverage, exact fractions, histories, domain-end
+extents and rejected widening/narrowing. Diagnostics produce no literal or value.
+
+**Repeat materialization** preserves the successful selectors and all pieces.
+**Convert result to Z** and **Shift returned coordinates** use their own explicit
+profiles. Conversion/arithmetic results also offer **Materialize as day/second**;
+review those selectors and edit them when a different whole extent is intended.
+Prepared continuation JSON stays compact, so indentation cannot consume the
+receiving API's 64 KiB allowance. Full response JSON retains origins, both history
+markers and original offset. Saving only a literal drops that metadata.
+
+The browser worker calls the portable text API. Native graph admission and
+logical API limits are separate from the playground's transport, worker and
+preview allowances. See [API and verification details](../../docs/aeonic-temporal-known-offset-materialization.md).

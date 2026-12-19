@@ -1,3 +1,4 @@
+export { evaluateAeonicKnownOffsetMaterialization, evaluateAeonicKnownOffsetMaterializationText, AEONIC_TEMPORAL_KNOWN_OFFSET_MATERIALIZATION_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_MATERIALIZATION_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset-materialization.js';
 export { evaluateAeonicKnownOffsetArithmetic, evaluateAeonicKnownOffsetArithmeticText, AEONIC_TEMPORAL_KNOWN_OFFSET_ARITHMETIC_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_ARITHMETIC_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset-arithmetic.js';
 export { evaluateAeonicKnownOffset, evaluateAeonicKnownOffsetText, AEONIC_TEMPORAL_KNOWN_OFFSET_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset.js';
 import { resolveLocalPositions, localRankText, validateLocalRanks } from './positional-resolve.js';

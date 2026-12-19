@@ -25,3 +25,8 @@ Claims marked `experimental` are implemented prototype or proposal-stage slices.
 They are useful for tracking progress, but they are not part of the default
 stable SANSA conformance claim while those specification surfaces remain
 proposal-stage.
+
+`aeonic-known-offset-materialization-claims.json` records the separate exact
+known-offset materialization capability against frozen snapshot 0.1. Its retained
+reports distinguish genuine provider qualification, mutable compatibility and
+capacity calibration. See [the API contract](../docs/aeonic-temporal-known-offset-materialization.md).
