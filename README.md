@@ -85,6 +85,12 @@ clocks** in the value operations playground. Explicit profile/clock selectors
 control stepping and materialization; no date or timezone is supplied.
 
 
+The standalone [known-offset materialization API](docs/aeonic-temporal-known-offset-materialization.md)
+selects an exact AEON date-time literal while retaining the complete bundle,
+current offset spelling, origins and histories. Explicit date/clock selectors
+must match the whole extent; conversion is a separate operation. The Value
+operations playground supports materialization and full-bundle continuations.
+
 ## Current Scope
 
 - root selectors: `$`, `?`

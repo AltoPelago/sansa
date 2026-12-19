@@ -35,8 +35,8 @@
     "report": "results/aeonic-arithmetic-snapshot-0.1.json",
     "report_normalization": "cwd is recorded as .; normative verdict/hashes/counts unchanged",
     "implementation_files_sha256": {
-      "src/index.js": "aeb46922991aa8d2a67cb1a9e93a70601e9a29c87a837f8cbf2a3b76b345ad3c",
-      "src/index.d.ts": "0d52136483e06a396560c0a2e053bf79caea10c30a44fb2e1dfad2a26d7f2e61",
+      "src/index.js": "a8800b447bcc4ec3fd355ab58eb76464462998971e104f0cc9d55f92078e2d7c",
+      "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "src/aeonic-arithmetic.js": "65e4195ab6421a498157657d00452b459640a98e7e421a2b873282fd43a2ac9c",
       "src/aeonic-arithmetic.d.ts": "e03421a44d0f8164165bd37603b91809e0a5131d560d12054a78baa6963f4df6",
       "src/aeonic-arithmetic-binding.js": "25cefa1725b011fd5c7a1d3131576a629956d50746d29b4da4a2a77a799ed56b",
@@ -68,6 +68,14 @@
       {
         "date": "2026-12-09",
         "scope": "Known-offset coordinate arithmetic standalone export/type/playground integration only. Existing engine, adapter, profile, limit and historical report bytes unchanged. Eight prior frozen surfaces re-executed; fresh reports recorded in aeonic-known-offset-arithmetic-claims.json. Full product regressions check shared entry loading.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts"
+        ]
+      },
+      {
+        "date": "2026-12-19",
+        "scope": "Exact known-offset materialization standalone export/type/playground integration only. Prior engine, adapter, profile, limits and historical report bytes remain unchanged. Nine predecessor frozen surfaces re-executed; fresh reports in aeonic-known-offset-materialization-claims.json.",
         "files": [
           "src/index.js",
           "src/index.d.ts"

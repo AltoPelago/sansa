@@ -1,7 +1,7 @@
 import { ARITHMETIC_LANES, VALUE_EXAMPLES, ARITHMETIC_LIMITS,
-  validateArithmeticInput, continueArithmetic, prepareOffsetShiftAmount, offsetArithmeticFacts, prepareAnchoring, continueAnchoredDateTime, arithmeticDisplay, temporalDisplay, dateTimeDisplay, dateTimeFacts, clockDisplay, clockFacts, knownOffsetDisplay, knownOffsetFacts, describeArithmeticInput } from './arithmetic-model.mjs';
+  validateArithmeticInput, continueArithmetic, prepareOffsetMaterialization, prepareOffsetShiftAmount, offsetArithmeticFacts, prepareAnchoring, continueAnchoredDateTime, arithmeticDisplay, temporalDisplay, dateTimeDisplay, dateTimeFacts, clockDisplay, clockFacts, knownOffsetDisplay, knownOffsetFacts, describeArithmeticInput } from './arithmetic-model.mjs';
 const $ = id => document.getElementById(id);
-const state = { worker: null, timer: null, value: null };
+const state = { worker: null, timer: null, value: null, selection: null };
 const element = (tag, text) => { const item = document.createElement(tag); item.textContent = text; return item; };
 function stop() {
   if (state.worker) state.worker.terminate();
@@ -9,26 +9,29 @@ function stop() {
   $('run').disabled = false; $('cancel').hidden = true;
 }
 function clear(message = 'Inputs changed. Run the operation again.') {
-  stop(); state.value = null; $('continue').hidden = true; $('raw-result').hidden = true;
+  stop(); state.value = null; state.selection = null; $('continue').hidden = true; $('raw-result').hidden = true;
   $('response').textContent = ''; $('result').replaceChildren(); $('result-state').textContent = message;
 }
 function controls() {
-  const temporal = ['temporal', 'datetime', 'clock', 'anchor', 'offset', 'offsetArithmetic'].includes($('lane').value);
+  const temporal = ['temporal', 'datetime', 'clock', 'anchor', 'offset', 'offsetArithmetic', 'offsetMaterialization'].includes($('lane').value);
   if (temporal) $('result-mode').value = 'exact';
   $('result-mode-field').hidden = temporal;
   $('output-editor').hidden = $('result-mode').value !== 'combined';
   $('profile').textContent = ARITHMETIC_LANES[$('lane').value].profile;
   for (const button of document.querySelectorAll('[data-continue]')) {
     const op = button.dataset.continue;
+    if (op === 'materialize') button.textContent = $('lane').value === 'offsetMaterialization' ? 'Repeat materialization' : 'Materialize result';
     if (op === 'step') button.textContent = $('lane').value === 'clock' ? 'Step one hour' : 'Step one month';
-    button.hidden = temporal ? !($('lane').value === 'offsetArithmetic' ? (state.value?.temporal ? ['shiftClock', 'difference'] : []) : $('lane').value === 'offset' ? ['convert', 'compare'] : $('lane').value === 'anchor' ? [] : $('lane').value === 'clock' ? ['shiftClock', 'step', 'materialize'] : ['shift', 'step', 'materialize', ...($('lane').value === 'datetime' ? ['shiftClock'] : [])]).includes(op) : !['multiply', 'materialize', ...($('lane').value === 'rational' ? ['quantize'] : [])].includes(op);
+    button.hidden = temporal ? !($('lane').value === 'offsetMaterialization' ? ['materialize'] : $('lane').value === 'offsetArithmetic' ? (state.value?.temporal ? ['shiftClock', 'difference'] : []) : $('lane').value === 'offset' ? ['convert', 'compare'] : $('lane').value === 'anchor' ? [] : $('lane').value === 'clock' ? ['shiftClock', 'step', 'materialize'] : ['shift', 'step', 'materialize', ...($('lane').value === 'datetime' ? ['shiftClock'] : [])]).includes(op) : !['multiply', 'materialize', ...($('lane').value === 'rational' ? ['quantize'] : [])].includes(op);
   }
   $('anchor-result').hidden = !['temporal', 'clock'].includes($('lane').value);
   $('anchor-result').textContent = $('lane').value === 'clock' ? 'Anchor this clock' : 'Use as anchor date';
   $('datetime-result').hidden = $('lane').value !== 'anchor';
   $('offset-amount-result').hidden = $('lane').value !== 'offsetArithmetic' || !state.value?.number;
   $('number-result').hidden = $('offset-amount-result').hidden;
-  $('offset-convert-result').hidden = $('lane').value !== 'offsetArithmetic' || !state.value?.temporal;
+  $('offset-convert-result').hidden = !['offsetArithmetic', 'offsetMaterialization'].includes($('lane').value) || !state.value?.temporal;
+  $('offset-materialize-result').hidden = !['offset', 'offsetArithmetic'].includes($('lane').value) || !state.value?.temporal;
+  $('offset-shift-result').hidden = $('lane').value !== 'offsetMaterialization' || !state.value?.temporal;
   $('description').textContent = describeArithmeticInput($('lane').value, $('request').value);
 }
 function load(example) {
@@ -58,14 +61,15 @@ function render(result) {
     box.append(facts([...(result.step ? [['Failed step', result.step]] : []), ['Stage', String(result.context.stage)], ['Path', result.context.path ?? 'Operation root']]));
     return;
   }
-  const temporal = !result.value.number && ['temporal', 'datetime', 'clock', 'anchor', 'offset', 'offsetArithmetic'].includes($('lane').value);
+  const temporal = !result.value.number && ['temporal', 'datetime', 'clock', 'anchor', 'offset', 'offsetArithmetic', 'offsetMaterialization'].includes($('lane').value);
   const symbol = result.value.category === 'symbol';
   state.value = symbol ? null : result.value;
-  const display = temporal ? (['offset', 'offsetArithmetic'].includes($('lane').value) ? knownOffsetDisplay(result.value) : $('lane').value === 'clock' ? clockDisplay(result.value) : ['datetime', 'anchor'].includes($('lane').value) ? dateTimeDisplay(result.value) : temporalDisplay(result.value)) : arithmeticDisplay(result.value.number), number = element('p', display.length > 300 ? display.slice(0, 300) + '…' : display);
+  state.selection = $('lane').value === 'offsetMaterialization' ? result.metadata.effectivePolicy : null;
+  const display = temporal ? ($('lane').value === 'offsetMaterialization' ? result.literal : ['offset', 'offsetArithmetic'].includes($('lane').value) ? knownOffsetDisplay(result.value) : $('lane').value === 'clock' ? clockDisplay(result.value) : ['datetime', 'anchor'].includes($('lane').value) ? dateTimeDisplay(result.value) : temporalDisplay(result.value)) : arithmeticDisplay(result.value.number), number = element('p', display.length > 300 ? display.slice(0, 300) + '…' : display);
   number.className = 'number'; box.append(number);
-  const kind = element('p', temporal ? (symbol ? ($('lane').value === 'clock' ? 'Symbolic clock-set outcome' : 'Symbolic date-set outcome') : ($('lane').value === 'clock' ? 'Exact civil-clock bundle' : ['offset', 'offsetArithmetic'].includes($('lane').value) ? 'Exact known-offset bundle' : ['datetime', 'anchor'].includes($('lane').value) ? 'Exact civil-date-time bundle' : 'Exact civil-date bundle')) : { finiteNumber: 'Materialized AEON Number', exactNumber: 'Exact derived decimal', exactRational: 'Exact derived rational · no fraction literal' }[result.value.number.category]); kind.className = 'kind'; box.append(kind);
+  const kind = element('p', temporal ? ($('lane').value === 'offsetMaterialization' ? 'Materialized AEON date-time · complete bundle retained' : symbol ? ($('lane').value === 'clock' ? 'Symbolic clock-set outcome' : 'Symbolic date-set outcome') : ($('lane').value === 'clock' ? 'Exact civil-clock bundle' : ['offset', 'offsetArithmetic'].includes($('lane').value) ? 'Exact known-offset bundle' : ['datetime', 'anchor'].includes($('lane').value) ? 'Exact civil-date-time bundle' : 'Exact civil-date bundle')) : { finiteNumber: 'Materialized AEON Number', exactNumber: 'Exact derived decimal', exactRational: 'Exact derived rational · no fraction literal' }[result.value.number.category]); kind.className = 'kind'; box.append(kind);
   const steps = result.metadata.steps;
-  box.append(facts([...(steps ? steps.map(step => [step.step, step.metadata.evaluation]) : [['Current operation', result.metadata.evaluation]]), ...($('lane').value === 'offsetArithmetic' ? offsetArithmeticFacts(result) : $('lane').value === 'offset' ? knownOffsetFacts(result) : $('lane').value === 'clock' ? clockFacts(result) : ['datetime', 'anchor'].includes($('lane').value) ? dateTimeFacts(result) : temporal ? [['Current clamping', result.metadata.clamping], ...(symbol ? [['Left history', result.metadata.operandHistory.left], ['Right history', result.metadata.operandHistory.right]] : [['Origin granularity', result.value.originGranularity], ['Clamping history', result.value.history]])] : [['Approximation history', result.value.history]])]));
+  box.append(facts([...(steps ? steps.map(step => [step.step, step.metadata.evaluation]) : [['Current operation', result.metadata.evaluation]]), ...($('lane').value === 'offsetArithmetic' ? offsetArithmeticFacts(result) : ['offset', 'offsetMaterialization'].includes($('lane').value) ? knownOffsetFacts(result) : $('lane').value === 'clock' ? clockFacts(result) : ['datetime', 'anchor'].includes($('lane').value) ? dateTimeFacts(result) : temporal ? [['Current clamping', result.metadata.clamping], ...(symbol ? [['Left history', result.metadata.operandHistory.left], ['Right history', result.metadata.operandHistory.right]] : [['Origin granularity', result.value.originGranularity], ['Clamping history', result.value.history]])] : [['Approximation history', result.value.history]])]));
   const details = document.createElement('details'); details.append(element('summary', steps ? 'Step policies & evaluation' : 'Effective policy'), element('pre', JSON.stringify(steps ?? result.metadata.effectivePolicy, null, 2))); box.append(details);
   $('continue').hidden = symbol; controls();
 }
@@ -97,11 +101,11 @@ $('cancel').addEventListener('click', () => { clear('Cancelled. No value retaine
 // logical request allowance. Full bundles and explicit policies are retained.
 for (const button of document.querySelectorAll('[data-continue]')) button.addEventListener('click', () => {
   if (!state.value) return;
-  const request = continueArithmetic(state.value, $('lane').value, button.dataset.continue);
+  const request = continueArithmetic(state.value, $('lane').value, button.dataset.continue, state.selection ?? undefined);
   clear('Continuation prepared. Review its explicit policy, then run.'); $('request').value = JSON.stringify(request);
   $('result-mode').value = 'exact'; controls(); $('run-state').textContent = 'Ready · using returned bundle'; $('request').focus();
 });
-for (const [id, lane, prepare] of [['anchor-result', 'anchor', prepareAnchoring], ['datetime-result', 'datetime', continueAnchoredDateTime], ['offset-amount-result', 'offsetArithmetic', prepareOffsetShiftAmount], ['number-result', 'finite', value => continueArithmetic(value, 'finite', 'multiply')], ['offset-convert-result', 'offset', value => continueArithmetic(value, 'offset', 'convert')]]) $(id).addEventListener('click', () => {
+for (const [id, lane, prepare] of [['anchor-result', 'anchor', prepareAnchoring], ['datetime-result', 'datetime', continueAnchoredDateTime], ['offset-amount-result', 'offsetArithmetic', prepareOffsetShiftAmount], ['number-result', 'finite', value => continueArithmetic(value, 'finite', 'multiply')], ['offset-convert-result', 'offset', value => continueArithmetic(value, 'offset', 'convert')], ['offset-materialize-result', 'offsetMaterialization', prepareOffsetMaterialization], ['offset-shift-result', 'offsetArithmetic', value => continueArithmetic(value, 'offsetArithmetic', 'shiftClock')]]) $(id).addEventListener('click', () => {
   if (!state.value) return;
   const request = prepare(state.value);
   load(VALUE_EXAMPLES.find(item => item.lane === lane));

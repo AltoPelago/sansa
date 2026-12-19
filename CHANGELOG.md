@@ -7,6 +7,10 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add standalone exact known-offset materialization with JavaScript/TypeScript
+  APIs, frozen snapshot 0.1 verification and a playground lane. Return the
+  canonical literal with its complete bundle, preserving frame and history.
+
 - Add standalone frozen known-offset coordinate arithmetic, JavaScript/TypeScript
   APIs and playground continuations. Preserve exact sets/current frames in shifts
   and return reusable exact Number bundles from singleton differences.
