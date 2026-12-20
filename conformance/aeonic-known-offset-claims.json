@@ -96,7 +96,7 @@
       "test/aeonic-known-offset-claim.test.js": "27ded4aea9832b6ee0f32a74ff65ada94ded22ab55d848c2cd71180ca72eea21",
       "test/types/aeonic-known-offset.mts": "205f0ec3c5b4ffc675bc75484a43e4dbcc08992803a7a644d4d099da7bf0ee7a",
       "docs/aeonic-temporal-known-offset.md": "17d41f2fa7e3681988e6bb1d266d000e66bdd11b579e302f7537d55e4eec4fc9",
-      ".github/workflows/aeonic-known-offset.yml": "5ae70c5c830d15703ec24364800c0f9fc0af2908b8c6e92c37ca5a6696f9d926",
+      ".github/workflows/aeonic-known-offset.yml": "1234c14162bca67784be9cfa0b33068b9bafb93229a4b3ec19054d66c38bbea6",
       "package.json": "6ccb8bbe67ac977fbd818be621b6b11e06b75e49c19ec42dec4e4f2fb68c41e8"
     },
     "qualification": {
