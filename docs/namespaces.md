@@ -83,7 +83,7 @@ This construction schedule can reveal excluded work through exhaustion. An autho
 
 ## Qualify the SDK and Cassette budget adapters
 
-Run `node --test test/integration/namespace-provider-budgets.mjs` from the SANSA checkout with the same sibling builds and candidate CTS root described above. This opt-in command runs the 23 N16–N19 cases independently for each adapter. Four additional tests per adapter cover request-time construction, a concurrent revision change, a matching refreshed index and wider inputs.
+Run `node --test test/integration/namespace-provider-budgets.mjs` from the SANSA checkout with the same sibling builds and candidate CTS root described above. This opt-in command runs the 23 N16–N19 cases independently for each adapter. Five additional tests per adapter cover request-time construction, a concurrent revision change, a matching refreshed index, refusals before index or revision reads and wider inputs.
 
 The host prepares a dense list and a map from structural identity to list position. It exposes that list under `$.people` for identity inspection and named members such as `$.bob` for work schedules. The SDK adapter reads a position from the prepared child array. The Cassette adapter uses positional reads in a pinned session and checks that no snapshot remains open. Both check the native identity at the selected position. The tests compare the actual positions read with the charged actions, including on failure.
 

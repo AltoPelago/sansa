@@ -76,8 +76,14 @@ function prepare(engine, source, snapshots, events, charge) {
     ids.push(id);
   }
   charge?.('compile');
-  const positions = new Map(ids.map((id, i) => [id, i]));
-  assert.equal(positions.size, ids.length);
+  const index = new Map(ids.map((id, i) => [id, i]));
+  assert.equal(index.size, ids.length);
+  const positions = {
+    get(id) {
+      events.access.push('lookup:' + id);
+      return index.get(id);
+    },
+  };
   events.compiles++;
   const storage = engine('people:list = [' + fields.join(', ') + ']', events.reads);
   return { storage, ids, positions, pin: String(snapshots.pinned) };
@@ -152,11 +158,39 @@ function adapter(store, session, plan, snapshots, charge, trace, audit) {
   };
 }
 
+// Observe actual fixture reads separately from the host's debit log. A refusal
+// must not touch a revision, source row or value just to produce a trace label.
+function observeInputs(plan, source, snapshots, access) {
+  const watched = Object.create(snapshots, {
+    stale: { get() { access.push('validate:stale'); return snapshots.stale; } },
+    current: { get() { access.push('retry'); return snapshots.current; } },
+  });
+  if (plan !== 'construct' && plan !== 'unsupported') return { source, snapshots: watched };
+  const rows = new Proxy(source, {
+    get(target, key) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) access.push('inspect:' + key);
+      return target[key];
+    },
+  });
+  Object.defineProperty(watched, 'values', {
+    get() {
+      return { [snapshots.pinned]: new Proxy(snapshots.values[snapshots.pinned], {
+        get(target, key) {
+          access.push('build:' + key);
+          return target[key];
+        },
+      }) };
+    },
+  });
+  return { source: rows, snapshots: watched };
+}
+
 async function qualify(engine, input, fixtures, afterPin) {
-  const events = { reads: [], compiles: 0, acquisitions: 0, releases: 0 };
+  const events = { reads: [], access: [], compiles: 0, acquisitions: 0, releases: 0 };
   let store;
   const plan = input.operation === 'identityScan' ? 'identity' : input.plan;
-  function provider(_, source, snapshots, trace, audit, selection) {
+  function provider(_, physical, revisions, trace, audit, selection) {
+    const { source, snapshots } = observeInputs(plan, physical, revisions, events.access);
     if (plan !== 'construct' && plan !== 'unsupported') {
       store = prepare(engine, source, snapshots, events);
     }
@@ -197,6 +231,7 @@ async function qualify(engine, input, fixtures, afterPin) {
     const intended = charged.filter(a => /^(identity|scan|lookup):/.test(a))
       .map(a => order.indexOf(a.split(':')[1]));
     assert.deepEqual(events.reads, intended);
+    assert.deepEqual(events.access, charged.filter(a => /^(inspect:|build:|lookup:|validate:|retry$)/.test(a)));
     const built = plan !== 'unsupported' && (plan !== 'construct' || charged.includes('compile'));
     assert.equal(events.compiles, Number(built));
     assert.equal(events.acquisitions, Number(built && (plan !== 'open' || charged.includes('open'))));
@@ -250,6 +285,16 @@ for (const engine of [sdk, cassette]) {
     const result = await qualify(engine, input, fixtures);
     assert.deepEqual(result.public, { ok: true, complete: true, value: 'Bob' });
     assert.deepEqual(result.protected, { charged: ['validate:stale', 'retry', 'lookup:bob'], refused: null });
+  });
+
+  test(engine.name + ' stops before refused index or revision reads', async () => {
+    for (const [plan, maxWork, refused] of [
+      ['index', 0, 'lookup:bob'], ['stale', 0, 'validate:stale'], ['retry', 1, 'retry'],
+    ]) {
+      const result = await qualify(engine, { operation: 'work', plan, extra: 0, maxWork }, directory);
+      assert.deepEqual(result.public, { ok: false, error: 'work-limit' });
+      assert.deepEqual(result.protected, { charged: maxWork ? ['validate:stale'] : [], refused });
+    }
   });
 
   test(engine.name + ' refuses further row reads at the same limit as width grows', async () => {
