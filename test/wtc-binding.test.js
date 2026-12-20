@@ -682,4 +682,22 @@ test('verified receipts retain the original materialization and return matching 
   const again = v.evaluate(req, { ...handles(imported), resourceLimits: { verificationWork: 0 } });
   assert.equal(again.result.outcome, 'value');
   assert.equal(again.receipt, imported.receipt);
+  const store = createWtcTrustStore();
+  store.grant(c.producer);
+  store.grant(v.producer);
+  const receiver = createWtcContext({ authority: auth, trustStore: store });
+  const shared = { ...handles(n), receipt: imported.receipt };
+  assert.equal(receiver.evaluate(req, shared).result.outcome, 'value');
+  const revoked = receiver.evaluate(req, {
+    ...shared,
+    cancelled(phase) {
+      if (phase === 'beforePublish') store.revoke(v.producer);
+      return false;
+    },
+  });
+  for (const attempt of [revoked, receiver.evaluate(req, shared)]) {
+    assert.equal(attempt.result.reason, 'materialization_authorization_required');
+    assert.equal(attempt.result.location, 'receipt');
+    assert.equal(attempt.assessmentHandle, null);
+  }
 });

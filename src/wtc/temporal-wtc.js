@@ -850,7 +850,7 @@ class Invocation {
       reevaluate = false;
     if (aa) this.used.push(aa);
     if (ma) this.used.push(ma);
-    if (receipt) this.used.push(receipt);
+    if (receipt) this.usedReceipt = receipt;
     const recordMismatch =
       (a.authority !== null && !same(a.authority, this.ctx.pin)) || a.clockInterpretation !== this.ctx.clock;
     const mismatch = recordMismatch || (ah && assessments.has(ah) && !aa) || (mh && materials.has(mh) && !ma);
@@ -1097,6 +1097,13 @@ class Invocation {
     this.stop('beforePublish');
     for (const s of this.used)
       check(this.ctx.trust.recognizes(s.producer), 'assessment_context_mismatch', 'trust', 'assessment');
+    if (this.usedReceipt)
+      check(
+        this.ctx.trust.recognizes(this.usedReceipt.producer),
+        'materialization_authorization_required',
+        'trust',
+        'receipt',
+      );
     if (!ah || state.materialization === 'new' || state.receipt === 'new')
       check(
         this.ctx.trust.recognizes(this.ctx.producer),
