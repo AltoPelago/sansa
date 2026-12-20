@@ -58,7 +58,17 @@ function success(value, diagnostics) {
   return { ok: true, value, diagnostics };
 }
 
-export function resolveValues(view, source, options = {}, coverage) {
+// Read the declared fields once. Spreading caller objects loses inherited
+// getters, and rereading a contextual root can detach provenance from the row.
+function resolveOptions(input) {
+  const { parse, contextualRoot, allowParentFromEffectiveRoot, parentTraversal,
+    failOnParentFromEffectiveRoot, maxBindings, maxIdentityInspections, maxPropertyInspections } = input;
+  return { parse, contextualRoot, allowParentFromEffectiveRoot, parentTraversal,
+    failOnParentFromEffectiveRoot, maxBindings, maxIdentityInspections, maxPropertyInspections };
+}
+
+export function resolveValues(view, source, input = {}, coverage) {
+  const options = resolveOptions(input);
   const envelope = begin(view, 'resolve', source, options.contextualRoot, coverage);
   const result = resolveAddress(source, view.namespace, options);
   if (!result.ok) return { ok: false, errors: result.errors };
@@ -67,8 +77,10 @@ export function resolveValues(view, source, options = {}, coverage) {
   return success(collection(view, 'bindingSet', envelope, occurrences), result.diagnostics);
 }
 
-export function queryValues(view, source, options = {}, coverage) {
-  const envelope = begin(view, 'query', source, options.resolve?.contextualRoot, coverage);
+export function queryValues(view, source, input = {}, coverage) {
+  const { parse, resolve, addressActivation, valueSemantics, policy, extensions, enabledExtensions, budget } = input;
+  const options = resolve === undefined ? undefined : resolveOptions(resolve);
+  const envelope = begin(view, 'query', source, options?.contextualRoot, coverage);
   const capture = {
     profile(id) {
       const pinned = view.scope.selection.profiles.valueSemantics;
@@ -76,7 +88,10 @@ export function queryValues(view, source, options = {}, coverage) {
       envelope.valueProfile = id;
     },
   };
-  const result = evaluateQuery(source, view.namespace, { ...options, [QUERY_ORIGINS]: capture });
+  const result = evaluateQuery(source, view.namespace, {
+    parse, resolve: options, addressActivation, valueSemantics, policy, extensions,
+    enabledExtensions, budget, [QUERY_ORIGINS]: capture,
+  });
   if (!result.ok) return { ok: false, errors: result.errors };
   const records = result.results.map((record, index) => {
     const ordinal = capture.ordinals[index];

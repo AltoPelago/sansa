@@ -150,3 +150,33 @@ test('record limits apply before counting nested bindings and leave no partial r
   assert.throws(() => distinctBindings(children, { maxInputs: 4, maxResults: 3 }), { code: 'exhausted' });
   assert.equal(queryValues(view, 'from $.people.* select .', options).ok, false);
 });
+
+test('semantic reads honour inherited and non-enumerable host options', async t => {
+  const view = await open(t);
+  class Options {
+    get valueSemantics() { return 'natural-ascii'; }
+  }
+  const source = 'from $.people.* order by .name select .';
+  assert.throws(() => queryValues(view, source, new Options()), { code: 'incompatible' });
+  const hidden = Object.defineProperty({}, 'budget', { value: { maxResultRecords: 0 } });
+  assert.equal(queryValues(view, source, hidden).errors[0].code, 'SANSA_QUERY_BUDGET_EXCEEDED');
+  const contextualRoot = resolveAddress('$.people[1]', view.namespace).bindings[0];
+  const inherited = Object.create({ resolve: Object.create({ contextualRoot }) });
+  const set = ok(queryValues(view, 'from ? select .', inherited));
+  assert.equal(set.occurrences[0].value.candidate.binding, contextualRoot);
+  assert.equal(set.envelope.context.canonicalAddress, contextualRoot.address);
+});
+
+test('each contextual root is read once for both provenance and selection', async t => {
+  const view = await open(t);
+  const people = resolveAddress('$.people.*', view.namespace).bindings;
+  for (const query of [false, true]) {
+    let reads = 0;
+    const options = { get contextualRoot() { return people[reads++]; } };
+    const set = query ? ok(queryValues(view, 'from ? select .', { resolve: options }))
+      : ok(resolveValues(view, '?', options));
+    const first = set.occurrences[0].value;
+    assert.equal(reads, 1);
+    assert.equal((query ? first.candidate : first).canonicalAddress, set.envelope.context.canonicalAddress);
+  }
+});
