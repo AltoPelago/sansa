@@ -103,9 +103,9 @@
       "src/aeonic-temporal-known-offset-arithmetic.d.ts": "d36d46728497c0fd153ff07ab31b36713b3310b0a94c2f4d9a970ae959ddec90",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
-      "src/index.js": "a8800b447bcc4ec3fd355ab58eb76464462998971e104f0cc9d55f92078e2d7c",
+      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
-      "package.json": "18b36afbadb5c69b0de62ba75c591cec90f2466619585aa1de3f3e280090903b",
+      "package.json": "39d448a566355c2317d56728cc6e45e1f57098c7ec59a2e71652535d4d10f7d9",
       "scripts/cts-aeonic-known-offset-arithmetic.mjs": "8124c6a77571086d200d6fda64d8e68f9ead839e135a6898354a63bb6aeba83a",
       "scripts/cts-aeonic-temporal-known-offset-arithmetic-adapter.mjs": "7f14b182c87996fccfe07c1554c7fb26a7189d6a1ac8a67a65b0517e14f473fb",
       "scripts/calibrate-aeonic-known-offset-arithmetic-capacity.py": "a6470d785ba98de2d7e9d773c9962c9248b98caad529c161f9aacb22e64fcc30",
@@ -165,6 +165,14 @@
           "tools/playground/arithmetic-evaluator.mjs",
           "tools/playground/arithmetic.mjs",
           "tools/playground/arithmetic.html"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "scope": "Opt-in Query ordinal capture for Semantic Values. Added experimental ./namespaces and ./semantic-values subpaths. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js",
+          "package.json"
         ]
       }
     ]

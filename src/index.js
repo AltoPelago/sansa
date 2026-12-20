@@ -2,6 +2,7 @@ export { evaluateAeonicKnownOffsetMaterialization, evaluateAeonicKnownOffsetMate
 export { evaluateAeonicKnownOffsetArithmetic, evaluateAeonicKnownOffsetArithmeticText, AEONIC_TEMPORAL_KNOWN_OFFSET_ARITHMETIC_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_ARITHMETIC_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset-arithmetic.js';
 export { evaluateAeonicKnownOffset, evaluateAeonicKnownOffsetText, AEONIC_TEMPORAL_KNOWN_OFFSET_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset.js';
 import { resolveLocalPositions, localRankText, validateLocalRanks } from './positional-resolve.js';
+import { QUERY_ORIGINS } from './query-origins.js';
 export { evaluateAeonicCivilAnchor, evaluateAeonicCivilAnchorText, AEONIC_TEMPORAL_CIVIL_ANCHOR_PROFILE, AEONIC_TEMPORAL_CIVIL_ANCHOR_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-anchor.js';
 export { evaluateAeonicCivilClock, evaluateAeonicCivilClockText, AEONIC_TEMPORAL_CIVIL_CLOCK_PROFILE, AEONIC_TEMPORAL_CIVIL_CLOCK_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-clock.js';
 export { evaluateAeonicCivilDateTime, evaluateAeonicCivilDateTimeText, AEONIC_TEMPORAL_CIVIL_DATETIME_PROFILE, AEONIC_TEMPORAL_CIVIL_DATETIME_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-civil-datetime.js';
@@ -590,6 +591,8 @@ export function evaluateQuery(input, namespace, options = {}) {
     options = {...options, [QUERY_PROPERTIES]: {prepared, budget:{inspected:0,limit:options.resolve?.maxPropertyInspections === undefined ? DEFAULT_PROPERTY_INSPECTIONS : options.resolve.maxPropertyInspections}, frames:new WeakMap()}};
   }
 
+  const capture = options[QUERY_ORIGINS];
+  if (capture) capture.profile(valueSemanticsProfile.id);
   const from = evaluateQueryFromClause(query.from, namespace, options);
   if (!from.ok) {
     return {
@@ -610,6 +613,8 @@ export function evaluateQuery(input, namespace, options = {}) {
     };
   }
 
+  // Track positions, not binding handles. A binding can occur more than once.
+  let ordinals = capture ? bindings.map((_, index) => index) : undefined;
   if (query.where) {
     const whereBudget = checkQueryBudget(options, 'maxWhereCandidates', bindings.length);
     if (!whereBudget.ok) {
@@ -645,9 +650,14 @@ export function evaluateQuery(input, namespace, options = {}) {
           })],
         };
       }
-      if (boolean.value) { filtered.push(binding); if (frames) filteredFrames.push(frames[row]); }
+      if (boolean.value) {
+        if (ordinals) ordinals[filtered.length] = ordinals[row];
+        filtered.push(binding);
+        if (frames) filteredFrames.push(frames[row]);
+      }
     }
     bindings = filtered;
+    if (ordinals) ordinals.length = filtered.length;
     if (frames) frames = filteredFrames;
   }
 
@@ -660,7 +670,7 @@ export function evaluateQuery(input, namespace, options = {}) {
         errors: [annotateQueryDiagnostic(orderBudget.error, { phase: 'order' })],
       };
     }
-    const ordered = orderQueryBindings(query.orderBy, bindings, namespace, options, frames);
+    const ordered = orderQueryBindings(query.orderBy, bindings, namespace, options, frames, ordinals);
     if (!ordered.ok) {
       return {
         ok: false,
@@ -669,11 +679,20 @@ export function evaluateQuery(input, namespace, options = {}) {
       };
     }
     bindings = ordered.bindings;
+    if (ordinals) ordinals = ordered.ordinals;
     if (frames) frames = ordered.frames;
   }
 
-  if (query.offset) { bindings = bindings.slice(query.offset.value); frames = frames?.slice(query.offset.value); }
-  if (query.limit) { bindings = bindings.slice(0, query.limit.value); frames = frames?.slice(0, query.limit.value); }
+  if (query.offset) {
+    bindings = bindings.slice(query.offset.value);
+    frames = frames?.slice(query.offset.value);
+    ordinals = ordinals?.slice(query.offset.value);
+  }
+  if (query.limit) {
+    bindings = bindings.slice(0, query.limit.value);
+    frames = frames?.slice(0, query.limit.value);
+    ordinals = ordinals?.slice(0, query.limit.value);
+  }
 
   const resultBudget = checkQueryBudget(options, 'maxResultRecords', bindings.length);
   if (!resultBudget.ok) {
@@ -710,6 +729,7 @@ export function evaluateQuery(input, namespace, options = {}) {
     });
   }
 
+  if (capture) capture.ordinals = ordinals;
   return { ok: true, results, diagnostics: [] };
 }
 
@@ -5752,7 +5772,7 @@ function evaluateCardinalityFunctionBooleans(expression, currentBinding, namespa
   return { ok: true, values };
 }
 
-function orderQueryBindings(orderBy, bindings, namespace, options, frames) {
+function orderQueryBindings(orderBy, bindings, namespace, options, frames, ordinals) {
   const keyed = [];
   for (let index = 0; index < bindings.length; index += 1) {
     const binding = bindings[index];
@@ -5852,6 +5872,7 @@ function orderQueryBindings(orderBy, bindings, namespace, options, frames) {
   return {
     ok: true,
     bindings: keyed.map((entry) => entry.binding),
+    ...(ordinals ? { ordinals: keyed.map(entry => ordinals[entry.index]) } : {}),
     ...(frames ? {frames:keyed.map(entry => frames[entry.index])} : {}),
   };
 }

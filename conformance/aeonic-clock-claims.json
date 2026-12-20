@@ -85,7 +85,7 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "a8800b447bcc4ec3fd355ab58eb76464462998971e104f0cc9d55f92078e2d7c",
+      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "src/aeonic-temporal-civil-clock.js": "3bbc0cbcbb5251939e144859a9d567c3e89571d3291dc24a3034daf1057f6f49",
       "src/aeonic-temporal-civil-clock.d.ts": "59020c5124a25b8ef79b3c79109fc88207c7c01062183c351f49bb6b2d2f5f05",
@@ -101,7 +101,7 @@
       "tools/playground/arithmetic.mjs": "6a117de35375531bac91dfb543bdd87858da623fd85fe450083ef7791ab94589",
       "tools/playground/arithmetic.html": "9011b5d0f80a04b5685efb4b6ba0a9821e2fbc94746d56777941d19b55f8df88",
       "tools/playground/clock-examples.mjs": "e7f27ddc647fff67aa7a137a46115026e724d62e075c691a398a73d2e62910a4",
-      "package.json": "18b36afbadb5c69b0de62ba75c591cec90f2466619585aa1de3f3e280090903b"
+      "package.json": "39d448a566355c2317d56728cc6e45e1f57098c7ec59a2e71652535d4d10f7d9"
     },
     "limits": [
       "2026-12-04: Replayed pinned Civil Clock suites and capacity probes after direct Resolve rank admission. Reports match retained evidence after normalizing the working directory.",
@@ -158,6 +158,14 @@
           "tools/playground/arithmetic-evaluator.mjs",
           "tools/playground/arithmetic.mjs",
           "tools/playground/arithmetic.html",
+          "package.json"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "scope": "Opt-in Query ordinal capture for Semantic Values. Added experimental ./namespaces and ./semantic-values subpaths. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js",
           "package.json"
         ]
       }

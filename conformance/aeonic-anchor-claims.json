@@ -68,7 +68,7 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "a8800b447bcc4ec3fd355ab58eb76464462998971e104f0cc9d55f92078e2d7c",
+      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "src/aeonic-temporal-civil-anchor.js": "9982e379894b09ed3187291c66dd92d835fbbe44792eb8413f6c1f363f454f2c",
       "src/aeonic-temporal-civil-anchor.d.ts": "85929993d1fc33b39f41c7263b73021f7bb71788c63979b5d205b75e2d585ba9",
@@ -84,7 +84,7 @@
       "tools/playground/arithmetic.mjs": "6a117de35375531bac91dfb543bdd87858da623fd85fe450083ef7791ab94589",
       "tools/playground/arithmetic.html": "9011b5d0f80a04b5685efb4b6ba0a9821e2fbc94746d56777941d19b55f8df88",
       "tools/playground/anchor-examples.mjs": "57ad2b7076ef7732fa10fb09aa95e899e1d9034ff3fde2ec7073da92c9715fbc",
-      "package.json": "18b36afbadb5c69b0de62ba75c591cec90f2466619585aa1de3f3e280090903b"
+      "package.json": "39d448a566355c2317d56728cc6e45e1f57098c7ec59a2e71652535d4d10f7d9"
     },
     "limits": [
       "2026-12-04: Replayed pinned Civil Anchor suites and capacity probes after direct Resolve rank admission. Reports match retained evidence after normalizing the working directory.",
@@ -168,6 +168,14 @@
           "tools/playground/arithmetic-evaluator.mjs",
           "tools/playground/arithmetic.mjs",
           "tools/playground/arithmetic.html",
+          "package.json"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "scope": "Opt-in Query ordinal capture for Semantic Values. Added experimental ./namespaces and ./semantic-values subpaths. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js",
           "package.json"
         ]
       }
