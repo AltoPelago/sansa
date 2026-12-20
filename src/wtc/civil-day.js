@@ -111,9 +111,6 @@ function admit(root, limits, decoded, native) {
     }
   }
   const completed = [];
-  // Keep an independent set of bounded-height roots only for callers
-  // that raise depth. It lets us retry smaller parts on clone overflow.
-  const shallow = !decoded && limits.depth > LIMITS.depth ? [] : null;
   const active = new Set(),
     stack = [];
   function enter(v) {
@@ -130,7 +127,6 @@ function admit(root, limits, decoded, native) {
         v,
         out,
         start: completed.length,
-        shallowStart: shallow?.length,
         height: 1,
         iterator: decoded ? v.entries() : native.members(v, nodes),
         first: true,
@@ -160,10 +156,6 @@ function admit(root, limits, decoded, native) {
             completed.length = frame.start;
             completed.push(frame.v);
           }
-          if (shallow && frame.height <= LIMITS.depth) {
-            shallow.length = frame.shallowStart;
-            shallow.push(frame.v);
-          }
         }
         active.delete(frame.v);
         stack.pop();
@@ -188,39 +180,27 @@ function admit(root, limits, decoded, native) {
     // during cloning. A later guard cannot mask a completed invalid
     // sibling. Never clone the active, only partially checked containers.
     if (error === exceeded) {
-      for (const value of completed) snapshotNative(value, shallow);
+      for (const value of completed) snapshotNative(value);
     }
     throw error;
   }
-  return decoded ? result : snapshotNative(root, shallow);
+  return decoded ? result : snapshotNative(root);
 }
 
-function snapshotNative(root, shallow) {
+function snapshotNative(root) {
   // The platform also rejects non-cloneable internal slots (e.g. WeakRef
   // or an iterator disguised as a record) without consuming the iterator.
-  try {
-    const snapshot = structuredClone(root);
-    // Some host instances can be cloned but lose ordinary fields and
-    // recover a built-in prototype. Reject them even in nested positions.
-    const pending = [snapshot];
-    while (pending.length) {
-      const value = pending.pop();
-      if (value === null || typeof value !== 'object') continue;
-      if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) throw invalid;
-      for (const key of Object.keys(value)) pending.push(value[key]);
-    }
-    return snapshot;
-  } catch (error) {
-    // A raised depth limit can admit plain graphs beyond the host clone
-    // stack. Keep the already checked input for synchronous shape checks.
-    if (error instanceof RangeError) {
-      // Disjoint shallow subtrees may contain unsupported slots hidden
-      // behind the deep branch. Audit this forest at most once per call.
-      while (shallow?.length) snapshotNative(shallow.pop());
-      return root;
-    }
-    throw error;
+  const snapshot = structuredClone(root);
+  // Some host instances can be cloned but lose ordinary fields and
+  // recover a built-in prototype. Reject them even in nested positions.
+  const pending = [snapshot];
+  while (pending.length) {
+    const value = pending.pop();
+    if (value === null || typeof value !== 'object') continue;
+    if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) throw invalid;
+    for (const key of Object.keys(value)) pending.push(value[key]);
   }
+  return snapshot;
 }
 
 export function evaluate(input, raw, limits, profile, available, native) {

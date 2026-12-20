@@ -120,7 +120,9 @@ function settings(base, overrides) {
   const out = { ...base };
   for (const key of Reflect.ownKeys(overrides)) {
     const n = Object.getOwnPropertyDescriptor(overrides, key).value;
-    if (!Object.hasOwn(base, key) || !Number.isInteger(n) || n < 0 || n > 2147483647)
+    // Keep every admitted graph within the native snapshot stack.
+    const capacity = key === 'depth' ? 128 : 2147483647;
+    if (!Object.hasOwn(base, key) || !Number.isInteger(n) || n < 0 || n > capacity)
       throw new TypeError('Invalid resource limit');
     out[key] = n;
   }

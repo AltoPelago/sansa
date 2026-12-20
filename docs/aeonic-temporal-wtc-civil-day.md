@@ -55,7 +55,9 @@ its unsupported native type is detected. Cloning an unchecked object
 could execute getters and is deliberately avoided. Trusted context settings include
 `resourceLimits` and `capabilities` (empty for unavailable or one `CAPABILITY`).
 The exported `LIMITS` apply per call. A second argument overrides individual
-limits for one call. Limits are integers from 0 to 2147483647. Invalid settings
+limits for one call. Limits are integers from 0 to 2147483647 except for container depth,
+which defaults to 32 and supports 0 through 128 to bound native snapshot
+stack usage. This capacity applies to both text and structured calls. Invalid settings
 throw TypeError. Portable budgets do not guarantee host memory or execution time.
 
 ## Playground

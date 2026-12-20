@@ -184,8 +184,8 @@ test('native brands survive prototype changes and wide input stops before key co
 
 test('a raised depth allowance preserves the native shape diagnostic', () => {
   let deep = [];
-  for (let i = 0; i < 5000; i++) deep = [deep];
-  assert.equal(shiftCivilDay(deep, { depth: 5001 }).stage, 'shape');
+  for (let i = 0; i < 120; i++) deep = [deep];
+  assert.equal(shiftCivilDay(deep, { depth: 121 }).stage, 'shape');
   assert.equal(shiftCivilDay(deep).reason, 'resource_limit');
 });
 
@@ -197,8 +197,8 @@ test('disguised native leaves reject before later guards or a deep clone', () =>
   const weak = Object.setPrototypeOf(new WeakRef({}), null);
   assert.equal(shiftCivilDay([weak, null], { nodes: 2 }).reason, 'invalid_request');
   let deep = [];
-  for (let i = 0; i < 5000; i++) deep = [deep];
-  assert.equal(shiftCivilDay([deep, weak], { depth: 5003 }).stage, 'admission');
+  for (let i = 0; i < 120; i++) deep = [deep];
+  assert.equal(shiftCivilDay([deep, weak], { depth: 123 }).stage, 'admission');
 });
 
 test('nested native brands reject before a later sibling can exhaust admission', () => {
@@ -244,13 +244,13 @@ test('a completed exotic subtree wins before a later guard without reading unche
   }
 });
 
-test('raised depth cannot hide a completed iterator behind a clone stack overflow', () => {
+test('raised depth checks completed iterators in either sibling order', () => {
   let deep = [];
-  for (let i = 0; i < 5000; i++) deep = [deep];
+  for (let i = 0; i < 120; i++) deep = [deep];
   const host = Object.assign(Object.setPrototypeOf([1].values(), null), { child: {} });
   for (const subtree of [[deep, host], [host, deep]]) {
-    for (const nodes of [5005, 5006]) {
-      const result = shiftCivilDay([subtree, null], { nodes, depth: 5005 });
+    for (const nodes of [125, 126]) {
+      const result = shiftCivilDay([subtree, null], { nodes, depth: 125 });
       assert.equal(result.reason, 'invalid_request');
       assert.equal(result.stage, 'admission');
     }
@@ -265,5 +265,26 @@ test('completed record checks survive raised depth even when the host itself is 
     const limits = { nodes: height + 1, depth: height + 1 };
     assert.equal(shiftCivilDay([host, null], limits).reason, 'invalid_request');
     assert.equal(shiftCivilDay([{ child }, null], limits).reason, 'resource_limit');
+  }
+});
+
+test('depth capacity applies before traversal and keeps native snapshots bounded', () => {
+  let deep = [];
+  for (let i = 1; i < 128; i++) deep = [deep];
+  assert.equal(shiftCivilDay(deep, { depth: 128 }).stage, 'shape');
+  assert.equal(shiftCivilDay([deep], { depth: 128 }).reason, 'resource_limit');
+  for (const depth of [129, 5005]) {
+    assert.throws(() => createCivilDayContext({ resourceLimits: { depth } }), TypeError);
+    assert.throws(() => shiftCivilDay(deep, { depth }), TypeError);
+    assert.throws(() => shiftCivilDayText('{}', { depth }), TypeError);
+  }
+  let child = [];
+  for (let i = 1; i < 32; i++) child = [child];
+  const item = Object.assign(Object.setPrototypeOf([1].values(), null), { child });
+  const branch = deep[0][0];
+  for (const nodes of [161, 162]) {
+    const result = shiftCivilDay([{ branch, item }, null], { depth: 128, nodes });
+    assert.equal(result.stage, 'admission');
+    assert.equal(result.reason, 'invalid_request');
   }
 });
