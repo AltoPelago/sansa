@@ -68,6 +68,9 @@ test('HTML aliases retain safe import-map data and resolve the same local assets
   assert.equal(adapterReplied, false);
   finishBuild(Buffer.from('export const adapter = true;'));
   assert.equal((await waiting).status, 200);
+  for (const path of ['/tools/playground/wtc.html', '/tools/playground/wtc-worker.mjs', '/src/wtc/demo-authority.json']) {
+    assert.equal((await request(path)).status, 200);
+  }
   const arithmetic = await request('/tools/playground/arithmetic.html');
   assert.equal(arithmetic.status, 200);
   assert.match(arithmetic.headers['content-type'], /text\/html/);

@@ -88,7 +88,7 @@
       "tools/playground/arithmetic-model.mjs": "dbf8d946b335059b93d2e34ee56f7671c2b6255ec98d5573a5f6f9b4d4c9e9e0",
       "tools/playground/arithmetic-evaluator.mjs": "5e4e93971a7d1bbe8232d19165cf34e5900031c2a0be7c0872bcca1461738f6f",
       "tools/playground/arithmetic.mjs": "6a117de35375531bac91dfb543bdd87858da623fd85fe450083ef7791ab94589",
-      "tools/playground/arithmetic.html": "355a51ea3b9d107487ff96bf2e8d3b99c1545c37bc0cda9b85d79d27c4de0c3a",
+      "tools/playground/arithmetic.html": "9011b5d0f80a04b5685efb4b6ba0a9821e2fbc94746d56777941d19b55f8df88",
       "tools/playground/known-offset-examples.mjs": "3fdc6f193c2fb3293f81774f7c560d9a06c8d02331fd14aef17dfcc0e7bc828e",
       "test/aeonic-known-offset.test.js": "1e9687c272f86f61492e2ecc7c1e0e74c84d20a2a928c8813b76fddfa3184c17",
       "test/aeonic-known-offset-driver.test.js": "4a5034340d8b4a6e4e35d04b9b5f91e1c327c02e0b8880974234e931523f6e91",
@@ -97,7 +97,7 @@
       "test/types/aeonic-known-offset.mts": "205f0ec3c5b4ffc675bc75484a43e4dbcc08992803a7a644d4d099da7bf0ee7a",
       "docs/aeonic-temporal-known-offset.md": "17d41f2fa7e3681988e6bb1d266d000e66bdd11b579e302f7537d55e4eec4fc9",
       ".github/workflows/aeonic-known-offset.yml": "1234c14162bca67784be9cfa0b33068b9bafb93229a4b3ec19054d66c38bbea6",
-      "package.json": "6ccb8bbe67ac977fbd818be621b6b11e06b75e49c19ec42dec4e4f2fb68c41e8"
+      "package.json": "18b36afbadb5c69b0de62ba75c591cec90f2466619585aa1de3f3e280090903b"
     },
     "qualification": {
       "basis": "source-inspected-and-controlled-provider-execution",

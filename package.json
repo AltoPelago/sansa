@@ -15,6 +15,10 @@
       "types": "./src/selector-cursor.d.ts",
       "import": "./src/selector-cursor.js"
     },
+    "./temporal-wtc": {
+      "types": "./src/aeonic-temporal-wtc.d.ts",
+      "import": "./src/aeonic-temporal-wtc.js"
+    },
     "./query-metadata": {
       "types": "./src/query-metadata.d.ts",
       "import": "./src/query-metadata.js"
@@ -58,6 +62,7 @@
   "scripts": {
     "cts": "npm run cts:value-semantics && npm run cts:address && npm run cts:resolve && npm run cts:query",
     "cts:value-semantics": "node scripts/cts-value-semantics.mjs",
+    "cts:aeonic-wtc": "python3 scripts/run-wtc-binding-cts.py --sut 'node scripts/wtc-cts-adapter.mjs'",
     "cts:aeonic-comparison": "node scripts/cts-aeonic-comparison.mjs",
     "cts:address": "node scripts/cts-address.mjs",
     "cts:resolve": "node scripts/cts-resolve.mjs",

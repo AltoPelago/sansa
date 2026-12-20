@@ -85,6 +85,10 @@ clocks** in the value operations playground. Explicit profile/clock selectors
 control stepping and materialization; no date or timezone is supplied.
 
 
+The [Sun-dial WTC API](docs/aeonic-temporal-wtc.md) resolves named-zone claims,
+materializes confirmed gaps and exports explicit targets. Try **WTC resolution**
+in the playground with a synthetic authority.
+
 The standalone [known-offset materialization API](docs/aeonic-temporal-known-offset-materialization.md)
 selects an exact AEON date-time literal while retaining the complete bundle,
 current offset spelling, origins and histories. Explicit date/clock selectors
