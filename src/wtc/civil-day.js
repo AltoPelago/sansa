@@ -111,6 +111,9 @@ function admit(root, limits, decoded, native) {
     }
   }
   const completed = [];
+  // Keep an independent set of bounded-height roots only for callers
+  // that raise depth. It lets us retry smaller parts on clone overflow.
+  const shallow = !decoded && limits.depth > LIMITS.depth ? [] : null;
   const active = new Set(),
     stack = [];
   function enter(v) {
@@ -127,6 +130,7 @@ function admit(root, limits, decoded, native) {
         v,
         out,
         start: completed.length,
+        shallowStart: shallow?.length,
         height: 1,
         iterator: decoded ? v.entries() : native.members(v, nodes),
         first: true,
@@ -149,11 +153,17 @@ function admit(root, limits, decoded, native) {
           const snapshot = structuredClone(frame.v);
           if (Object.getPrototypeOf(snapshot) !== Object.prototype) throw invalid;
         }
-        if (!decoded && frame.height > 1 && frame.height <= LIMITS.depth) {
-          // Retain disjoint, default-depth subtrees. A tall sibling must
-          // not prevent a shallow subtree from being checked independently.
-          completed.length = frame.start;
-          completed.push(frame.v);
+        if (!decoded && frame.height > 1) {
+          // Arrays cannot conceal record brands. Leave independent record
+          // roots separate across array siblings, regardless of height.
+          if (!Array.isArray(frame.v)) {
+            completed.length = frame.start;
+            completed.push(frame.v);
+          }
+          if (shallow && frame.height <= LIMITS.depth) {
+            shallow.length = frame.shallowStart;
+            shallow.push(frame.v);
+          }
         }
         active.delete(frame.v);
         stack.pop();
@@ -177,17 +187,15 @@ function admit(root, limits, decoded, native) {
     // Some native slots (e.g. array iterators) can only be recognized
     // during cloning. A later guard cannot mask a completed invalid
     // sibling. Never clone the active, only partially checked containers.
-    if (error === exceeded) for (const value of completed) snapshotNative(value);
+    if (error === exceeded) {
+      for (const value of completed) snapshotNative(value, shallow);
+    }
     throw error;
   }
-  if (decoded) return result;
-  if (limits.depth > LIMITS.depth && completed[0] !== root) {
-    for (const value of completed) snapshotNative(value);
-  }
-  return snapshotNative(root);
+  return decoded ? result : snapshotNative(root, shallow);
 }
 
-function snapshotNative(root) {
+function snapshotNative(root, shallow) {
   // The platform also rejects non-cloneable internal slots (e.g. WeakRef
   // or an iterator disguised as a record) without consuming the iterator.
   try {
@@ -205,7 +213,12 @@ function snapshotNative(root) {
   } catch (error) {
     // A raised depth limit can admit plain graphs beyond the host clone
     // stack. Keep the already checked input for synchronous shape checks.
-    if (error instanceof RangeError) return root;
+    if (error instanceof RangeError) {
+      // Disjoint shallow subtrees may contain unsupported slots hidden
+      // behind the deep branch. Audit this forest at most once per call.
+      while (shallow?.length) snapshotNative(shallow.pop());
+      return root;
+    }
     throw error;
   }
 }

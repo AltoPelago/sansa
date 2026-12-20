@@ -256,3 +256,14 @@ test('raised depth cannot hide a completed iterator behind a clone stack overflo
     }
   }
 });
+
+test('completed record checks survive raised depth even when the host itself is tall', () => {
+  for (const height of [32, 33, 64]) {
+    let child = [];
+    for (let i = 2; i < height; i++) child = [child];
+    const host = Object.assign(Object.setPrototypeOf([1].values(), null), { child });
+    const limits = { nodes: height + 1, depth: height + 1 };
+    assert.equal(shiftCivilDay([host, null], limits).reason, 'invalid_request');
+    assert.equal(shiftCivilDay([{ child }, null], limits).reason, 'resource_limit');
+  }
+});
