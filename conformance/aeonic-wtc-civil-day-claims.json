@@ -1,0 +1,144 @@
+{
+  "claim_format": "aeonite.cts-claims.v1",
+  "cts_protocol": "cts.protocol.v1",
+  "implementation": "@altopelago/sansa JavaScript unreleased source",
+  "claims": [
+    {
+      "surface": "aeonic-temporal-wtc-civil-day",
+      "snapshot_id": "aeonic-temporal-wtc-civil-day-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.WTC.CivilDayShift",
+      "command": "npm run cts:aeonic-wtc-civil-day"
+    }
+  ],
+  "verification": {
+    "source_base_commit": "3b165fa23b3042991cbba2986178134a3aadaa47",
+    "adapted_from": "AltoPelago/aeonic@cbf1c2e6d1ea7f7bd4d1a7cfaa581b032cd6a7f8",
+    "specification_commit": "b18246ef915f5e7a58efe7aeac5b29dd5f4a4112",
+    "cts_commit": "782b6cd9fddc3d976ce29d02776d0be5e5d64410",
+    "frozen": {
+      "lane": "aeonic-temporal-wtc-civil-day",
+      "binding": "aeonic.operations.temporal.wtc-civil-day.v1",
+      "profile": "aeon.wtc.civil-day.v1",
+      "capability": "Aeonic.Operations.Temporal.WTC.CivilDayShift",
+      "target": "aeonic-temporal-wtc-civil-day-v1-snapshot-0.1",
+      "snapshot_id": "aeonic-temporal-wtc-civil-day-cts-v1-snapshot-0.1",
+      "conformance": {
+        "surface": "frozen-snapshot",
+        "stable": true
+      },
+      "specification_revision": "9425a2a23aca415da977f538005d87ddff182e8a",
+      "integration_authority": {
+        "provider": "iana:tzdb",
+        "release": "2025b",
+        "sha256": "11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474",
+        "coverage": {
+          "from": "2025-01-01",
+          "untilExclusive": "2026-01-01"
+        }
+      },
+      "source": {
+        "path": "resources/aeonic-operations/v1/snapshots/0.1/aeonic-temporal-wtc-civil-day-v1.aeon",
+        "sha256": "4b920ac52ac81cc5a6b093053eb40e745433416807aa9a45c4421503d711d460"
+      },
+      "schema": {
+        "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-civil-day-contract.schema.json",
+        "sha256": "24003b1502c878aa9b80166d2fa80dceda432eb755d5e1730f4064c320731d3d"
+      },
+      "defaults": {
+        "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-civil-day-resource-defaults.json",
+        "sha256": "8a50804ed7f742a2930387349f25d81ad16433e6f104fcbeac8ce92dea2d6183"
+      },
+      "spec_snapshot_id": "aeonic-temporal-wtc-civil-day-specs-v1-snapshot-0.1",
+      "resource_limits": {
+        "rawInputBytes": 65536,
+        "logicalRequestBytes": 65536,
+        "depth": 32,
+        "nodes": 8192,
+        "textBytes": 65536,
+        "countDigits": 7,
+        "calendarWork": 1,
+        "resultBytes": 262144,
+        "rawOutputBytes": 262144
+      },
+      "checker_sha256": {
+        "runners/wtc_civil_day_protocol.py": "2bb1f82078cf25672b316b46ad26c6faf156ef732964990adfba93897445452e",
+        "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+        "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90"
+      },
+      "manifest_sha256": "bc8bb611e110970a13e3a568d8e99ef54a9697057eac0241f6ce7fd5cfe07bae",
+      "runner_sha256": "52a10b99fd002ef371260210d49d1480f65c5d8ddbffcbadd0292412e6eae897"
+    },
+    "next": {
+      "lane": "aeonic-temporal-wtc-civil-day",
+      "binding": "aeonic.operations.temporal.wtc-civil-day.v1",
+      "profile": "aeon.wtc.civil-day.v1",
+      "capability": "Aeonic.Operations.Temporal.WTC.CivilDayShift",
+      "target": "aeonic-temporal-wtc-civil-day-v1-next",
+      "snapshot_id": "aeonic-temporal-wtc-civil-day-cts-v1-snapshot-0.2",
+      "conformance": {
+        "surface": "working-next",
+        "stable": false
+      },
+      "specification_revision": "9425a2a23aca415da977f538005d87ddff182e8a",
+      "integration_authority": {
+        "provider": "iana:tzdb",
+        "release": "2025b",
+        "sha256": "11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474",
+        "coverage": {
+          "from": "2025-01-01",
+          "untilExclusive": "2026-01-01"
+        }
+      },
+      "source": {
+        "path": "sources/aes/v1/aeonic-temporal-wtc-civil-day-v1.aeon",
+        "sha256": "e80d386772e5d668d55876034427ead85a679a54d2dc139108ff0c2f4ce25c44"
+      },
+      "schema": {
+        "path": "resources/aeonic-operations/v1/wtc-civil-day-contract.schema.json",
+        "sha256": "a1df61a07b97e31897fa416467b453cd571ff7d03375e62999bc40e1b6fc2e7e"
+      },
+      "defaults": {
+        "path": "resources/aeonic-operations/v1/wtc-civil-day-resource-defaults.json",
+        "sha256": "8a50804ed7f742a2930387349f25d81ad16433e6f104fcbeac8ce92dea2d6183"
+      },
+      "manifest_sha256": "02118e19c5c50f22a11ff47dccbe816722012e28fa21b42f553569fdcd752c11"
+    },
+    "implementation_files_sha256": {
+      "package.json": "ef712ae7efb54c7da00cb5a53de20f5a79e542328b3800f01db47a46026a1ed2",
+      "src/aeonic-temporal-wtc-civil-day.js": "1b232beec0d8aef49f33be82b1c33394c570d3732f19b6b222e2a6dd323c98fa",
+      "src/aeonic-temporal-wtc-civil-day.d.ts": "2de0de22b586ac037f8932f017130dd5b4936a2bd6d2b935610efde55cb6e310",
+      "src/wtc/civil-day.js": "788988d694c01de233c9f3513849cf90d6dcf0abc8677bf6ba2386541e094a81",
+      "src/wtc/wtc-data.js": "fa6310efef6e8e8bc3455d0f8d00d99efd7f9352be972acd796ddb54f5855099",
+      "src/wtc/json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
+      "src/wtc/wtc-schema.js": "852d5d1a06a3f464fa23c7d74f5e24a911fba33a44d4c8e93c4d2f1f3f7ebb3c",
+      "src/wtc/wtc-civil-day-contract.schema.json": "24003b1502c878aa9b80166d2fa80dceda432eb755d5e1730f4064c320731d3d",
+      "src/wtc/wtc-civil-day-resource-defaults.json": "8a50804ed7f742a2930387349f25d81ad16433e6f104fcbeac8ce92dea2d6183",
+      "scripts/run-wtc-civil-day-cts.py": "6e2b82bf213a7d23fc701a80ad723ca875063c74b2520692469dfebeacca4a3d",
+      "scripts/wtc-civil-day-cts.mjs": "2a831711c68e2401131cdb26854c122889a1da08ee37e724c7f4ded20b65d3ec",
+      "scripts/wtc-civil-day-observer.mjs": "14e59adb9c579f4ad4cfde7553154b37bace08fa749aa479e445267792d0d77d",
+      "test/wtc-civil-day.test.js": "b9b40f7c18f4a5b69db03f60d263fc006d621c1a7d5caa418b3943d32f4dc20d",
+      "test/wtc-civil-day-target.test.js": "647367244fa431288b17c8fa1e5bee550e8951cb98602fa70c135ac58e218f6c",
+      "test/types/wtc-civil-day.mts": "72da7f3b5e86cb4fbb4527a8831c0c094592097ead389cb2ff8f376ac2a625a2",
+      "tools/playground/wtc-program.mjs": "d3cfed411c6ce4c652556b2e6c8b477219db5adc1348917abff5a760f5842a14",
+      "tools/playground/wtc-worker.mjs": "98760521e864c06fde1eb19f8f05eb3ea718b323921c1b85d8d77100be800932",
+      "tools/playground/wtc.mjs": "fc79a34e8e97a9b68ea336fa9fdcd6b0aee6d27999e22268217189365a02511e",
+      "tools/playground/wtc.html": "467b1358341e22a7dcc5d476a13af677fd9503d8532ffaf007af50e5f3c3acc7",
+      ".github/workflows/aeonic-wtc.yml": "e3b4d99c46714c209b5569232d3638b660b92095d97d598739762c2608f692c2"
+    },
+    "report_sha256": {
+      "results/wtc-civil-day-frozen-integration.json": "1fd975f14cae8699acf2406c6673751a892136925112b06dd9e202394d95093d",
+      "results/wtc-civil-day-frozen-shift.json": "57dc9f880514cb6a78bdbf1965b0eb6ee0c39783a62fe81b23ee46f7915c2ecd",
+      "results/wtc-civil-day-next-integration.json": "d32e74ac70b75bc04b3defc6ab2e9f56b5d7376241b4ea9903132f95812eeee0",
+      "results/wtc-civil-day-next-shift.json": "473c0d43b35512658ddd056631171ca8bb1808a41598ff855b177026063117f2"
+    },
+    "qualification": {
+      "verified_on": "2026-12-20",
+      "runtime": "Node 24.22.2",
+      "controller": "Python 3.14.3",
+      "basis": "Reviewed native shift sources and actual frozen shift executions with authority observation. Protocol replay alone cannot qualify a provider.",
+      "report": "results/wtc-civil-day-frozen-shift.json",
+      "integration": "Separate optional handoffs use the Python Sun-dial adapter at the adapted_from revision with the CTS 2025b archive. No IANA requirement for shifting."
+    }
+  }
+}
