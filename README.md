@@ -88,8 +88,12 @@ clocks** in the value operations playground. Explicit profile/clock selectors
 control stepping and materialization; no date or timezone is supplied.
 
 
+The [civil-day API](docs/aeonic-temporal-wtc-civil-day.md) shifts a complete
+named-zone claim without a timezone lookup. Try **Shift into a gap** and
+**Assess derived claim** to resolve the resulting wall time separately.
+
 The [Sun-dial WTC API](docs/aeonic-temporal-wtc.md) resolves named-zone claims,
-materializes confirmed gaps and exports explicit targets. Try **WTC resolution**
+materializes confirmed gaps and exports explicit targets. Try **WTC shifts and resolution**
 in the playground with a synthetic authority.
 
 The standalone [known-offset materialization API](docs/aeonic-temporal-known-offset-materialization.md)
