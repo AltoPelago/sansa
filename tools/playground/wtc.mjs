@@ -2,6 +2,9 @@ const $ = (id) => document.getElementById(id),
   B = 'aeonic.operations.temporal.wtc.v1',
   P = 'aeon.wtc.zone-resolution.v1';
 const examples = {
+  shiftGap: '2024-03-30T02:30:00.2500+01:00&Test/Shift',
+  shiftOverlap: '2024-10-26T02:30:00+02:00&Test/Shift',
+  shiftLeap: '2024-02-28T09:00:00-00:00&Test/Constant',
   normal: '2024-01-01T10:00:00&Test/Constant',
   gap: '2024-03-31T02:30:00&Test/Shift',
   overlap: '2024-10-27T02:30:00-00:00&Test/Shift',
@@ -21,6 +24,13 @@ function prior() {
 function makeRequest() {
   const operation = $('operation').value,
     request = { binding: B, profile: P, operation, input: {} };
+  if (operation === 'shiftCivilDay')
+    return {
+      binding: 'aeonic.operations.temporal.wtc-civil-day.v1',
+      operation,
+      input: { claim: { datatype: 'wtc', text: $('claim').value } },
+      policy: { profile: 'aeon.wtc.civil-day.v1', count: $('count').value },
+    };
   if (operation === 'resolve') {
     request.input.claim = { datatype: 'wtc', text: $('claim').value };
     request.policies = { conflictAuthority: $('conflict').value, disambiguation: $('overlap').value };
@@ -71,6 +81,8 @@ function makeRequest() {
 }
 function describe() {
   const op = $('operation').value;
+  if (op === 'shiftCivilDay')
+    return `Shift ${$('claim').value} by ${$('count').value} calendar ${['1', '-1'].includes($('count').value) ? 'day' : 'days'}. No timezone lookup.`;
   if (op !== 'resolve' && !$('source').value) return 'Assess a claim first to select a prior result.';
   return op === 'resolve'
     ? `Assess ${$('claim').value} with conflict authority ${$('conflict').value} and overlap choice ${$('overlap').value}.`
@@ -81,8 +93,11 @@ function describe() {
 function update() {
   const op = $('operation').value,
     action = $('gap-action').value;
-  $('claim-fields').hidden = op !== 'resolve';
-  $('source-field').hidden = op === 'resolve';
+  const shift = op === 'shiftCivilDay';
+  $('claim-fields').hidden = !shift && op !== 'resolve';
+  $('resolve-fields').hidden = op !== 'resolve';
+  $('count-field').hidden = !shift;
+  $('source-field').hidden = shift || op === 'resolve';
   $('gap-fields').hidden = op !== 'materializeGap';
   $('export-fields').hidden = op !== 'export';
   $('null-fields').hidden = action !== 'null';
@@ -98,7 +113,7 @@ function sources(preferLatest = false) {
   const old = $('source').value;
   $('source').replaceChildren();
   for (let i = 0; i < latest.length; i++)
-    if (latest[i].result.outcome !== 'failure') {
+    if (latest[i].result.assessment) {
       const option = document.createElement('option');
       option.value = String(i);
       option.textContent = `${i + 1} · ${latest[i].result.outcome}`;
@@ -114,7 +129,8 @@ function clear() {
   for (const box of document.querySelectorAll('input[name=loss]')) box.checked = false;
   program = [];
   latest = [];
-  $('operation').value = 'resolve';
+  $('shift-actions').hidden = true;
+  $('operation').value = $('example').value.startsWith('shift') ? 'shiftCivilDay' : 'resolve';
   $('claim').value = examples[$('example').value];
   $('results').replaceChildren();
   $('authority').textContent = '';
@@ -125,6 +141,7 @@ function clear() {
 }
 function render(runs) {
   $('results').replaceChildren();
+  $('shift-actions').hidden = true;
   for (const run of runs) {
     const title = document.createElement('h3');
     title.textContent = run.runtime.toUpperCase();
@@ -139,18 +156,24 @@ function render(runs) {
       value = last.result;
     const h = document.createElement('p');
     h.className = 'result-value';
-    h.textContent =
-      value.outcome === 'failure'
-        ? value.reason
-        : value.outcome === 'assessment'
-          ? `${value.assessment.disposition} · ${value.assessment.zoneMapping?.cardinality ?? 'UTC projection'}`
-          : value.target.kind === 'typedNull'
-            ? `null<${value.target.of}> · ${value.target.reason}`
-            : value.target.text;
+    if (value.outcome === 'derived') {
+      h.textContent = value.derivedClaim.text;
+      $('shift-actions').hidden = false;
+    } else
+      h.textContent =
+        value.outcome === 'failure' || value.outcome === 'diagnostic'
+          ? value.reason
+          : value.outcome === 'assessment'
+            ? `${value.assessment.disposition} · ${value.assessment.zoneMapping?.cardinality ?? 'UTC projection'}`
+            : value.target.kind === 'typedNull'
+              ? `null<${value.target.of}> · ${value.target.reason}`
+              : value.target.text;
     const pre = document.createElement('pre');
     pre.textContent = JSON.stringify(last, null, 2);
     $('results').append(h, pre);
-    $('authority').textContent = JSON.stringify(run.result.authority, null, 2);
+    $('authority').textContent = run.result.authority
+      ? JSON.stringify(run.result.authority, null, 2)
+      : 'No authority loaded.';
   }
 }
 
@@ -170,8 +193,10 @@ $('operation-form').addEventListener('submit', (event) => {
     return;
   }
   const requestText = $('request').value;
-  const source = $('operation').value === 'resolve' || !$('source').value ? null : Number($('source').value);
-  const next = [...program, { requestText, source }],
+  const shift = $('operation').value === 'shiftCivilDay';
+  const source =
+    shift || $('operation').value === 'resolve' || !$('source').value ? null : Number($('source').value);
+  const next = [...program, shift ? { requestText, civilDay: true } : { requestText, source }],
     text = JSON.stringify({ steps: next });
   if (new TextEncoder().encode(text).length > 262144) {
     status.textContent = 'Program exceeds 256 KiB. Start a new chain.';
@@ -223,7 +248,10 @@ $('operation-form').addEventListener('input', (event) => {
   }
   if (event.target.id === 'request') {
     $('status').textContent = 'Request JSON edited. Previous results remain visible.';
-    $('description').textContent = 'Run the edited JSON with the selected prior state.';
+    $('description').textContent =
+      $('operation').value === 'shiftCivilDay'
+        ? 'Run the edited civil-day request without a timezone lookup.'
+        : 'Run the edited JSON with the selected prior state.';
   } else update();
 });
 $('build').addEventListener('click', () => {
@@ -231,6 +259,17 @@ $('build').addEventListener('click', () => {
   sequence++;
   update();
 });
+function useShift(operation) {
+  const claim = latest.at(-1)?.result.derivedClaim;
+  if (busy || !claim) return;
+  $('operation').value = operation;
+  $('claim').value = claim.text;
+  update();
+  $('status').textContent = 'Derived claim copied. Run to apply the selected operation.';
+  $('run').focus();
+}
+$('shift-again').addEventListener('click', () => useShift('shiftCivilDay'));
+$('assess-shift').addEventListener('click', () => useShift('resolve'));
 $('reset').addEventListener('click', clear);
 $('example').addEventListener('change', clear);
 clear();

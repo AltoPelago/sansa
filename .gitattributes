@@ -10,3 +10,5 @@ test/types/wtc.mts text eol=lf
 .github/workflows/aeonic-wtc.yml text eol=lf
 docs/aeonic-temporal-wtc.md text eol=lf
 conformance/results/wtc-* text eol=lf
+test/types/wtc-civil-day.mts text eol=lf
+docs/aeonic-temporal-wtc-civil-day.md text eol=lf
