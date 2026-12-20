@@ -39,8 +39,11 @@ Diagnostics never contain a derived claim.
 
 Use `shiftCivilDayText` for JSON strings or UTF-8 Uint8Array data, including
 duplicate-key checks. Native input is ordinary plain data. Use bounded text
-for external inputs. Host reflection can allocate keys in bulk and arbitrary
-host objects are outside the contract. Trusted context settings include
+for external inputs. The native binding checks visible record width before asking JavaScript
+for all keys in received order. For over-budget visible widths, only
+enumerable members can be traversed incrementally. JavaScript exposes
+hidden keys only in bulk, so hidden or symbol-heavy inputs can still
+require host allocations. Arbitrary host objects are outside the contract. Trusted context settings include
 `resourceLimits` and `capabilities` (empty for unavailable or one `CAPABILITY`).
 The exported `LIMITS` apply per call. A second argument overrides individual
 limits for one call. Limits are integers from 0 to 2147483647. Invalid settings
@@ -60,7 +63,8 @@ Set `AEONITE_CTS_ROOT` to the `cts` directory of
 [CTS](https://github.com/aeonite-org/aeonite-cts/tree/782b6cd9fddc3d976ce29d02776d0be5e5d64410)
 and `AEONITE_SPECS_ROOT` to the Specs checkout linked above. Install the
 CTS runner requirements from `runners/requirements-aeonic-operations.txt`.
-Run from the SANSA checkout on Node 20+.
+The CTS adapter needs Node 20.6 or later for the module observer.
+Run from the SANSA checkout. The public API supports Node 20+.
 
 ```sh
 npm run cts:aeonic-wtc-civil-day

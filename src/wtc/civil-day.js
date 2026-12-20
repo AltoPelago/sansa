@@ -120,14 +120,14 @@ function admit(root, limits, decoded, native) {
     if (typeof v === 'string') string(v);
     else if (v === null || typeof v === 'boolean') spend(v === false ? 5 : 4);
     else {
-      if (typeof v !== 'object' || (!decoded && native.isProxy(v))) throw invalid;
+      if (typeof v !== 'object' || (!decoded && native.unsupported(v))) throw invalid;
       if (stack.length >= limits.depth) throw exceeded;
       if (active.has(v)) throw invalid;
       spend(2);
       active.add(v);
       if (stack.length) stack.at(-1).nested = true;
       const out = decoded ? (Array.isArray(v) ? [] : Object.create(null)) : null;
-      stack.push({ v, out, iterator: decoded ? v.entries() : native.members(v), first: true });
+      stack.push({ v, out, iterator: decoded ? v.entries() : native.members(v, nodes), first: true });
       return out;
     }
     return v;

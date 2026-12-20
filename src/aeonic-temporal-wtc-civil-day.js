@@ -40,12 +40,28 @@ function plain(value) {
   );
 }
 
-const urlBrands = [
+// Probe intrinsic slots without walking children, serializing a module or
+// calling any property on the supplied value. The private name conversion
+// aborts after the WebAssembly brand check and before copying section data.
+const stop = {
+  toString() {
+    throw invalid;
+  },
+};
+const brands = [
+  WeakRef.prototype.deref,
+  function registry() {
+    FinalizationRegistry.prototype.unregister.call(this, stop);
+  },
+  function module() {
+    if (typeof WebAssembly === 'undefined') throw new TypeError();
+    WebAssembly.Module.customSections(this, stop);
+  },
   Object.getOwnPropertyDescriptor(URL.prototype, 'protocol').get,
   Object.getOwnPropertyDescriptor(URLSearchParams.prototype, 'size').get,
 ];
-function hasUrlBrand(value) {
-  for (const read of urlBrands) {
+function hasNativeBrand(value) {
+  for (const read of brands) {
     try {
       read.call(value);
       return true;
@@ -56,15 +72,35 @@ function hasUrlBrand(value) {
   return false;
 }
 
-function* members(obj) {
-  if (!plain(obj)) throw invalid;
+function unsupported(value) {
+  return !plain(value) || (!Array.isArray(value) && hasNativeBrand(value));
+}
+
+// JavaScript only exposes non-enumerable names in bulk. Check visible
+// width before requesting the complete ordered list. Avoid retaining a
+// list at every depth for records wider than the remaining node budget.
+function fits(obj, remaining) {
+  for (const key in obj) {
+    if (Object.hasOwn(obj, key) && --remaining < 0) return false;
+  }
+  return true;
+}
+
+function* members(obj, remaining) {
   const array = Array.isArray(obj);
   let count = 0;
   if (array) {
     for (; count < obj.length; count++) yield [count, Object.getOwnPropertyDescriptor(obj, count)];
   }
-  // Avoid creating a full key array before the first child has spent a
-  // node. Only audit hidden keys after admitting the enumerable surface.
+  if (!array && fits(obj, remaining)) {
+    for (const key of Reflect.ownKeys(obj)) {
+      if (typeof key !== 'string') throw invalid;
+      yield [key, Object.getOwnPropertyDescriptor(obj, key)];
+    }
+    return;
+  }
+  // Array entries have already been visited by index. An over-wide
+  // record will hit a guard during incremental traversal.
   for (const key in obj) {
     if (!Object.hasOwn(obj, key)) continue;
     if (array) {
@@ -75,10 +111,9 @@ function* members(obj) {
     }
   }
   if (Reflect.ownKeys(obj).length !== count + (array ? 1 : 0)) throw invalid;
-  if (!array && hasUrlBrand(obj)) throw invalid;
 }
 
-const native = { members, isProxy: types.isProxy, isUint8Array: types.isUint8Array };
+const native = { members, unsupported, isUint8Array: types.isUint8Array };
 
 function settings(base, overrides) {
   if (!record(overrides) || !plain(overrides)) throw new TypeError('Expected resource limits');

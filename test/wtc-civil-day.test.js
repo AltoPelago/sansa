@@ -200,3 +200,30 @@ test('disguised native leaves reject before later guards or a deep clone', () =>
   for (let i = 0; i < 5000; i++) deep = [deep];
   assert.equal(shiftCivilDay([deep, weak], { depth: 5003 }).stage, 'admission');
 });
+
+test('nested native brands reject before a later sibling can exhaust admission', () => {
+  const module = new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0));
+  for (const value of [new WeakRef({}), module, new FinalizationRegistry(() => {})]) {
+    const disguised = Object.assign(Object.setPrototypeOf(value, null), { child: {} });
+    assert.equal(shiftCivilDay([disguised, null], { nodes: 3 }).reason, 'invalid_request');
+    assert.equal(shiftCivilDay([disguised, null], { nodes: 1 }).reason, 'resource_limit');
+  }
+  assert.equal(shiftCivilDay([{ child: {} }, null], { nodes: 3 }).reason, 'resource_limit');
+});
+
+test('earlier hidden accessors and later text guards respect record order', () => {
+  let reads = 0;
+  function hidden(target) {
+    return Object.defineProperty(target, 'a', {
+      get() {
+        reads++;
+        throw Error();
+      },
+    });
+  }
+  const earlier = Object.assign(hidden({}), { b: 'long' });
+  assert.equal(shiftCivilDay(earlier, { textBytes: 2 }).reason, 'invalid_request');
+  assert.equal(shiftCivilDay(hidden({ b: 'long' }), { textBytes: 2 }).reason, 'resource_limit');
+  assert.equal(shiftCivilDay(earlier, { nodes: 1 }).reason, 'resource_limit');
+  assert.equal(reads, 0);
+});
