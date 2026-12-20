@@ -92,11 +92,7 @@ function decode(raw, limit, native) {
   return root;
 }
 
-// Node 20 can clone these two built-ins as ordinary records after their
-// prototypes are stripped. Check private slots with the built-in accessors
-// directly, without reading any caller-supplied protocol or size property.
-// Only pending siblings and active ancestors are retained. Each shared
-// occurrence spends nodes before its children can be visited.
+// Each shared occurrence spends nodes before its children are visited.
 function admit(root, limits, decoded, native) {
   let bytes = limits.logicalRequestBytes,
     text = limits.textBytes,
@@ -114,6 +110,7 @@ function admit(root, limits, decoded, native) {
       spend(ch === '"' || ch === '\\' ? 2 : cp < 32 ? ([8, 9, 10, 12, 13].includes(cp) ? 2 : 6) : size);
     }
   }
+  const completed = [];
   const active = new Set(),
     stack = [];
   function enter(v) {
@@ -127,44 +124,65 @@ function admit(root, limits, decoded, native) {
       active.add(v);
       if (stack.length) stack.at(-1).nested = true;
       const out = decoded ? (Array.isArray(v) ? [] : Object.create(null)) : null;
-      stack.push({ v, out, iterator: decoded ? v.entries() : native.members(v, nodes), first: true });
+      stack.push({
+        v,
+        out,
+        start: completed.length,
+        iterator: decoded ? v.entries() : native.members(v, nodes),
+        first: true,
+      });
       return out;
     }
     return v;
   }
   if (--nodes < 0) throw exceeded;
   const result = enter(root);
-  while (stack.length) {
-    const frame = stack.at(-1),
-      step = frame.iterator.next();
-    if (step.done) {
-      // A scalar-only record can be checked now, before a later sibling
-      // exhausts a guard or a deep ancestor reaches the native clone stack.
-      // Never clone a subtree until all of its descriptors have passed.
-      if (!decoded && !frame.nested && !Array.isArray(frame.v)) {
-        const snapshot = structuredClone(frame.v);
-        if (Object.getPrototypeOf(snapshot) !== Object.prototype) throw invalid;
+  try {
+    while (stack.length) {
+      const frame = stack.at(-1),
+        step = frame.iterator.next();
+      if (step.done) {
+        // A scalar-only record can be checked now, before a later sibling
+        // exhausts a guard or a deep ancestor reaches the native clone stack.
+        // Never clone a subtree until all of its descriptors have passed.
+        if (!decoded && !frame.nested && !Array.isArray(frame.v)) {
+          const snapshot = structuredClone(frame.v);
+          if (Object.getPrototypeOf(snapshot) !== Object.prototype) throw invalid;
+        }
+        if (!decoded && frame.nested) {
+          // Retain only maximal completed subtrees, never every ancestor.
+          completed.length = frame.start;
+          completed.push(frame.v);
+        }
+        active.delete(frame.v);
+        stack.pop();
+        continue;
       }
-      active.delete(frame.v);
-      stack.pop();
-      continue;
+      const [key, item] = step.value;
+      if (!frame.first) spend(1);
+      frame.first = false;
+      if (typeof key === 'string') {
+        string(key);
+        spend(1);
+      }
+      if (--nodes < 0) throw exceeded;
+      if (!decoded && (!item?.enumerable || !Object.hasOwn(item, 'value'))) throw invalid;
+      const child = enter(decoded ? item : item.value);
+      if (decoded) frame.out[key] = child;
     }
-    const [key, item] = step.value;
-    if (!frame.first) spend(1);
-    frame.first = false;
-    if (typeof key === 'string') {
-      string(key);
-      spend(1);
-    }
-    if (--nodes < 0) throw exceeded;
-    if (!decoded && (!item?.enumerable || !Object.hasOwn(item, 'value'))) throw invalid;
-    const child = enter(decoded ? item : item.value);
-    if (decoded) frame.out[key] = child;
+  } catch (error) {
+    // Some native slots (e.g. array iterators) can only be recognized
+    // during cloning. A later guard cannot mask a completed invalid
+    // sibling. Never clone the active, only partially checked containers.
+    if (error === exceeded) for (const value of completed) snapshotNative(value);
+    throw error;
   }
-  // Only after every descriptor and budget check, snapshot native data.
+  return decoded ? result : snapshotNative(root);
+}
+
+function snapshotNative(root) {
   // The platform also rejects non-cloneable internal slots (e.g. WeakRef
   // or an iterator disguised as a record) without consuming the iterator.
-  if (decoded) return result;
   try {
     const snapshot = structuredClone(root);
     // Some host instances can be cloned but lose ordinary fields and

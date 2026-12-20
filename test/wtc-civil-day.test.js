@@ -227,3 +227,19 @@ test('earlier hidden accessors and later text guards respect record order', () =
   assert.equal(shiftCivilDay(earlier, { nodes: 1 }).reason, 'resource_limit');
   assert.equal(reads, 0);
 });
+
+test('a completed exotic subtree wins before a later guard without reading unchecked siblings', () => {
+  for (const host of [new Intl.NumberFormat(), new Intl.DateTimeFormat(), [1].values()]) {
+    const disguised = Object.assign(Object.setPrototypeOf(host, null), { child: {} });
+    let calls = 0;
+    const later = {
+      get unsafe() {
+        calls++;
+        throw Error();
+      },
+    };
+    assert.equal(shiftCivilDay([disguised, later], { nodes: 3 }).reason, 'invalid_request');
+    assert.equal(shiftCivilDay([{ child: {} }, later], { nodes: 3 }).reason, 'resource_limit');
+    assert.equal(calls, 0);
+  }
+});

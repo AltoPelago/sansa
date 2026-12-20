@@ -41,7 +41,12 @@ Use `shiftCivilDayText` for JSON strings or UTF-8 Uint8Array data, including
 duplicate-key checks. Native input is ordinary plain data. Use bounded text
 for external inputs. The native binding checks visible record width before asking JavaScript
 for all keys in received order. For over-budget visible widths, only
-enumerable members can be traversed incrementally. JavaScript exposes
+enumerable members can be traversed incrementally. If the visible keys
+alone outnumber the remaining nodes, an earlier non-enumerable getter
+can be missed before a later guard returns `resource_limit`. This differs
+from `invalid_request` in complete key order. Neither path invokes the
+getter or produces a value. Use bounded JSON text to avoid this native
+diagnostic limitation. JavaScript exposes
 hidden keys only in bulk, so hidden or symbol-heavy inputs can still
 require host allocations. Arbitrary host objects are outside the contract. Trusted context settings include
 `resourceLimits` and `capabilities` (empty for unavailable or one `CAPABILITY`).
