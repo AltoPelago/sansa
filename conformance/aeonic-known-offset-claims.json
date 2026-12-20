@@ -80,7 +80,7 @@
       "src/aeonic-temporal-known-offset.d.ts": "f8b72c70e88e8a73010a5fadb544f03de8cf2e1f9c78d9a66c14d7bbc551220a",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
-      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
+      "src/index.js": "321e361421269e3d6bbf9316f6271aa0ccade4411b7fe48107033d6fd7e9c046",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "scripts/cts-aeonic-temporal-known-offset-adapter.mjs": "60b0ebdf33199badfc3407be9723a33a775081741fc65cbe038d079f4e470705",
       "scripts/cts-aeonic-known-offset.mjs": "6962266000a1f7cfe020c7c03cf5949faf47fd31b7814571f8f9cbe62de3dee5",
@@ -154,6 +154,13 @@
         "files": [
           "src/index.js",
           "package.json"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "scope": "Share Query scalar lookup with opt-in semantic result capture. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js"
         ]
       }
     ]

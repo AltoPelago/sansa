@@ -85,7 +85,7 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
+      "src/index.js": "321e361421269e3d6bbf9316f6271aa0ccade4411b7fe48107033d6fd7e9c046",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "src/aeonic-temporal-civil-clock.js": "3bbc0cbcbb5251939e144859a9d567c3e89571d3291dc24a3034daf1057f6f49",
       "src/aeonic-temporal-civil-clock.d.ts": "59020c5124a25b8ef79b3c79109fc88207c7c01062183c351f49bb6b2d2f5f05",
@@ -167,6 +167,13 @@
         "files": [
           "src/index.js",
           "package.json"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "scope": "Share Query scalar lookup with opt-in semantic result capture. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js"
         ]
       }
     ]

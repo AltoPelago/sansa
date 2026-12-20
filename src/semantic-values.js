@@ -5,6 +5,7 @@ import { QUERY_ORIGINS } from './query-origins.js';
 
 const freeze = Object.freeze;
 const owners = new WeakMap();
+const scalarReaders = new WeakMap();
 
 function bindingValue(view, binding) {
   const { bindingId, canonicalAddress } = view.location(binding);
@@ -108,7 +109,9 @@ export function queryValues(view, source, input = {}, coverage) {
       ...(record.valueAddress === undefined ? {} : { valueAddress: record.valueAddress }) });
     return occurrence(value, envelope.evaluation, ordinal);
   });
-  return success(collection(view, 'resultSet', envelope, records), result.diagnostics);
+  const results = collection(view, 'resultSet', envelope, records);
+  scalarReaders.set(results, capture.scalarInfo);
+  return success(results, result.diagnostics);
 }
 
 function allowance(value) {
@@ -151,4 +154,139 @@ export function distinctBindings(input, { maxInputs, maxResults }) {
 export function countValues(input, { maxInputs }) {
   const { envelope } = transformation(input, 'count', maxInputs);
   return freeze({ type: 'count', value: input.occurrences.length, envelope });
+}
+
+// Keep the managed handle in a separate lexical scope from the live view.
+function managedCapture(snapshot, authorize) {
+  function access(action) {
+    if (!snapshot) throw new NamespaceFault('unavailable');
+    if (authorize(action, snapshot.envelope) !== true) throw new NamespaceFault('denied');
+    if (!snapshot) throw new NamespaceFault('unavailable');
+    return snapshot;
+  }
+  return freeze({
+    read: () => access('read'),
+    replay(source) {
+      const captured = access('replay');
+      if (captured.mode !== 'bindings' || source !== captured.envelope.source) {
+        throw new NamespaceFault('unavailable');
+      }
+      return captured;
+    },
+    exportValues() {
+      const { envelope, records } = access('export');
+      return freeze({
+        complete: envelope.complete, reasons: envelope.reasons,
+        values: freeze(records.map(({ selected }) => selected.type === 'bindingSet'
+          ? freeze(selected.items.map(item => item.value)) : copyProjection(selected.value))),
+      });
+    },
+    dispose() { snapshot = undefined; },
+  });
+}
+
+function permitCapture(authorize, envelope) {
+  if (typeof authorize !== 'function' || authorize('capture', envelope) !== true) {
+    throw new NamespaceFault('denied');
+  }
+}
+
+// Retain only primitive Query descriptors. Never carry provider objects into a snapshot.
+function descriptor(info) {
+  const entries = [];
+  for (const key of ['kind', 'category', 'semanticType', 'containerKind', 'nullReason',
+    'numericLexeme', 'radixBase', 'radixScale']) {
+    const field = Object.getOwnPropertyDescriptor(info, key);
+    if (!field) continue;
+    if (!('value' in field)) throw new NamespaceFault('unsupported');
+    if (field.value === undefined) continue;
+    if (key === 'radixBase' || key === 'radixScale'
+      ? !Number.isInteger(field.value) : typeof field.value !== 'string') throw new NamespaceFault('unsupported');
+    entries.push([key, field.value]);
+  }
+  return freeze(Object.fromEntries(entries));
+}
+
+// Omit private metadata on value-only export. The original capture bounded that traversal.
+function copyProjection(value, charge, depth = 0) {
+  charge?.();
+  if (value === null || ['string', 'boolean', 'number', 'bigint'].includes(typeof value)) return value;
+  if (depth >= 64 || typeof value !== 'object') throw new NamespaceFault('unsupported');
+  const array = Array.isArray(value);
+  const prototype = Object.getPrototypeOf(value);
+  if (!array && prototype !== Object.prototype && prototype !== null) throw new NamespaceFault('unsupported');
+  const fields = charge && !array && Object.getOwnPropertyDescriptor(value, '__sansaObjectFieldMetadata');
+  const metadata = [];
+  const keys = Object.keys(value);
+  if (array && keys.length !== value.length) throw new NamespaceFault('unsupported');
+  const detached = array ? [] : {};
+  for (const [index, key] of keys.entries()) {
+    const field = Object.getOwnPropertyDescriptor(value, key);
+    if (!field || !('value' in field) || (array && key !== String(index))) throw new NamespaceFault('unsupported');
+    Object.defineProperty(detached, key, {
+      enumerable: true, value: copyProjection(field.value, charge, depth + 1),
+    });
+    if (fields && !fields.enumerable && fields.value) {
+      const entry = Object.getOwnPropertyDescriptor(fields.value, key);
+      if (entry?.value) metadata.push([key, descriptor(entry.value)]);
+    }
+  }
+  if (metadata.length) Object.defineProperty(detached, '__sansaObjectFieldMetadata',
+    { value: freeze(Object.fromEntries(metadata)) });
+  return freeze(detached);
+}
+
+export function materializeResults(input, { mode, authorize, maxUnits }) {
+  const view = owners.get(input);
+  if (!view || input.type !== 'resultSet') throw new NamespaceFault('incompatible');
+  if (mode !== 'bindings' && mode !== 'values') throw new NamespaceFault('unsupported');
+  let remaining = allowance(maxUnits);
+  const charge = () => {
+    if (!remaining) throw new NamespaceFault('exhausted');
+    remaining--;
+  };
+  const { envelope } = input;
+  permitCapture(authorize, envelope);
+  rootLocation(view);
+  const ns = view.namespace;
+  const scalarInfo = scalarReaders.get(input);
+  function location({ binding, identity, canonicalAddress }) {
+    const semanticType = ns.semanticType ? ns.semanticType(binding) : binding.semanticType ?? binding.datatype;
+    if (semanticType !== undefined && typeof semanticType !== 'string') throw new NamespaceFault('invalid-mapping');
+    return freeze({ identity, canonicalAddress, semanticType });
+  }
+  function captureSelected(selected) {
+    if (selected.type !== 'bindingSet') {
+      const result = { type: selected.type, value: copyProjection(selected.value, charge) };
+      const info = Object.getOwnPropertyDescriptor(selected, '__sansaQueryValueMetadata')?.value;
+      if (info) Object.defineProperty(result, '__sansaQueryValueMetadata', { value: descriptor(info) });
+      return freeze(result);
+    }
+    const items = [];
+    for (const child of selected.occurrences) {
+      charge();
+      const { binding } = child.value;
+      const info = scalarInfo(ns, binding);
+      const { value } = info;
+      if (value !== null && !['string', 'boolean', 'number', 'bigint'].includes(typeof value)) {
+        throw new NamespaceFault('unsupported');
+      }
+      const metadata = descriptor(info);
+      items.push(freeze({ value, semanticType: metadata.semanticType, metadata, origins: child.origins,
+        ...(mode === 'bindings' ? { location: freeze({ identity: child.value.identity,
+          canonicalAddress: child.value.canonicalAddress, semanticType: metadata.semanticType }) } : {}) }));
+    }
+    return freeze({ type: 'bindingSet', items: freeze(items) });
+  }
+  const records = [];
+  for (const row of input.occurrences) {
+    charge();
+    records.push(freeze({
+      origins: row.origins, selected: captureSelected(row.value.selected),
+      ...(mode === 'bindings' ? { candidate: location(row.value.candidate) } : {}),
+    }));
+  }
+  rootLocation(view);
+  permitCapture(authorize, envelope);
+  return managedCapture(freeze({ mode, envelope, records: freeze(records) }), authorize);
 }

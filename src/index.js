@@ -592,7 +592,10 @@ export function evaluateQuery(input, namespace, options = {}) {
   }
 
   const capture = options[QUERY_ORIGINS];
-  if (capture) capture.profile(valueSemanticsProfile.id);
+  if (capture) {
+    capture.profile(valueSemanticsProfile.id);
+    capture.scalarInfo = getBindingScalarInfo;
+  }
   const from = evaluateQueryFromClause(query.from, namespace, options);
   if (!from.ok) {
     return {

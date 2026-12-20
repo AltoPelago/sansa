@@ -3,6 +3,7 @@ import type {
   SansaQueryEvaluateDiagnostic, SansaQueryScalarValue, SansaQueryObjectValue,
 } from './index.js'
 import type { NamespaceView, ViewBinding, ViewScope, BindingLocation } from './namespaces.js'
+import type { SansaQueryValueMetadata } from './query-metadata.js'
 
 export interface BindingValue<B extends ViewBinding> {
   readonly binding: B
@@ -69,7 +70,10 @@ export declare function queryValues<B extends ViewBinding>(
   view: NamespaceView<B>, source: string, options?: SansaQueryEvaluateOptions<B>, coverage?: Coverage
 ): Evaluation<ResultSet<B>, SansaQueryEvaluateDiagnostic>
 
-export declare function sameBinding(left: BindingValue<ViewBinding>, right: BindingValue<ViewBinding>): boolean
+export declare function sameBinding(
+  left: Pick<BindingValue<ViewBinding>, 'identity'>,
+  right: Pick<BindingValue<ViewBinding>, 'identity'>
+): boolean
 
 export declare function distinctBindings<B extends ViewBinding>(
   input: BindingSet<B>, limits: { maxInputs: number, maxResults: number }
@@ -78,3 +82,50 @@ export declare function distinctBindings<B extends ViewBinding>(
 export declare function countValues<B extends ViewBinding>(
   input: BindingSet<B> | ResultSet<B>, limits: { maxInputs: number }
 ): { readonly type: 'count', readonly value: number, readonly envelope: EvaluationEnvelope }
+
+export type CaptureAction = 'capture' | 'read' | 'export' | 'replay'
+export type CaptureMode = 'bindings' | 'values'
+export type CapturedPrimitive = string | number | boolean | bigint | null
+export type CapturedData = CapturedPrimitive | readonly CapturedData[] | { readonly [key: string]: CapturedData }
+
+export interface CapturedLocation {
+  readonly identity: BindingValue<ViewBinding>['identity']
+  readonly canonicalAddress: string
+  readonly semanticType: string | undefined
+}
+
+export interface CapturedRecord {
+  readonly origins: readonly Origin[]
+  readonly candidate?: CapturedLocation
+  readonly selected:
+    | { readonly type: 'scalar' | 'object', readonly value: CapturedData }
+    | { readonly type: 'bindingSet', readonly items: readonly {
+        readonly location?: CapturedLocation
+        readonly metadata: SansaQueryValueMetadata
+        readonly origins: readonly Origin[]
+        readonly semanticType: string | undefined
+        readonly value: CapturedPrimitive
+      }[] }
+}
+
+export interface CapturedResults {
+  readonly mode: CaptureMode
+  readonly envelope: EvaluationEnvelope
+  readonly records: readonly CapturedRecord[]
+}
+
+export interface ManagedResults {
+  read(): CapturedResults
+  replay(source: string): CapturedResults
+  exportValues(): Coverage & { readonly values: readonly CapturedData[] }
+  dispose(): void
+}
+
+export declare function materializeResults<B extends ViewBinding>(
+  input: ResultSet<B>,
+  options: {
+    mode: CaptureMode
+    maxUnits: number
+    authorize: (action: CaptureAction, envelope: EvaluationEnvelope) => boolean
+  }
+): ManagedResults
