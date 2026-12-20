@@ -80,7 +80,7 @@
       "src/aeonic-temporal-known-offset.d.ts": "f8b72c70e88e8a73010a5fadb544f03de8cf2e1f9c78d9a66c14d7bbc551220a",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
-      "src/index.js": "a8800b447bcc4ec3fd355ab58eb76464462998971e104f0cc9d55f92078e2d7c",
+      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "scripts/cts-aeonic-temporal-known-offset-adapter.mjs": "60b0ebdf33199badfc3407be9723a33a775081741fc65cbe038d079f4e470705",
       "scripts/cts-aeonic-known-offset.mjs": "6962266000a1f7cfe020c7c03cf5949faf47fd31b7814571f8f9cbe62de3dee5",
@@ -97,7 +97,7 @@
       "test/types/aeonic-known-offset.mts": "205f0ec3c5b4ffc675bc75484a43e4dbcc08992803a7a644d4d099da7bf0ee7a",
       "docs/aeonic-temporal-known-offset.md": "17d41f2fa7e3681988e6bb1d266d000e66bdd11b579e302f7537d55e4eec4fc9",
       ".github/workflows/aeonic-known-offset.yml": "1234c14162bca67784be9cfa0b33068b9bafb93229a4b3ec19054d66c38bbea6",
-      "package.json": "18b36afbadb5c69b0de62ba75c591cec90f2466619585aa1de3f3e280090903b"
+      "package.json": "39d448a566355c2317d56728cc6e45e1f57098c7ec59a2e71652535d4d10f7d9"
     },
     "qualification": {
       "basis": "source-inspected-and-controlled-provider-execution",
@@ -145,6 +145,14 @@
           "tools/playground/arithmetic-evaluator.mjs",
           "tools/playground/arithmetic.mjs",
           "tools/playground/arithmetic.html",
+          "package.json"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "scope": "Opt-in Query ordinal capture for Semantic Values. Added experimental ./namespaces and ./semantic-values subpaths. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js",
           "package.json"
         ]
       }

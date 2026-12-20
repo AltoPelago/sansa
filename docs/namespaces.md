@@ -1,0 +1,55 @@
+# SANSA.Namespaces
+
+The experimental `@altopelago/sansa/namespaces` entry point opens one read-only view for existing Resolve, Query and Graph calls. The example below counts people in an immutable, already prepared directory. It requires no storage engine or orchestrator.
+
+```js
+import { evaluateQuery } from '@altopelago/sansa';
+import { createNamespace, openView } from '@altopelago/sansa/namespaces';
+
+const bob = Object.freeze({ address: '$.people[0]', index: 0 });
+const people = Object.freeze({ name: 'people', address: '$.people', children: Object.freeze([bob]) });
+const root = Object.freeze({ address: '$', children: Object.freeze([people]) });
+const locations = new Map([root, people, bob].map((binding, i) =>
+  [binding, { bindingId: String(i), canonicalAddress: binding.address }]));
+const selection = {
+  definition: { id: 'directory', version: '1' },
+  exposureRef: 'public', root: { kind: 'fresh' }, mounts: {}, profiles: {},
+};
+const provider = createNamespace({
+  scope: { namespaceId: 'directory', snapshotId: '12', selection },
+  namespace: { root },
+  capabilities: ['resolve', 'query'],
+  location: binding => locations.get(binding),
+});
+
+// This example has no cancellation or shared provider work limit.
+const execution = { schedule: 'prepared', checkActive() {}, charge() {} };
+const opened = await openView(provider, {
+  selection, sourcePin: '12', required: ['resolve', 'query'], assurance: 'ordinary',
+}, execution);
+if (!opened.ok) throw new Error(opened.code);
+const { view } = opened;
+try {
+  const result = evaluateQuery('from $.people.* select .', view.namespace);
+  if (!result.ok) throw new Error('Query failed');
+  console.log(result.results.length); // 1
+} finally {
+  await view.close();
+}
+```
+
+## Provider obligations
+
+Use the [Semantic Values entry point](semantic-values.md) to retain scoped identities, ordered records and coverage during a read.
+
+`createNamespace` adapts one prepared snapshot. Build the exposed tree before opening. Fix positions after filtering and map references to their intended bindings in that tree. At a scoped root, a retained canonical address can differ from the executable selector. For example, direct Bob at root `$.team` retains `$.team.bob` but is reached by `$.bob`.
+
+Keep bindings, callbacks and values immutable for the view lifetime. The adapter preserves binding objects. Its location callback must recognise only members of this view and return their stable binding IDs and canonical logical addresses. Reject a foreign handle with `NamespaceFault('invalid-mapping')` or return no location. Never reconstruct membership from an address supplied by the caller. The wrapper checks locations lazily and remembers ID/address pairs for the life of the view. The complete identity is `(scope.namespaceId, scope.snapshotId, bindingId)`.
+
+For a custom provider implement `open(request, execution)` using the [declarations](../src/namespaces.d.ts). Call it through `openView`. Supply the exact private source pin and independently determined logical snapshot. Opening may be asynchronous. All navigation is synchronous. The provider releases resources if opening fails. The wrapper closes a returned view on rejection and makes later close calls idempotent. Keep raw bindings and callbacks inside the trusted host.
+
+Ordinary opening checks selection, pin, assurance and required capabilities. Capability declarations describe support. The host must independently admit operations, contextual roots, retained inputs, graph starts and disclosure. A prepared provider refuses authorised requests. A custom provider's assurance declaration requires independent host qualification. This module does not implement policy, shared semantic collections, audit or revocation. Scope checks cannot retract objects already copied out of the view.
+
+`Execution.checkActive()` should throw `new NamespaceFault('cancelled')` or `new NamespaceFault('exhausted')` when the operation must stop. Providers must charge their own request-time work before performing it using the host schedule. Existing Query and Resolve budgets keep their existing units. No source construction cost is inferred from the number of exposed bindings.
+
+An open failure returns `{ ok: false, code }`. During evaluation treat any thrown fault or unsuccessful evaluator result as a failure and discard partial output. Never translate denial into ordinary absence. Release detached, permitted data before closing or retain an independently authorised capture. After close, guarded navigation and location lookup fail.

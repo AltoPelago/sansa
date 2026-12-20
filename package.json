@@ -11,6 +11,14 @@
       "types": "./src/index.d.ts",
       "import": "./src/index.js"
     },
+    "./namespaces": {
+      "types": "./src/namespaces.d.ts",
+      "import": "./src/namespaces.js"
+    },
+    "./semantic-values": {
+      "types": "./src/semantic-values.d.ts",
+      "import": "./src/semantic-values.js"
+    },
     "./parsing/selector-cursor": {
       "types": "./src/selector-cursor.d.ts",
       "import": "./src/selector-cursor.js"

@@ -102,9 +102,9 @@
       "src/aeonic-temporal-known-offset-materialization.d.ts": "09f5afbd6cf9b82d039af9d900371fca51ed1b0bab3e57cb312dcd75e41c4431",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
-      "src/index.js": "a8800b447bcc4ec3fd355ab58eb76464462998971e104f0cc9d55f92078e2d7c",
+      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
-      "package.json": "18b36afbadb5c69b0de62ba75c591cec90f2466619585aa1de3f3e280090903b",
+      "package.json": "39d448a566355c2317d56728cc6e45e1f57098c7ec59a2e71652535d4d10f7d9",
       "scripts/cts-aeonic-known-offset-materialization.mjs": "9dfda526d29d94b458fce6e1520da2b234e4ec4580ba0de811c47e21d5c94ad8",
       "scripts/cts-aeonic-temporal-known-offset-materialization-adapter.mjs": "c6b30cb2fe57e895d0a0c1451d7a029c2d8357db9b38ed2bcef536261431630c",
       "scripts/calibrate-aeonic-known-offset-materialization-capacity.py": "340e936df9641d3909ea36fbceb9363f791b3a84b4b1da4a532619c9bc906501",
@@ -153,6 +153,16 @@
       "typescript": "TypeScript5.9.3 strict + exactOptionalPropertyTypes passes against source and the packed public package.",
       "package": "Packed public runtime passes materialize -> shift -> convert -> materialize, retaining original offset. No publication.",
       "initial_product_check": "Six stale shared-entry claim fingerprints failed before report-backed refresh; other product tests passed. Historical logical reports remain byte-identical."
-    }
+    },
+    "provenance_followups": [
+      {
+        "date": "2026-12-20",
+        "scope": "Opt-in Query ordinal capture for Semantic Values. Added experimental ./namespaces and ./semantic-values subpaths. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js",
+          "package.json"
+        ]
+      }
+    ]
   }
 }
