@@ -35,7 +35,7 @@
     "report": "results/aeonic-arithmetic-snapshot-0.1.json",
     "report_normalization": "cwd is recorded as .; normative verdict/hashes/counts unchanged",
     "implementation_files_sha256": {
-      "src/index.js": "62a497ed87af8aa2975c0b5dbdfcc4c0b62d43358a6ef105889311f7fcbea979",
+      "src/index.js": "321e361421269e3d6bbf9316f6271aa0ccade4411b7fe48107033d6fd7e9c046",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "src/aeonic-arithmetic.js": "65e4195ab6421a498157657d00452b459640a98e7e421a2b873282fd43a2ac9c",
       "src/aeonic-arithmetic.d.ts": "e03421a44d0f8164165bd37603b91809e0a5131d560d12054a78baa6963f4df6",
@@ -84,6 +84,13 @@
       {
         "date": "2026-12-20",
         "scope": "Opt-in Query ordinal capture for Semantic Values. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js"
+        ]
+      },
+      {
+        "date": "2026-12-20",
+        "scope": "Share Query scalar lookup with opt-in semantic result capture. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
         "files": [
           "src/index.js"
         ]

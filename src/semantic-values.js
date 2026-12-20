@@ -5,6 +5,7 @@ import { QUERY_ORIGINS } from './query-origins.js';
 
 const freeze = Object.freeze;
 const owners = new WeakMap();
+const scalarReaders = new WeakMap();
 
 function bindingValue(view, binding) {
   const { bindingId, canonicalAddress } = view.location(binding);
@@ -108,7 +109,9 @@ export function queryValues(view, source, input = {}, coverage) {
       ...(record.valueAddress === undefined ? {} : { valueAddress: record.valueAddress }) });
     return occurrence(value, envelope.evaluation, ordinal);
   });
-  return success(collection(view, 'resultSet', envelope, records), result.diagnostics);
+  const results = collection(view, 'resultSet', envelope, records);
+  scalarReaders.set(results, capture.scalarInfo);
+  return success(results, result.diagnostics);
 }
 
 function allowance(value) {
@@ -175,7 +178,7 @@ function managedCapture(snapshot, authorize) {
       return freeze({
         complete: envelope.complete, reasons: envelope.reasons,
         values: freeze(records.map(({ selected }) => selected.type === 'bindingSet'
-          ? freeze(selected.items.map(item => item.value)) : selected.value)),
+          ? freeze(selected.items.map(item => item.value)) : copyProjection(selected.value))),
       });
     },
     dispose() { snapshot = undefined; },
@@ -188,16 +191,32 @@ function permitCapture(authorize, envelope) {
   }
 }
 
-// Copy only plain Query data. Provider objects and live navigation stay outside the capture.
+// Retain only primitive Query descriptors. Never carry provider objects into a snapshot.
+function descriptor(info) {
+  const entries = [];
+  for (const key of ['kind', 'category', 'semanticType', 'containerKind', 'nullReason',
+    'numericLexeme', 'radixBase', 'radixScale']) {
+    const field = Object.getOwnPropertyDescriptor(info, key);
+    if (!field) continue;
+    if (!('value' in field)) throw new NamespaceFault('unsupported');
+    if (field.value === undefined) continue;
+    if (key === 'radixBase' || key === 'radixScale'
+      ? !Number.isInteger(field.value) : typeof field.value !== 'string') throw new NamespaceFault('unsupported');
+    entries.push([key, field.value]);
+  }
+  return freeze(Object.fromEntries(entries));
+}
+
+// Omit private metadata on value-only export. The original capture bounded that traversal.
 function copyProjection(value, charge, depth = 0) {
-  charge();
+  charge?.();
   if (value === null || ['string', 'boolean', 'number', 'bigint'].includes(typeof value)) return value;
   if (depth >= 64 || typeof value !== 'object') throw new NamespaceFault('unsupported');
   const array = Array.isArray(value);
   const prototype = Object.getPrototypeOf(value);
   if (!array && prototype !== Object.prototype && prototype !== null) throw new NamespaceFault('unsupported');
-  // Query keeps private field metadata on non-enumerable properties.
-  // Capture only the visible projection, excluding those internal objects.
+  const fields = charge && !array && Object.getOwnPropertyDescriptor(value, '__sansaObjectFieldMetadata');
+  const metadata = [];
   const keys = Object.keys(value);
   if (array && keys.length !== value.length) throw new NamespaceFault('unsupported');
   const detached = array ? [] : {};
@@ -207,7 +226,13 @@ function copyProjection(value, charge, depth = 0) {
     Object.defineProperty(detached, key, {
       enumerable: true, value: copyProjection(field.value, charge, depth + 1),
     });
+    if (fields && !fields.enumerable && fields.value) {
+      const entry = Object.getOwnPropertyDescriptor(fields.value, key);
+      if (entry?.value) metadata.push([key, descriptor(entry.value)]);
+    }
   }
+  if (metadata.length) Object.defineProperty(detached, '__sansaObjectFieldMetadata',
+    { value: freeze(Object.fromEntries(metadata)) });
   return freeze(detached);
 }
 
@@ -224,6 +249,7 @@ export function materializeResults(input, { mode, authorize, maxUnits }) {
   permitCapture(authorize, envelope);
   rootLocation(view);
   const ns = view.namespace;
+  const scalarInfo = scalarReaders.get(input);
   function location({ binding, identity, canonicalAddress }) {
     const semanticType = ns.semanticType ? ns.semanticType(binding) : binding.semanticType ?? binding.datatype;
     if (semanticType !== undefined && typeof semanticType !== 'string') throw new NamespaceFault('invalid-mapping');
@@ -231,19 +257,24 @@ export function materializeResults(input, { mode, authorize, maxUnits }) {
   }
   function captureSelected(selected) {
     if (selected.type !== 'bindingSet') {
-      return freeze({ type: selected.type, value: copyProjection(selected.value, charge) });
+      const result = { type: selected.type, value: copyProjection(selected.value, charge) };
+      const info = Object.getOwnPropertyDescriptor(selected, '__sansaQueryValueMetadata')?.value;
+      if (info) Object.defineProperty(result, '__sansaQueryValueMetadata', { value: descriptor(info) });
+      return freeze(result);
     }
     const items = [];
     for (const child of selected.occurrences) {
       charge();
       const { binding } = child.value;
-      const info = location(child.value);
-      const value = ns.value ? ns.value(binding) : binding.value;
+      const info = scalarInfo(ns, binding);
+      const { value } = info;
       if (value !== null && !['string', 'boolean', 'number', 'bigint'].includes(typeof value)) {
         throw new NamespaceFault('unsupported');
       }
-      items.push(freeze({ value, semanticType: info.semanticType, origins: child.origins,
-        ...(mode === 'bindings' ? { location: info } : {}) }));
+      const metadata = descriptor(info);
+      items.push(freeze({ value, semanticType: metadata.semanticType, metadata, origins: child.origins,
+        ...(mode === 'bindings' ? { location: freeze({ identity: child.value.identity,
+          canonicalAddress: child.value.canonicalAddress, semanticType: metadata.semanticType }) } : {}) }));
     }
     return freeze({ type: 'bindingSet', items: freeze(items) });
   }

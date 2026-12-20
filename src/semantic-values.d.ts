@@ -3,6 +3,7 @@ import type {
   SansaQueryEvaluateDiagnostic, SansaQueryScalarValue, SansaQueryObjectValue,
 } from './index.js'
 import type { NamespaceView, ViewBinding, ViewScope, BindingLocation } from './namespaces.js'
+import type { SansaQueryValueMetadata } from './query-metadata.js'
 
 export interface BindingValue<B extends ViewBinding> {
   readonly binding: B
@@ -100,6 +101,7 @@ export interface CapturedRecord {
     | { readonly type: 'scalar' | 'object', readonly value: CapturedData }
     | { readonly type: 'bindingSet', readonly items: readonly {
         readonly location?: CapturedLocation
+        readonly metadata: SansaQueryValueMetadata
         readonly origins: readonly Origin[]
         readonly semanticType: string | undefined
         readonly value: CapturedPrimitive
