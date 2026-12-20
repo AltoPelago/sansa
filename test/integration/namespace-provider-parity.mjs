@@ -35,7 +35,15 @@ function source(rows, pointers) {
 
 function sdk(rows) {
   const { namespace } = readAeonNamespace(source(rows, true));
-  return { namespace, pointer: b => namespace.value(b).path, close() {} };
+  return { namespace, pointer: b => pointerPath(namespace.value(b)), close() {} };
+}
+
+function pointerPath(reference) {
+  if (reference.type !== 'PointerReference' || typeof reference.path !== 'string' ||
+      (reference.target !== undefined && reference.target !== reference.path)) {
+    throw new NamespaceFault('invalid-mapping');
+  }
+  return reference.path;
 }
 
 function cassette(rows, t) {
@@ -138,6 +146,11 @@ function success(result) {
   return result;
 }
 
+function one(items) {
+  assert.equal(items.length, 1);
+  return items[0];
+}
+
 function manager(ns, alice, permit) {
   return traverseGraph([alice], ns, [{
     id: 'manager', direction: 'directed', schemaVersions: ['directory.v1'],
@@ -155,20 +168,28 @@ async function observe(t, backend, input, scope) {
   const ns = view.namespace;
   try {
     const resolve = address => success(resolveAddress(address, ns)).bindings;
-    const [alice] = resolve('$.people.\\alice\\');
-    const [bob] = resolve('$.people.\\bob\\');
-    assert.equal(resolve(alice.address)[0], alice);
+    const alice = one(resolve('$.people.\\alice\\'));
+    const bob = one(resolve('$.people.\\bob\\'));
+    assert.equal(one(resolve(alice.address)), alice);
     assert.throws(() => view.location({ ...bob }), { code: 'invalid-mapping' });
     const rows = success(queryValues(view, 'from $.people.* select .name')).value;
     const capture = materializeResults(rows, { mode: 'bindings', maxUnits: 6, authorize: () => true });
     const follow = success(queryValues(view, 'from $.people.\\alice\\ select follow(.manager)')).value;
-    assert.equal(follow.occurrences[0].value.selected.occurrences[0].value.binding, bob);
-    assert.equal(manager(ns, alice, () => false).errors[0].code, 'SANSA_GRAPH_STEP_UNAUTHORIZED');
+    const row = one(follow.occurrences).value;
+    assert.equal(row.candidate.binding, alice);
+    assert.equal(one(row.selected.occurrences).value.binding, bob);
+    const denied = manager(ns, alice, () => false);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.errors[0].code, 'SANSA_GRAPH_STEP_UNAUTHORIZED');
+    assert.deepEqual(denied.bindings, []);
+    assert.deepEqual(denied.paths, []);
     const graph = success(manager(ns, alice, () => true));
     assert.equal(graph.bindings.length, 1);
     assert.equal(graph.bindings[0], bob);
-    const names = capture.read().records.map(({ candidate, selected }) =>
-      [candidate.canonicalAddress, selected.items[0].location.canonicalAddress, selected.items[0].value]);
+    const names = capture.read().records.map(({ candidate, selected }) => {
+      const item = one(selected.items);
+      return [candidate.canonicalAddress, item.location.canonicalAddress, item.value];
+    });
     const sources = success(resolveValues(view, '$.people.*')).value;
     assert.equal(sources.envelope.scope.selection.exposureRef, scope ?? 'directory');
     assert.deepEqual(sources.occurrences.map(row => row.value.canonicalAddress), names.map(row => row[0]));
@@ -222,6 +243,13 @@ for (const backend of [sdk, cassette]) {
     assert.deepEqual(await open(t, backend, [staff[2]]), { ok: false, code: 'invalid-mapping' });
   });
 }
+
+test('manager mapping rejects clones and conflicting pointer targets', () => {
+  const path = person(0);
+  assert.throws(() => pointerPath({ type: 'CloneReference', path }), { code: 'invalid-mapping' });
+  assert.throws(() => pointerPath({ type: 'PointerReference', path, target: person(1) }),
+    { code: 'invalid-mapping' });
+});
 
 test('native forward references differ when Alice precedes Bob', async t => {
   const rows = [staff[2], staff[1]];
