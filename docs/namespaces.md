@@ -80,3 +80,18 @@ The test host calls `openView` and `resolveValues` on an instrumented directory.
 The separate request-time construction test charges one unit to open, one per physical row inspected, one per visible binding built and one for lookup. Two visible rows cost six units. Three excluded rows increase that to nine. The tests stop at every possible refusal and check which source rows and values were actually read.
 
 This construction schedule can reveal excluded work through exhaustion. An authorised host requiring equivalent outcomes across hidden changes must use a suitable prepared partition or uniformly decline the operation. These tests exercise an ordinary fixture provider. They do not establish execution guarantees for the SDK, Cassette or SO.
+
+## Qualify the SDK and Cassette budget adapters
+
+Run `node --test test/integration/namespace-provider-budgets.mjs` from the SANSA checkout with the same sibling builds and candidate CTS root described above. This opt-in command runs the 23 N16–N19 cases independently for each adapter. Five additional tests per adapter cover request-time construction, a concurrent revision change, a matching refreshed index, refusals before index or revision reads and wider inputs.
+
+The host prepares a dense list and a map from structural identity to list position. It exposes that list under `$.people` for identity inspection and named members such as `$.bob` for work schedules. The SDK adapter reads a position from the prepared child array. The Cassette adapter uses positional reads in a pinned session and checks that no snapshot remains open. Both check the native identity at the selected position. The tests compare the actual positions read with the charged actions, including on failure.
+
+- **N16** delays the native row read until Resolve permits an identity inspection. Pulling a candidate address alone does not read that row.
+- **N17** charges opening before acquisition and uses the same pool for lookup. Unsupported plans decline before compilation or acquisition.
+- **N18** compares a host index with an ordered scan. With one unit, the index reaches Bob at the end of an 8- or 64-row list. The scan reads just the first row.
+- **N19** uses fixture revision labels for the host index. A mismatched refresh falls back to the pinned scan. A matching refresh permits the indexed lookup. A separate test replaces the SDK namespace or commits a Cassette write after acquisition and checks that the acquired read still returns Bob.
+
+The construction schedule adds one unit for compiling the admitted rows and building the host index. This raises the two-row boundary to seven units, or ten with three excluded rows. Compilation is a single logical action regardless of input size.
+
+These results apply to the tested ordinary adapters. The host owns the index and retry policy. The checks do not bound engine CPU, allocation, database page reads or the work inside a compilation. They do not qualify unrestricted SDK or Cassette enumeration, a native database retry policy, or authorised SO use.

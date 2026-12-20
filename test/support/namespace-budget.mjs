@@ -145,13 +145,13 @@ function safeError(code) {
   assert.fail('unexpected namespace failure ' + code);
 }
 
-export async function observeBudget(input, fixtures, physical = population(input, fixtures)) {
+export async function observeBudget(input, fixtures, physical = population(input, fixtures), makeProvider = provider) {
   const trace = { charged: [], refused: null };
   const audit = { opened: 0, closed: 0, pending: null };
   const identity = input.operation === 'identityScan';
   assert(identity || input.operation === 'work');
   const host = execution(identity ? 'identity' : input.plan, input.maxWork ?? 0, trace);
-  const backend = provider(input, physical, fixtures.snapshots, trace, audit);
+  const backend = makeProvider(input, physical, fixtures.snapshots, trace, audit, selection);
 
   async function evaluate() {
     const opened = await openView(backend, {
