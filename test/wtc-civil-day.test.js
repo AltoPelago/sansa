@@ -243,3 +243,16 @@ test('a completed exotic subtree wins before a later guard without reading unche
     assert.equal(calls, 0);
   }
 });
+
+test('raised depth cannot hide a completed iterator behind a clone stack overflow', () => {
+  let deep = [];
+  for (let i = 0; i < 5000; i++) deep = [deep];
+  const host = Object.assign(Object.setPrototypeOf([1].values(), null), { child: {} });
+  for (const subtree of [[deep, host], [host, deep]]) {
+    for (const nodes of [5005, 5006]) {
+      const result = shiftCivilDay([subtree, null], { nodes, depth: 5005 });
+      assert.equal(result.reason, 'invalid_request');
+      assert.equal(result.stage, 'admission');
+    }
+  }
+});

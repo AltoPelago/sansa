@@ -122,12 +122,12 @@ function admit(root, limits, decoded, native) {
       if (active.has(v)) throw invalid;
       spend(2);
       active.add(v);
-      if (stack.length) stack.at(-1).nested = true;
       const out = decoded ? (Array.isArray(v) ? [] : Object.create(null)) : null;
       stack.push({
         v,
         out,
         start: completed.length,
+        height: 1,
         iterator: decoded ? v.entries() : native.members(v, nodes),
         first: true,
       });
@@ -145,17 +145,20 @@ function admit(root, limits, decoded, native) {
         // A scalar-only record can be checked now, before a later sibling
         // exhausts a guard or a deep ancestor reaches the native clone stack.
         // Never clone a subtree until all of its descriptors have passed.
-        if (!decoded && !frame.nested && !Array.isArray(frame.v)) {
+        if (!decoded && frame.height === 1 && !Array.isArray(frame.v)) {
           const snapshot = structuredClone(frame.v);
           if (Object.getPrototypeOf(snapshot) !== Object.prototype) throw invalid;
         }
-        if (!decoded && frame.nested) {
-          // Retain only maximal completed subtrees, never every ancestor.
+        if (!decoded && frame.height > 1 && frame.height <= LIMITS.depth) {
+          // Retain disjoint, default-depth subtrees. A tall sibling must
+          // not prevent a shallow subtree from being checked independently.
           completed.length = frame.start;
           completed.push(frame.v);
         }
         active.delete(frame.v);
         stack.pop();
+        const parent = stack.at(-1);
+        if (parent) parent.height = Math.max(parent.height, frame.height + 1);
         continue;
       }
       const [key, item] = step.value;
@@ -177,7 +180,11 @@ function admit(root, limits, decoded, native) {
     if (error === exceeded) for (const value of completed) snapshotNative(value);
     throw error;
   }
-  return decoded ? result : snapshotNative(root);
+  if (decoded) return result;
+  if (limits.depth > LIMITS.depth && completed[0] !== root) {
+    for (const value of completed) snapshotNative(value);
+  }
+  return snapshotNative(root);
 }
 
 function snapshotNative(root) {

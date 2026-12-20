@@ -48,7 +48,11 @@ from `invalid_request` in complete key order. Neither path invokes the
 getter or produces a value. Use bounded JSON text to avoid this native
 diagnostic limitation. JavaScript exposes
 hidden keys only in bulk, so hidden or symbol-heavy inputs can still
-require host allocations. Arbitrary host objects are outside the contract. Trusted context settings include
+require host allocations. Use plain records and dense arrays. For disguised host objects,
+some internal slots can only be identified by cloning. An exhausted guard
+inside an unfinished object can therefore produce `resource_limit` before
+its unsupported native type is detected. Cloning an unchecked object
+could execute getters and is deliberately avoided. Trusted context settings include
 `resourceLimits` and `capabilities` (empty for unavailable or one `CAPABILITY`).
 The exported `LIMITS` apply per call. A second argument overrides individual
 limits for one call. Limits are integers from 0 to 2147483647. Invalid settings
