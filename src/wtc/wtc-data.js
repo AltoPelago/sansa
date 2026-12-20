@@ -66,7 +66,9 @@ export function valid(s, x) {
       object(x) &&
       (s.required ?? []).every((k) => Object.hasOwn(x, k)) &&
       Object.keys(x).every((k) =>
-        s.properties?.[k] ? valid(s.properties[k], x[k]) : s.additionalProperties !== false,
+        s.properties && Object.hasOwn(s.properties, k)
+          ? valid(s.properties[k], x[k])
+          : s.additionalProperties !== false,
       )
     );
   if (s.type === 'array')
@@ -144,7 +146,7 @@ export function admit(
     active = new WeakSet();
   const stop = () => fail('resource_limit', stage, location),
     invalid = () => fail(bad, stage, location);
-  function string(s) {
+  function string(s, bytesLeft, textLeft) {
     let b = 2,
       t = 0;
     for (const ch of s) {
@@ -153,14 +155,15 @@ export function admit(
       const n = scalarBytes(cp);
       t += n;
       b += ch === '"' || ch === '\\' ? 2 : cp < 32 ? ([8, 9, 10, 12, 13].includes(cp) ? 2 : 6) : n;
-      if (b > byteLimit || t > limits.textBytes) stop();
+      if (b > bytesLeft || t > textLeft) stop();
     }
     return { b, t };
   }
-  function walk(v, level) {
+  function walk(v, level, bytesLeft, textLeft, nodesLeft) {
+    if (nodesLeft < 1 || bytesLeft < 2) stop();
     const type = typeof v;
     if (type === 'string') {
-      const z = string(v);
+      const z = string(v, bytesLeft, textLeft);
       return { v, b: z.b, t: z.t, n: 1, h: 0 };
     }
     if (v === null || type === 'boolean') return { v, b: v === null ? 4 : v ? 4 : 5, t: 0, n: 1, h: 0 };
@@ -201,19 +204,20 @@ export function admit(
       t = 0,
       h = 1,
       count = 0;
-    if (arr && v.length > limits.nodes) stop();
+    if (arr && v.length >= nodesLeft) stop();
     const consume = (key, desc) => {
+      if (n >= nodesLeft) stop();
       if (!desc || !Object.hasOwn(desc, 'value')) invalid();
-      const keySize = arr ? { b: 0, t: 0 } : string(key);
+      const keySize = arr ? { b: 0, t: 0 } : string(key, bytesLeft - b - 1 - (count ? 1 : 0), textLeft - t);
       b += keySize.b + (arr ? 0 : 1) + (count ? 1 : 0);
       t += keySize.t;
-      if (b > byteLimit || n >= limits.nodes || t > limits.textBytes) stop();
-      const z = walk(desc.value, level + 1);
+      if (b > bytesLeft || t > textLeft) stop();
+      const z = walk(desc.value, level + 1, bytesLeft - b, textLeft - t, nodesLeft - n);
       b += z.b;
       n += z.n;
       t += z.t;
       h = Math.max(h, 1 + z.h);
-      if (b > byteLimit || n > limits.nodes || t > limits.textBytes) stop();
+      if (b > bytesLeft || n > nodesLeft || t > textLeft) stop();
       if (arr) out.push(z.v);
       else
         Object.defineProperty(out, key, { value: z.v, enumerable: true, writable: true, configurable: true });
@@ -232,7 +236,7 @@ export function admit(
       if (typeof key === 'symbol') invalid();
       if (arr && key === 'length') continue;
       const d = Object.getOwnPropertyDescriptor(v, key);
-      if (!d.enumerable || (arr && !/^(0|[1-9][0-9]*)$/.test(key))) invalid();
+      if (!d.enumerable || (arr && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= v.length))) invalid();
     }
     active.delete(v);
     const z = { v: out, b, n, t, h };
@@ -240,7 +244,7 @@ export function admit(
     return z;
   }
   if (limits.nodes < 1) stop();
-  const result = walk(input, 1);
+  const result = walk(input, 1, byteLimit, limits.textBytes, limits.nodes);
   if (
     result.b > byteLimit ||
     result.n > limits.nodes ||
@@ -250,8 +254,13 @@ export function admit(
     stop();
   return result.v;
 }
+const byteLengthOf = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype),
+  'byteLength',
+).get;
 export function readText(text, limits) {
-  if (typeof text !== 'string' && !(text instanceof Uint8Array)) fail('invalid_request', 'admission', 'root');
+  if (typeof text !== 'string' && !(text instanceof Uint8Array && ArrayBuffer.isView(text)))
+    fail('invalid_request', 'admission', 'root');
   if (typeof text === 'string') {
     let n = 0;
     for (const c of text) {
@@ -260,7 +269,7 @@ export function readText(text, limits) {
       n += scalarBytes(cp);
       if (n > limits.rawInputBytes) fail('resource_limit', 'admission', 'root');
     }
-  } else if (text.length > limits.rawInputBytes) fail('resource_limit', 'admission', 'root');
+  } else if (byteLengthOf.call(text) > limits.rawInputBytes) fail('resource_limit', 'admission', 'root');
   let decoded;
   try {
     decoded = typeof text === 'string' ? text : new TextDecoder('utf-8', { fatal: true }).decode(text);

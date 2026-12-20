@@ -236,17 +236,26 @@ export function provisionTable(options, digest) {
           omittedOffsets,
         };
       }
-      let previous = z.initial;
-      for (const t of z.transitions) {
-        const from = t.at + BigInt(previous) * nanos,
-          to = t.at + BigInt(t.offset) * nanos;
-        previous = t.offset;
-        if (from <= p && p < to) {
-          const a = coordinateText(from),
-            b = coordinateText(to);
-          if (a && b) return { kind: 'gapBounds', status: 'ok', start: a, end: b };
-          return { kind: 'gapBounds', status: 'target_year_out_of_range' };
+      // Find the hole in the union of local segments. A nearby transition
+      // can cover part of the apparent gap of an individual forward jump.
+      let lower = null,
+        upper = null;
+      for (const s of segments) {
+        const delta = BigInt(s.offset) * nanos;
+        if (s.end !== null) {
+          const end = s.end + delta;
+          if (end <= p && (lower === null || end > lower)) lower = end;
         }
+        if (s.start !== null) {
+          const begin = s.start + delta;
+          if (begin > p && (upper === null || begin < upper)) upper = begin;
+        }
+      }
+      if (lower !== null && upper !== null) {
+        const a = coordinateText(lower),
+          b = coordinateText(upper);
+        if (a && b) return { kind: 'gapBounds', status: 'ok', start: a, end: b };
+        return { kind: 'gapBounds', status: 'target_year_out_of_range' };
       }
       return { kind: 'gapBounds', status: 'authority_outside_coverage' };
     }

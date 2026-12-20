@@ -52,6 +52,11 @@ test('playground chains real null authorization and refuses edited records', () 
   assert.equal(out.steps[2].result.target.kind, 'typedNull');
   assert.equal(out.steps[2].state.receipt, 'reused');
   assert.equal(out.steps[2].result.work.authority, '0');
+  const fourth = { ...p.steps[2], source: 2 };
+  assert.equal(
+    runWtcPlaygroundProgram(JSON.stringify({ steps: [...p.steps, fourth] })).steps[3].state.receipt,
+    'reused',
+  );
   const edited = JSON.parse(p.steps[2].requestText);
   edited.input.materialization.target.reason = 'edited';
   p.steps[2].requestText = JSON.stringify(edited);

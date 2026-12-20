@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { fileURLToPath } from 'node:url';
 import binding from './wtc-cts-schema.mjs';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
@@ -167,7 +168,7 @@ export function runWtcProgram(envelope) {
     }));
   return { ok: errors.length === 0, warnings: [], errors, result: observations };
 }
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const chunks = [];
     let size = 0;

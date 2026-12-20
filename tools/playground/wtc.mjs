@@ -34,7 +34,12 @@ function makeRequest() {
             ['assessment', 'target', 'outputPolicy', 'transformations', 'losses'].map((k) => [k, source[k]]),
           ),
         };
-      else request.input.assessment = source.assessment;
+      else if (operation === 'export' && source.outputPolicy?.mode === 'preserve-null') {
+        // Reuse the submitted materialization, including its original null policy.
+        request.input.materialization = JSON.parse(
+          program[Number($('source').value)].requestText,
+        ).input.materialization;
+      } else request.input.assessment = source.assessment;
     }
     if (operation === 'materializeGap') {
       const action = $('gap-action').value;

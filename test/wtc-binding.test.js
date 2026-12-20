@@ -559,3 +559,127 @@ test('copying native constructors does not make a custom prototype ordinary', ()
   );
   assert.equal(c.evaluate(foreign).result.outcome, 'assessment');
 });
+
+test('admission charges ancestors, intrinsic bytes and all own resource settings', () => {
+  const c = createWtcContext(),
+    b = new TextEncoder().encode(JSON.stringify(resolve()));
+  Object.defineProperty(b, 'length', { value: 1 });
+  assert.equal(c.evaluateText(b, { resourceLimits: { rawInputBytes: 1 } }).result.reason, 'resource_limit');
+  assert.equal(c.evaluate({ a: { b: 1 } }, { resourceLimits: { nodes: 2 } }).result.reason, 'resource_limit');
+  assert.equal(
+    c.evaluate(resolve(), { resourceLimits: Object.defineProperty({}, 'nodes', { value: 0 }) }).result.reason,
+    'resource_limit',
+  );
+});
+test('operation and loss fields never coerce, and schema names are own keys', () => {
+  const c = createWtcContext(),
+    a = c.evaluate(resolve()),
+    e = exporting(a.result.assessment),
+    opts = { assessmentHandle: a.assessmentHandle };
+  for (const operation of [{}, ['export']])
+    assert.equal(
+      c.evaluateText(JSON.stringify({ ...e, operation }), opts).result.reason,
+      'unsupported_operation',
+    );
+  for (const key of ['__proto__', 'constructor', 'toString']) {
+    const r = resolve();
+    r.input.claim = { ...r.input.claim, [key]: true };
+    assert.equal(c.evaluateText(JSON.stringify(r)).result.reason, 'invalid_operand');
+  }
+  assert.equal(c.evaluate({ ...e, permittedLosses: null }, opts).result.reason, 'invalid_policy');
+  const losses = Object.defineProperty([], '4294967295', {
+    enumerable: true,
+    get() {
+      assert.fail();
+    },
+  });
+  assert.equal(c.evaluate({ ...e, permittedLosses: losses }, opts).result.reason, 'invalid_request');
+});
+test('callback response admission uses the remaining cumulative allowance', () => {
+  let response = null;
+  const c = createWtcContext({
+    authority: registerWtcAuthority({
+      pin: authority().pin,
+      zones: ['Test/Constant'],
+      identity: 'external',
+      verify: () => true,
+      query: () => response,
+    }),
+  });
+  assert.equal(c.evaluate(resolve()).result.reason, 'malformed_adapter_output');
+  response = { bad: 1 };
+  assert.equal(
+    c.evaluate(resolve(), { resourceLimits: { authorityResponseBytesTotal: 1 } }).result.reason,
+    'resource_limit',
+  );
+  const v = createWtcContext({ verifyAssessment: () => response });
+  assert.equal(
+    v.evaluate(exporting(v.evaluate(resolve()).result.assessment), {
+      resourceLimits: { verificationResponseBytesTotal: 1 },
+    }).result.reason,
+    'resource_limit',
+  );
+});
+test('gap bounds use all adjacent local segments', () => {
+  const demo = JSON.parse(artifact);
+  demo.zones['Test/Constant'] = {
+    initialOffsetSeconds: '0',
+    transitions: [
+      { instant: '2024-01-01T10:00:00Z', offsetSeconds: '7200' },
+      { instant: '2024-01-01T10:15:00Z', offsetSeconds: '3600' },
+    ],
+  };
+  const raw = JSON.stringify(demo),
+    c = createWtcContext({
+      authority: createWtcTransitionAuthority({
+        artifact: raw,
+        expectedDigest: createHash('sha256').update(raw).digest('hex'),
+      }),
+    });
+  const a = c.evaluate(resolve('2024-01-01T10:30:00&Test/Constant'));
+  const m = c.evaluate(
+    {
+      ...resolve(),
+      operation: 'materializeGap',
+      input: { assessment: a.result.assessment },
+      outputPolicy: { action: 'nextValid', fractionScale: '0' },
+    },
+    { assessmentHandle: a.assessmentHandle },
+  );
+  assert.match(m.result.target.text, /T11:15:00[+]01:00/);
+});
+test('verified receipts retain the original materialization and return matching handles', () => {
+  const auth = authority(),
+    c = createWtcContext({ authority: auth }),
+    g = c.evaluate(resolve('2024-03-31T02:30:00&Test/Shift'));
+  const n = c.evaluate(
+    {
+      ...resolve(),
+      operation: 'materializeGap',
+      input: { assessment: g.result.assessment },
+      outputPolicy: { action: 'null', reason: 'gap', nullType: 'wtc' },
+    },
+    { assessmentHandle: g.assessmentHandle },
+  );
+  const { work, outcome, ...fields } = n.result;
+  const req = {
+    ...resolve(),
+    operation: 'export',
+    input: { materialization: { record: 'materialization.v1', ...fields } },
+    outputPolicy: { mode: 'preserve-null' },
+  };
+  const handles = (x) => ({
+    assessmentHandle: x.assessmentHandle,
+    materializationHandle: x.materializationHandle,
+    receipt: x.receipt,
+  });
+  const r = c.evaluate(req, { ...handles(n), assessmentHandle: c.evaluate(resolve()).assessmentHandle });
+  assert.equal(r.assessmentHandle, g.assessmentHandle);
+  const yes = () => ({ accepted: true, evidence: '' }),
+    v = createWtcContext({ authority: auth, verifyAssessment: yes, verifyReceipt: yes });
+  const imported = v.evaluate(req);
+  assert.equal(imported.result.outcome, 'value');
+  const again = v.evaluate(req, { ...handles(imported), resourceLimits: { verificationWork: 0 } });
+  assert.equal(again.result.outcome, 'value');
+  assert.equal(again.receipt, imported.receipt);
+});

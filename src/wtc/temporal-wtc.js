@@ -68,7 +68,8 @@ const optionObject = (x, allowed) => {
 function limits(base, override, capacity) {
   optionObject(override, Object.keys(LIMITS));
   const out = { ...base };
-  for (const [k, v] of Object.entries(override)) {
+  for (const k of Object.getOwnPropertyNames(override)) {
+    const v = override[k];
     if (!Number.isSafeInteger(v) || v < 0 || v > 2147483647 || v > capacity[k])
       throw new TypeError('Unsupported resource capacity: ' + k);
     out[k] = v;
@@ -415,7 +416,12 @@ function requestShape(r, ctx) {
     'root',
   );
   check(r.binding === BINDING, 'unsupported_binding', 'shape', 'root');
-  check(Object.hasOwn(OPS, r.operation), 'unsupported_operation', 'shape', 'root');
+  check(
+    typeof r.operation === 'string' && Object.hasOwn(OPS, r.operation),
+    'unsupported_operation',
+    'shape',
+    'root',
+  );
   check(ctx.capabilities.has(OPS[r.operation]), 'unsupported_capability', 'shape', 'root');
   check(
     object(r.input) && (!Object.hasOwn(r, 'outputPolicy') || object(r.outputPolicy)),
@@ -446,7 +452,7 @@ function requestShape(r, ctx) {
   if (r.operation === 'export')
     check(
       valid(definition('exportRequest').properties.outputPolicy, r.outputPolicy) &&
-        matches('losses', r.permittedLosses ?? []),
+        (!Object.hasOwn(r, 'permittedLosses') || matches('losses', r.permittedLosses)),
       'invalid_policy',
       'policy',
       'policy',
@@ -545,13 +551,13 @@ class Invocation {
       'query',
       'authorityResponse',
       'malformed_adapter_output',
-      this.lim.authorityResponseBytes,
+      Math.min(this.lim.authorityResponseBytes, this.lim.authorityResponseBytesTotal - this.totalResponse),
     );
     const size = bytes(response);
     this.totalResponse += size;
     this.resource(this.totalResponse <= this.lim.authorityResponseBytesTotal, 'query', 'authorityResponse');
     if (
-      object(response.mapping) &&
+      object(response?.mapping) &&
       Array.isArray(response.mapping.candidates) &&
       typeof response.mapping.omittedOutOfRange === 'string' &&
       /^(0|[1-9][0-9]*)$/.test(response.mapping.omittedOutOfRange)
@@ -816,7 +822,10 @@ class Invocation {
       'trust',
       'verificationResponse',
       'malformed_adapter_output',
-      this.lim.verificationResponseBytes,
+      Math.min(
+        this.lim.verificationResponseBytes,
+        this.lim.verificationResponseBytesTotal - this.verificationResponse,
+      ),
     );
     this.verificationResponse += bytes(r);
     this.resource(
@@ -834,8 +843,8 @@ class Invocation {
       mh = this.options.materializationHandle,
       rh = this.options.receipt;
     const ma = m ? this.recognized(materials, mh, m) : null,
-      aa =
-        this.recognized(assessments, ah, a) ?? (ma && this.recognized(assessments, ma.assessmentHandle, a));
+      direct = this.recognized(assessments, ah, a),
+      aa = direct ?? (ma && this.recognized(assessments, ma.assessmentHandle, a));
     let receipt = m?.target.kind === 'typedNull' ? this.recognized(receipts, rh, m) : null,
       newAssessment = !aa,
       reevaluate = false;
@@ -905,7 +914,7 @@ class Invocation {
     return {
       a,
       m,
-      ah: newAssessment ? null : (ah ?? ma?.assessmentHandle),
+      ah: newAssessment ? null : direct ? ah : ma?.assessmentHandle,
       newAssessment,
       mh: ma ? mh : null,
       rh: receipt?.verified ? null : rh,
@@ -1104,14 +1113,14 @@ class Invocation {
       });
     if (state.materialization !== 'none' && !mh)
       mh = seal(materials, {
-        record: freeze(materialRecord(result)),
+        record: freeze(prior?.m ?? materialRecord(result)),
         semantic: this.ctx.semantic,
         producer: this.ctx.producer,
         assessmentHandle: ah,
       });
     if (state.receipt !== 'none' && !rh)
       rh = seal(receipts, {
-        record: freeze(materialRecord(result)),
+        record: freeze(prior?.m ?? materialRecord(result)),
         semantic: this.ctx.semantic,
         producer: this.ctx.producer,
         assessmentHandle: ah,
