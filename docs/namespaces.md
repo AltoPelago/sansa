@@ -53,3 +53,13 @@ Ordinary opening checks selection, pin, assurance and required capabilities. Cap
 `Execution.checkActive()` should throw `new NamespaceFault('cancelled')` or `new NamespaceFault('exhausted')` when the operation must stop. Providers must charge their own request-time work before performing it using the host schedule. Existing Query and Resolve budgets keep their existing units. No source construction cost is inferred from the number of exposed bindings.
 
 An open failure returns `{ ok: false, code }`. During evaluation treat any thrown fault or unsuccessful evaluator result as a failure and discard partial output. Never translate denial into ordinary absence. Release detached, permitted data before closing or retain an independently authorised capture. After close, guarded navigation and location lookup fail.
+
+## Compare the SDK and Cassette providers
+
+From the SANSA checkout, run `node --test test/integration/namespace-provider-parity.mjs` with the sibling AEON TypeScript SDK and Cassette TypeScript builds present under `../aeon` and `../cassette`. This opt-in test uses local build outputs and Cassette’s internal snapshot API. It adds no package dependency.
+
+The fixture prepares the visible rows before either provider compiles them. It maps each manager identity to exactly one visible person and rejects missing or ambiguous targets. The SDK supplies a typed pointer with a path. Cassette normally follows that pointer, so the adapter reads the symbolic pointer from the same pinned session and treats the evidence as a leaf. Query `follow` and one-hop Graph traversal must reach the same binding. A later database write must leave the pinned results unchanged.
+
+Both providers support moving Eve behind Alice while Bob still comes first. If Alice precedes Bob, AEON text compilation reports `FORWARD_REFERENCE`. Cassette can install the pointer after both records exist. The suite records this difference explicitly.
+
+These ordinary views exercise visible evidence, separate step and name permissions, and counts including people without managers. A complete directory result covers only that directory. The fixture does not qualify an authorised provider, reverse traversal, local mounts, SO enforcement or execution budgets.
