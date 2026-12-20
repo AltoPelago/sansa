@@ -1,2 +1,12 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# WTC input and evidence bytes
+src/wtc/** text eol=lf
+src/aeonic-temporal-wtc* text eol=lf
+scripts/*wtc* text eol=lf
+tools/playground/wtc* text eol=lf
+test/wtc-* text eol=lf
+test/types/wtc.mts text eol=lf
+.github/workflows/aeonic-wtc.yml text eol=lf
+docs/aeonic-temporal-wtc.md text eol=lf
+conformance/results/wtc-* text eol=lf

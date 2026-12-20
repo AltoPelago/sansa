@@ -1,0 +1,230 @@
+{
+  "claim_format": "aeonite.cts-claims.v1",
+  "cts_protocol": "cts.protocol.v1",
+  "implementation": "@altopelago/sansa JavaScript unreleased source",
+  "claims": [
+    {
+      "surface": "aeonic-temporal-wtc",
+      "snapshot_id": "aeonic-temporal-wtc-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.WTC.Resolution",
+      "capability_set": "resolution",
+      "command": "npm run cts:aeonic-wtc -- --capability-set resolution"
+    },
+    {
+      "surface": "aeonic-temporal-wtc",
+      "snapshot_id": "aeonic-temporal-wtc-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.WTC.GapMaterialization",
+      "capability_set": "materialization",
+      "command": "npm run cts:aeonic-wtc -- --capability-set materialization"
+    },
+    {
+      "surface": "aeonic-temporal-wtc",
+      "snapshot_id": "aeonic-temporal-wtc-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.WTC.Export",
+      "capability_set": "export",
+      "command": "npm run cts:aeonic-wtc -- --capability-set export"
+    }
+  ],
+  "verification": {
+    "source_base_commit": "2f752320bff344e82fea19695a8362dcf8b14f1f",
+    "adapted_from": "AltoPelago/aeonic@80694374b8d8429c30ee185d0a4366561224367f",
+    "specification_commit": "d7dedce48917235132886970e1787db5b6512fac",
+    "cts_commit": "41e445b3ac75ea6582b9b2d2694e4d2946190def",
+    "frozen": {
+      "source": {
+        "path": "resources/aeonic-operations/v1/snapshots/0.1/aeonic-temporal-wtc-v1.aeon",
+        "sha256": "00e1962cc7ef78d75917ef56db717186637c68a40c7dd5b88ca141b4daced26b"
+      },
+      "schema": {
+        "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-contract.schema.json",
+        "sha256": "db89bcbf805385bc847e486692ee39f86e92640a67783861c97f463caf6141ea"
+      },
+      "defaults": {
+        "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-resource-defaults.json",
+        "sha256": "bbf959aefca9d18d39b8e2979412efa9be208147e005f3e4440ae38e1fdab964"
+      },
+      "transport": {
+        "path": "snapshots/0.1/cts-binding.schema.json",
+        "sha256": "aedc3cfda9726e9755857d8e811f8ec946249f77b568c0b1e3a3c89b482cdf59"
+      },
+      "authority": {
+        "path": "snapshots/0.1/authority.json",
+        "sha256": "b59138db9ab45dab1e0d666fec85085c9a2a5b5242b363ecf9771f16d85ec017"
+      },
+      "target": "aeonic-temporal-wtc-v1-snapshot-0.1",
+      "snapshot_id": "aeonic-temporal-wtc-cts-v1-snapshot-0.1",
+      "manifest_sha256": "a627eb27b16e2121dc7039cf9e264c9205c155af246722b3ce3cb2a74ab8a418",
+      "helpers": {
+        "runners/wtc_snapshot_0_1.py": "f4a5a06c5c9ffeaa3b5638c1b0afa73bbc0ba97306c3d89828dfa46e5c6fc452",
+        "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+        "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90"
+      },
+      "suites": [
+        {
+          "id": "resolution",
+          "file": "snapshots/0.1/suites/resolution.json",
+          "content_sha256": "c8197f85a9a61ada514c06fcd3157ff518b4cc70db5c656337bef2950746bcf9"
+        },
+        {
+          "id": "materialization",
+          "file": "snapshots/0.1/suites/materialization.json",
+          "content_sha256": "b66fa1ad215a03be223cf9d21a827a187085823fdb57e123f0482f022949f4d4"
+        },
+        {
+          "id": "export",
+          "file": "snapshots/0.1/suites/export.json",
+          "content_sha256": "6c3014e5d8716d16401b19c38c57c7590dfdc64fd171d45c4a1786848706d233"
+        },
+        {
+          "id": "admission",
+          "file": "snapshots/0.1/suites/admission.json",
+          "content_sha256": "351a121124e517957e92298c59dd07deb5891b30a24b2a332563635e19a1c08a"
+        },
+        {
+          "id": "resources",
+          "file": "snapshots/0.1/suites/resources.json",
+          "content_sha256": "1b848f54e4da3a4f85a4cd5996f4066a616e54b7fe18ccdb6e5af5ffcc635bc2"
+        },
+        {
+          "id": "trust-controls",
+          "file": "snapshots/0.1/suites/trust-controls.json",
+          "content_sha256": "9cc76fefd9b9075c89c6fd76978b870d3a55d66c88b2b2ba42921c67689afedf"
+        },
+        {
+          "id": "chains",
+          "file": "snapshots/0.1/suites/chains.json",
+          "content_sha256": "34cb0c1296cbe45c70377d8829d98f0c122a2eca40b1f580187995cdcc3b2edd"
+        }
+      ]
+    },
+    "next": {
+      "target": "aeonic-temporal-wtc-v1-next",
+      "snapshot_id": "aeonic-temporal-wtc-cts-v1-snapshot-0.2",
+      "manifest_sha256": "5a8e98def36944545a10d19ce46f00cdbf3826d3bff3e374e0ad9cfd93cc7ade",
+      "source": {
+        "path": "sources/aes/v1/aeonic-temporal-wtc-v1.aeon",
+        "sha256": "e9e99aa589a83c51d3322fc4259065c16b7c3b171db8fb88e20e10327646d7de"
+      },
+      "schema": {
+        "path": "resources/aeonic-operations/v1/wtc-contract.schema.json",
+        "sha256": "17304cfb984db9ace5f126199187de069ed221d3356b455e52d5b8d2b833b3c3"
+      },
+      "defaults": {
+        "path": "resources/aeonic-operations/v1/wtc-resource-defaults.json",
+        "sha256": "bbf959aefca9d18d39b8e2979412efa9be208147e005f3e4440ae38e1fdab964"
+      },
+      "helpers": {
+        "runners/run_aeonic_temporal_wtc.py": "2ca827dac871ec777fbef778444a28758f34b6c84bc88afa3b4d7d082c43b634",
+        "runners/wtc_binding_checks.py": "1c3c596b223604a8d1e3f7b6fad69ec1b2f98f1f25df026d3424475eb876477f",
+        "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+        "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90"
+      },
+      "suites": [
+        {
+          "id": "resolution",
+          "file": "suites/resolution.json",
+          "content_sha256": "c8197f85a9a61ada514c06fcd3157ff518b4cc70db5c656337bef2950746bcf9"
+        },
+        {
+          "id": "materialization",
+          "file": "suites/materialization.json",
+          "content_sha256": "b66fa1ad215a03be223cf9d21a827a187085823fdb57e123f0482f022949f4d4"
+        },
+        {
+          "id": "export",
+          "file": "suites/export.json",
+          "content_sha256": "6c3014e5d8716d16401b19c38c57c7590dfdc64fd171d45c4a1786848706d233"
+        },
+        {
+          "id": "admission",
+          "file": "suites/admission.json",
+          "content_sha256": "351a121124e517957e92298c59dd07deb5891b30a24b2a332563635e19a1c08a"
+        },
+        {
+          "id": "resources",
+          "file": "suites/resources.json",
+          "content_sha256": "1b848f54e4da3a4f85a4cd5996f4066a616e54b7fe18ccdb6e5af5ffcc635bc2"
+        },
+        {
+          "id": "trust-controls",
+          "file": "suites/trust-controls.json",
+          "content_sha256": "9cc76fefd9b9075c89c6fd76978b870d3a55d66c88b2b2ba42921c67689afedf"
+        },
+        {
+          "id": "chains",
+          "file": "suites/chains.json",
+          "content_sha256": "34cb0c1296cbe45c70377d8829d98f0c122a2eca40b1f580187995cdcc3b2edd"
+        }
+      ]
+    },
+    "runner_files_sha256": {
+      "runners/run_aeonic_temporal_wtc.py": "2ca827dac871ec777fbef778444a28758f34b6c84bc88afa3b4d7d082c43b634",
+      "runners/wtc_snapshot_0_1.py": "f4a5a06c5c9ffeaa3b5638c1b0afa73bbc0ba97306c3d89828dfa46e5c6fc452",
+      "runners/wtc_binding_checks.py": "1c3c596b223604a8d1e3f7b6fad69ec1b2f98f1f25df026d3424475eb876477f",
+      "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+      "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90"
+    },
+    "resource_limits": {
+      "rawInputBytes": 65536,
+      "logicalRequestBytes": 65536,
+      "depth": 32,
+      "nodes": 8192,
+      "textBytes": 65536,
+      "assessmentBytes": 65536,
+      "candidatesPerQuery": 256,
+      "candidatesTotal": 512,
+      "authorityResponseBytes": 65536,
+      "authorityResponseBytesTotal": 131072,
+      "authorityWork": 8,
+      "verificationWork": 2,
+      "verificationInputBytes": 65536,
+      "verificationInputBytesTotal": 131072,
+      "verificationResponseBytes": 65536,
+      "verificationResponseBytesTotal": 131072,
+      "resultBytes": 262144,
+      "rawOutputBytes": 262144
+    },
+    "implementation_files_sha256": {
+      ".github/workflows/aeonic-wtc.yml": "1267ef01f47ae4af929bb9a4361aa64ab1ba7f49778fcc1f26cc57c8ee817264",
+      "docs/aeonic-temporal-wtc.md": "4c1196ec13cdec62e6da41e08057054c532119b452bb3032db8a881a6423a234",
+      "scripts/run-wtc-binding-cts.py": "34831234841fff8aae1d4ba676194d46300eff8491c246eea69882c5e879f776",
+      "scripts/wtc-cts-adapter.mjs": "ad5eb8b06ea03ff1e0acee6a5cf93915b39490b3b8dc6d903a2b3e158180c552",
+      "scripts/wtc-cts-schema.mjs": "a7e302bbbf7eef2dd12ed9f59584efa396579951098f59ebc78cb7ddd5c1f7b1",
+      "src/aeonic-temporal-wtc.d.ts": "4899c73e99798e6e39ce866824b6eb518d424fa38ba836587a9151ac2fa6deb9",
+      "src/aeonic-temporal-wtc.js": "4586e3e9e901982c51931bd7825b4dc02bd724740d4dceec7c9c83f77f37cb09",
+      "src/wtc/LICENSE": "0ab58b875c5d9a740cdbe013e906af53da1dfd2a5ce2aab9e828c52f8af0329c",
+      "src/wtc/cts-binding.schema.json": "aedc3cfda9726e9755857d8e811f8ec946249f77b568c0b1e3a3c89b482cdf59",
+      "src/wtc/demo-authority.json": "b59138db9ab45dab1e0d666fec85085c9a2a5b5242b363ecf9771f16d85ec017",
+      "src/wtc/json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
+      "src/wtc/temporal-wtc.js": "ea0f9e5b99802abaf2c42c66694e3c52ecec4efebe2c867c69394bab945e5a32",
+      "src/wtc/wtc-authority.js": "635f7e0cec721d6d58e2888b8101066d3845d177d3d3c5534c9aed097244d32a",
+      "src/wtc/wtc-contract.schema.json": "db89bcbf805385bc847e486692ee39f86e92640a67783861c97f463caf6141ea",
+      "src/wtc/wtc-data.js": "fa6310efef6e8e8bc3455d0f8d00d99efd7f9352be972acd796ddb54f5855099",
+      "src/wtc/wtc-resource-defaults.json": "bbf959aefca9d18d39b8e2979412efa9be208147e005f3e4440ae38e1fdab964",
+      "src/wtc/wtc-schema.js": "852d5d1a06a3f464fa23c7d74f5e24a911fba33a44d4c8e93c4d2f1f3f7ebb3c",
+      "test/types/wtc.mts": "be5f391e30c5585503ce1487e86e84066ddc4381fd9060fa930bcc7dbc8979c2",
+      "test/wtc-binding.test.js": "6f27ae00cc79f817edfb017ac6aecbd36853e64d08affd1847ee049d3db1b68f",
+      "test/wtc-playground.test.js": "7675b60132b2d9dbfbf57b90e93154c3fd951389625878e2e0fdc56d9c93a6a7",
+      "test/wtc-target.test.js": "48d407e8e08054ccda617cdca36458014eeea3b4285d0a33c8497e2b30f45cf5",
+      "tools/playground/wtc-program.mjs": "44a5421bfa02d648bc90dcaeccf09e57916ed67b2201c6efcc5cc562b38dfeb4",
+      "tools/playground/wtc-worker.mjs": "98adf444dfbb9a5b58e4c2bf880c066dc95236db386d75d4ebb0ab8fb3adafd6",
+      "tools/playground/wtc.css": "b1d42caeff33c6eb30c585efd2b7befb810dab8ec0c82ebcbf95ee74edec87c6",
+      "tools/playground/wtc.html": "7e65e8def62e2758ce1a04233e87459d593e7574507fc2ea6d2a42a483a4b00d",
+      "tools/playground/wtc.mjs": "48e3a6f2498cae931bc0769f573b2caa8ddd1f0233c644b7883ca34a9f02b75d"
+    },
+    "report_sha256": {
+      "results/wtc-frozen-all.json": "84485139f521f5acc64077ab8a8aea26acd16a4d675241620a9da47989a04289",
+      "results/wtc-frozen-export.json": "5b339960e106e5c02f0d8f27692ddfb5366fbface22d655eb6ed373f9c675434",
+      "results/wtc-frozen-materialization.json": "da9ba1c3cc96591a0dbc0feba5d6edda2e1686c2f629f47ffbe1f22fb41deb87",
+      "results/wtc-frozen-resolution.json": "5ed428870d59fd0ba2f1e79d532f6942092f6861d8f8a5cd613ed120cebae197",
+      "results/wtc-next-all.json": "f346a1850524890dda0b301e69d4777f271af2628c0584ce56553378d2729dd9",
+      "results/wtc-next-export.json": "25f0c502ec96e124d549ba0cf99347b9ba2c99db43f26130d2f2fbdbb1a20904",
+      "results/wtc-next-materialization.json": "50f7b4d640d31c03f65d3241c0c9557d29e45b9ef3a0518af8046a21bd7a2ce7",
+      "results/wtc-next-resolution.json": "0971317c71f8c06c62b4854e8f357d5574a0d071171e7627295498554474ac98"
+    },
+    "scope": "Controlled JavaScript executions with synthetic authority. Raw protocol results alone do not certify native semantics, IANA releases, physical UTC or host capacity."
+  }
+}

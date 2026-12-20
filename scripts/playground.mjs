@@ -121,8 +121,8 @@ export function createPlaygroundServer({aeonRoot, positionalAdapter = null}) {
         response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
         return response.end(request.method === 'HEAD' ? undefined : html);
       }
-      if (pathname === '/tools/playground/arithmetic.html') {
-        const html = await readFile(resolve(repo, 'tools/playground/arithmetic.html'), 'utf8');
+      if (['/tools/playground/arithmetic.html', '/tools/playground/wtc.html'].includes(pathname)) {
+        const html = await readFile(resolve(repo, pathname.slice(1)), 'utf8');
         response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
         return response.end(request.method === 'HEAD' ? undefined : html);
       }

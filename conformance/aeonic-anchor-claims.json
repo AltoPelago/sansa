@@ -82,9 +82,9 @@
       "tools/playground/arithmetic-evaluator.mjs": "5e4e93971a7d1bbe8232d19165cf34e5900031c2a0be7c0872bcca1461738f6f",
       "tools/playground/arithmetic-worker.mjs": "c4e9683c3202df9c9190b7fb1510c2faa3aa750fe94c7decbb320c0fe769abf4",
       "tools/playground/arithmetic.mjs": "6a117de35375531bac91dfb543bdd87858da623fd85fe450083ef7791ab94589",
-      "tools/playground/arithmetic.html": "355a51ea3b9d107487ff96bf2e8d3b99c1545c37bc0cda9b85d79d27c4de0c3a",
+      "tools/playground/arithmetic.html": "9011b5d0f80a04b5685efb4b6ba0a9821e2fbc94746d56777941d19b55f8df88",
       "tools/playground/anchor-examples.mjs": "57ad2b7076ef7732fa10fb09aa95e899e1d9034ff3fde2ec7073da92c9715fbc",
-      "package.json": "6ccb8bbe67ac977fbd818be621b6b11e06b75e49c19ec42dec4e4f2fb68c41e8"
+      "package.json": "18b36afbadb5c69b0de62ba75c591cec90f2466619585aa1de3f3e280090903b"
     },
     "limits": [
       "2026-12-04: Replayed pinned Civil Anchor suites and capacity probes after direct Resolve rank admission. Reports match retained evidence after normalizing the working directory.",

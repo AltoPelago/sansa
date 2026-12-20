@@ -1,0 +1,47 @@
+name: Aeonic WTC
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot-0-1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    env:
+      AEONITE_CTS_ROOT: ${{ github.workspace }}/wtc-cts/cts
+      AEONITE_WTC_SPECS_ROOT: ${{ github.workspace }}/wtc-specs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-cts
+          ref: 41e445b3ac75ea6582b9b2d2694e4d2946190def
+          path: wtc-cts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-specs
+          ref: d7dedce48917235132886970e1787db5b6512fac
+          path: wtc-specs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install shared runner dependencies
+        run: python3 -m pip install -r wtc-cts/runners/requirements-aeonic-operations.txt
+      - run: node scripts/validate-cts-claims.mjs --claims conformance/aeonic-wtc-claims.json
+      - run: node --test test/wtc-*.test.js
+      - run: |
+          for selection in all resolution materialization export; do
+            npm run cts:aeonic-wtc -- --capability-set "$selection"
+            npm run cts:aeonic-wtc -- --next --capability-set "$selection"
+          done
+      - run: npx --yes --package typescript@5.9.3 tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext test/types/wtc.mts
