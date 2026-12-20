@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { evaluateQuery, resolveAddress } from '@altopelago/sansa';
 import { createNamespace, openView } from '@altopelago/sansa/namespaces';
-import { resolveValues, queryValues, distinctBindings, countValues, sameBinding } from '@altopelago/sansa/semantic-values';
+import { resolveValues, queryValues, materializeResults, distinctBindings, countValues, sameBinding } from '@altopelago/sansa/semantic-values';
 
 async function open(t, namespaceId = 'staff', snapshotId = '12') {
   const locations = new Map();
@@ -179,4 +179,86 @@ test('each contextual root is read once for both provenance and selection', asyn
     assert.equal(reads, 1);
     assert.equal((query ? first.candidate : first).canonicalAddress, set.envelope.context.canonicalAddress);
   }
+});
+
+test('replay after retirement keeps equal values at distinct locations and refuses uncaptured reads', async t => {
+  const view = await open(t);
+  const source = 'from $.people.* where .name == "Carol" select .name';
+  const missing = 'from $.people.* select .email';
+  const set = ok(queryValues(view, source));
+  const options = { mode: 'bindings', maxUnits: 4, authorize: () => true };
+  const names = materializeResults(set, options);
+  const absence = materializeResults(ok(queryValues(view, missing)), options);
+  const values = materializeResults(set, { ...options, mode: 'values' });
+  await view.close();
+  const historical = names.replay(source);
+  assert.equal(historical.envelope.evaluation, set.envelope.evaluation);
+  assert.deepEqual(historical.records.map(r => r.origins[0].ordinal), [2, 3]);
+  assert.deepEqual(historical.records.map(r => r.candidate.canonicalAddress), ['$.people[2]', '$.people[3]']);
+  const children = historical.records.map(r => r.selected.items[0]);
+  assert.deepEqual(children.map(c => c.value), ['Carol', 'Carol']);
+  assert.deepEqual(children.map(c => c.location.canonicalAddress), ['$.people[2].name', '$.people[3].name']);
+  assert.notDeepEqual(children[0].location.identity, children[1].location.identity);
+  assert.equal(children[0].semanticType, 'string');
+  assert(!('binding' in children[0].location));
+  assert(!('candidate' in values.read().records[0]));
+  assert(!('location' in values.read().records[0].selected.items[0]));
+  assert.throws(() => values.replay(source), { code: 'unavailable' });
+  assert.throws(() => names.replay(missing), { code: 'unavailable' });
+  assert(absence.replay(missing).records.every(r => r.selected.items.length === 0));
+  const refreshed = await open(t, 'staff', '13');
+  assert(!sameBinding(children[0].location, ok(queryValues(refreshed, source)).occurrences[0].value.selected.occurrences[0].value));
+  assert.equal(names.read().envelope.scope.snapshotId, '12');
+});
+
+test('constructed captures detach values and recheck each use, including export', async t => {
+  const view = await open(t);
+  const source = 'from $.people.* limit 1 select { name = .name }';
+  const rows = ok(queryValues(view, source, {}, { complete: false }));
+  let permitted = true;
+  const capture = materializeResults(rows, { mode: 'values', maxUnits: 3, authorize: () => permitted });
+  rows.occurrences[0].value.selected.value.name = 'changed';
+  await view.close();
+  const detached = capture.exportValues();
+  assert.deepEqual(detached, { complete: false, reasons: ['incomplete'], values: [{ name: 'Zoe' }] });
+  assert.throws(() => { detached.values[0].name = 'modified'; }, TypeError);
+  permitted = false;
+  for (const read of [capture.read, capture.exportValues, () => capture.replay(source)]) {
+    assert.throws(read, { code: 'denied' });
+  }
+  assert.equal(detached.values[0].name, 'Zoe');
+  capture.dispose();
+  permitted = true;
+  assert.throws(capture.read, { code: 'unavailable' });
+});
+
+test('materialisation is atomic on work exhaustion, revocation and unsupported binding values', async t => {
+  const view = await open(t);
+  const options = { mode: 'bindings', maxUnits: 8, authorize: () => true };
+  const rows = ok(queryValues(view, 'from $.people.* select .name'));
+  assert.throws(() => materializeResults(rows, { ...options, maxUnits: 7 }), { code: 'exhausted' });
+  let checks = 0;
+  assert.throws(() => materializeResults(rows, { ...options, authorize: () => ++checks === 1 }), { code: 'denied' });
+  assert.throws(() => materializeResults(rows, { ...options, authorize: async () => true }), { code: 'denied' });
+  assert.throws(() => materializeResults(ok(queryValues(view, 'from $.people.* select .')), options), { code: 'unsupported' });
+  const empty = ok(queryValues(view, 'from $.missing select .'));
+  assert.deepEqual(materializeResults(empty, { ...options, maxUnits: 0 }).read().records, []);
+  await view.close();
+  assert.throws(() => materializeResults(rows, options), { code: 'unavailable' });
+});
+
+test('projected data rejects accessors without calling them and bounds nested copies', async t => {
+  const view = await open(t);
+  const rows = ok(queryValues(view, 'from $.people.* limit 1 select { name = .name }'));
+  const object = rows.occurrences[0].value.selected.value;
+  const options = { mode: 'values', maxUnits: 5, authorize: () => true };
+  object.name = ['Carol', 'Alice'];
+  const saved = materializeResults(rows, options);
+  object.name.reverse();
+  assert.deepEqual(saved.exportValues().values[0].name, ['Carol', 'Alice']);
+  assert.throws(() => materializeResults(rows, { ...options, maxUnits: 4 }), { code: 'exhausted' });
+  let reads = 0;
+  Object.defineProperty(object, 'name', { get() { reads++; throw new Error('unexpected getter'); } });
+  assert.throws(() => materializeResults(rows, options), { code: 'unsupported' });
+  assert.equal(reads, 0);
 });

@@ -37,4 +37,19 @@ The envelope records scope, root, optional context, source text, evaluation iden
 
 The optional fourth argument carries known upstream coverage for this read, for example `{ complete: false, reasons: ['bounded'] }`. Omission assumes complete input. Supply disclosure-safe reasons. A restricted gap can omit reasons and receives `incomplete`. Successful evaluation over an incomplete input remains incomplete through empty selections, consolidation and count. A Query budget failure still fails atomically.
 
-This first slice supports a single input scope. It does not implement durable capture, replay, cross-view combinations, Graph value types or SO authorisation. The envelope contains protected data. It cannot be used as an external access grant. Closing the view stops further guarded operations. It cannot retract an object previously handed to a caller.
+The envelope contains protected data. It cannot be used as an external access grant. Closing the view stops further guarded operations. It cannot retract an object previously handed to a caller.
+
+## Retain one projection in memory
+
+Call `materializeResults(result.value, { mode, maxUnits, authorize })` before closing the view. This accepts a successful semantic Query Result Set. Keep the handle in the host. Capture copies the selected data and retains the scope, original evaluation, ordered origins and coverage. It does not retain the provider or require live navigation.
+
+- `mode: 'values'` captures selected payloads. The protected `read()` result includes the envelope and origins. It cannot reproduce a binding projection.
+- `mode: 'bindings'` also records the candidate and selected locations. `replay(source)` returns the captured records only for the original Query text. A captured empty selection is known absence. Another field, changed Query or value-only capture yields `unavailable`. Replay neither navigates the original tree nor consults a newer snapshot.
+- `exportValues()` returns detached values and coverage. Binding selections are arrays even for one child. The host must approve all exported fields and coverage details. An earlier export remains usable after revocation.
+- `dispose()` expires the handle. Refresh requires a new admission, view and Query.
+
+Supply a trusted synchronous `authorize(action, envelope)` that checks current authority. Only literal `true` permits access. The host checks `capture` before copying and before returning the handle, then `read`, `replay` or `export` on every use. Use an independent policy reference so this callback does not keep the original view alive. A released read cannot be recalled.
+
+The current representation supports primitive binding payloads, scalar results and plain projected data with dense arrays and enumerable string keys. It rejects unsupported container bindings and accessor fields. It cannot reproduce native reference behaviour or navigate uncaptured children. Keep input data immutable. A unit covers one result record, one selected binding or one projected data node. The copier limits container nesting to 64 levels. These bounds do not limit string bytes, property enumeration or provider callback work. Exceeding the allowance throws `exhausted` without returning a partial handle.
+
+Durable storage, cross-view combinations, Graph values and SO policy integration remain outside this implementation.
