@@ -63,3 +63,20 @@ The fixture prepares the visible rows before either provider compiles them. It m
 Both providers support moving Eve behind Alice while Bob still comes first. If Alice precedes Bob, AEON text compilation reports `FORWARD_REFERENCE`. Cassette can install the pointer after both records exist. The suite records this difference explicitly.
 
 These ordinary views exercise visible evidence, separate step and name permissions, and counts including people without managers. A complete directory result covers only that directory. The fixture does not qualify an authorised provider, reverse traversal, local mounts, SO enforcement or execution budgets.
+
+## Exercise execution budgets
+
+Run `node --test test/namespaces-budget.test.js` for local work accounting. Run `node --test test/integration/namespace-budgets.mjs` separately for the 23 candidate N16–N19 examples. The second command needs the sibling `aeonite-org/aeonite-cts/cts` directory or an `AEONITE_CTS_ROOT` pointing at an equivalent CTS root with the candidate 0.2 manifest and suite.
+
+The test host calls `openView` and `resolveValues` on an instrumented directory. Each example checks the public outcome separately from the protected list of charges and first refused action. Resolve enforces its own identity limit. The provider shares one work balance across opening, lookup, validation, retry and fallback.
+
+| Prepared operation | Units required for success |
+| --- | --- |
+| Prove Bob is unique when he appears first | 2 identity inspections |
+| Open the prepared partition and look up Bob | 2 work units |
+| Use the index or scan past Alice | 1 or 2 work units respectively |
+| Reject a stale index and scan the pinned snapshot | 3 work units, or 4 with a retry |
+
+The separate request-time construction test charges one unit to open, one per physical row inspected, one per visible binding built and one for lookup. Two visible rows cost six units. Three excluded rows increase that to nine. The tests stop at every possible refusal and check which source rows and values were actually read.
+
+This construction schedule can reveal excluded work through exhaustion. An authorised host requiring equivalent outcomes across hidden changes must use a suitable prepared partition or uniformly decline the operation. These tests exercise an ordinary fixture provider. They do not establish execution guarantees for the SDK, Cassette or SO.
