@@ -15,7 +15,7 @@ runner="$CTS/runners/test_sansa_standalone.mjs"
 
 for explicit in 0 1; do
   SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=semantic \
-    SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text,g0-forward,g0-empty,g0-repeated-start \
+    SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text,g0-forward,g0-empty,g0-repeated-start,g0a-symbol,g0b-toggle,g0b-on,g0c-enumerate,g0c-mixed,g0c-value-filter \
     node --test "$runner" || exit 1
 done
 
@@ -28,11 +28,11 @@ SANSA_STANDALONE_TRACK=execution-budget \
 
 The adapter builds an immutable local list with typed name fields. Each case
 opens a fresh ordinary view with Resolve (N0), Query (V0), or Resolve,
-Query and graph-step (G0). All use
+Query and graph-step (G0 and variants). All use
 the default AEON value profile. The runs use public package exports without
 SO, external execution, permission callbacks or storage. The explicit run
 supplies the same 100,000 local checks and 10,000 Transform limits as the
-defaults. For G0 it also supplies explicit Graph bounds. This repeats seven
+defaults. For G0 it also supplies explicit Graph bounds. This repeats thirteen
 semantic observations. The fifteen budget observations run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -50,6 +50,14 @@ actual source, target, evidence, typed predicate, Step and input origins.
 Enumeration still returns the assertion for a start with no outgoing edges.
 The five budget cases observe Path occurrences before any consolidation.
 
-This selection excludes G0a–c, S1, virtual and authorised views, managed
+The typed cases are semantic checks. G0a preserves a symbol through
+enumeration and traversal. G0b checks two distinct toggle tokens. G0c
+enumerates mixed predicates separately, then exercises the structured
+Relationship Query. It checks atomic failure on an unrestricted comparison
+and returns original evidence indices after narrowing and equality. These
+six cases add no execution-budget CTS claims. The additional typed budget
+checks in `test/standalone-graph.test.js` are implementation tests only.
+
+This selection excludes S1, virtual and authorised views, managed
 retention and provider schedules. Unsupported cases fail if passed to the
 adapter. No full module or combined standalone qualification is implied.

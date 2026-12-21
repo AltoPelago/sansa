@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLocalGraph } from '@altopelago/sansa/graph';
+import { createLocalGraph, queryRelationships, RELATIONSHIP_QUERY } from '@altopelago/sansa/graph';
 import { openLocalView } from '@altopelago/sansa/namespaces';
 import { resolveValues, countValues, sameBinding } from '@altopelago/sansa/semantic-values';
 
@@ -8,13 +8,13 @@ const edge = { source: '$.alice', target: '$.bob', evidence: '$.first',
   predicate: { type: 'string', value: 'knows' } };
 const declaration = (assertions = [edge]) => ({ id: 'friends', version: '1', assertions });
 
-async function local(t, capabilities = ['resolve', 'graph-step']) {
+async function local(t, capabilities = ['resolve', 'graph-step'], profiles = {}) {
   const children = ['alice', 'bob', 'first', 'second'].map(name => ({ name, address: '$.' + name }));
   const root = { address: '$', children };
   const { view } = await openLocalView({
     scope: { namespaceId: 'local', snapshotId: '1', selection: {
       definition: { id: 'test', version: '1' }, exposureRef: 'test',
-      profiles: {}, mounts: {}, root: { kind: 'fresh' },
+      profiles, mounts: {}, root: { kind: 'fresh' },
     } },
     capabilities, namespace: { root },
     location: b => ({ bindingId: b.address, canonicalAddress: b.address }),
@@ -87,4 +87,90 @@ test('reject duplicate evidence, missing or noncanonical targets, unsupported ty
   const oversized = [edge];
   Object.defineProperty(oversized, 0, { get() { assert.fail('mapping read before admission'); } });
   assert.throws(() => createLocalGraph(view, declaration(oversized), { maxRelationships: 0 }), { code: 'exhausted' });
+});
+
+const string = value => ({ type: 'string', value });
+const symbol = value => ({ type: 'symbol', value });
+const toggle = value => ({ type: 'toggle', value });
+const typedCapabilities = ['resolve', 'query', 'graph-step'];
+
+function typedGraph(view, predicates, predicateTypes = ['string', 'symbol', 'toggle']) {
+  const assertions = predicates.map((predicate, i) => ({
+    ...edge, predicate, evidence: ['$.first', '$.second', '$.alice', '$.bob'][i],
+  }));
+  return createLocalGraph(view, { ...declaration(assertions), predicateTypes });
+}
+
+test('typed declarations preserve exact symbol payloads and distinct toggles through Steps and Query', async t => {
+  const view = await local(t, typedCapabilities);
+  const predicates = [symbol('é'), symbol('e\u0301'), toggle('yes'), toggle('on')];
+  const graph = typedGraph(view, predicates);
+  const paths = graph.oneHop(resolveValues(view, '$.alice').value);
+  assert.deepEqual(paths.occurrences.map(item => item.value.steps[0].predicate), predicates);
+  for (const [index, equals] of predicates.entries()) {
+    const subset = graph.enumerate({ predicateType: equals.type });
+    const result = queryRelationships(subset, { equals });
+    assert(result.ok);
+    assert.equal(countValues(result.value).value, 1);
+    const [row] = result.value.occurrences;
+    assert.equal(row.origins[0].source.ordinal, index);
+    assert.equal(row.value.candidate, paths.occurrences[index].value.steps[0].relationship);
+    assert.equal(row.value.selected, row.value.candidate);
+  }
+});
+
+test('mixed Query fails atomically after a match and narrowing preserves both ordinal spaces', async t => {
+  const view = await local(t, typedCapabilities);
+  const equals = string('knows');
+  const graph = typedGraph(view, [equals, symbol('knows'), string('likes'), equals]);
+  const all = graph.enumerate();
+  assert.deepEqual(queryRelationships(all, { equals }), { ok: false, error: 'incompatible-comparison' });
+  const narrowed = graph.enumerate({ predicateType: 'string' });
+  const { value } = queryRelationships(narrowed, { equals });
+  assert.equal(value.envelope.query, RELATIONSHIP_QUERY);
+  assert.equal(value.envelope.valueProfile, 'aeon.value.default.v1');
+  assert.equal(value.envelope.predicateType, 'string');
+  assert.equal(value.envelope.inputEvaluation, narrowed.envelope.evaluation);
+  assert.deepEqual(value.occurrences.map(({ origins: [o] }) => [o.ordinal, o.source.ordinal]), [[0, 0], [2, 3]]);
+  assert.equal(value.occurrences[1].value.selected, all.occurrences[3].value);
+  assert.equal(all.occurrences.length, 4);
+  const empty = queryRelationships(graph.enumerate({ predicateType: 'toggle' }), { equals: toggle('off') });
+  assert.equal(empty.value.envelope.complete, true);
+  assert.equal(countValues(empty.value).value, 0);
+  assert.throws(() => queryRelationships({ ...all }, { equals }), { code: 'incompatible' });
+  await view.close();
+  assert.throws(() => queryRelationships(narrowed, { equals }), { code: 'unavailable' });
+  assert.throws(() => countValues(value), { code: 'unavailable' });
+});
+
+test('predicate admission rejects unsupported domains and invalid tokens before narrowing', async t => {
+  const view = await local(t);
+  for (const value of [true, 'true', 'YES', 1]) {
+    assert.throws(() => typedGraph(view, [string('first'), toggle(value)]), { code: 'invalid-mapping' });
+  }
+  for (const types of [[], ['string', 'string'], ['boolean'], ['number']]) {
+    assert.throws(() => typedGraph(view, [], types), { code: 'unsupported' });
+  }
+  const incompatible = await local(t, typedCapabilities, { valueSemantics: 'other' });
+  assert.throws(() => typedGraph(incompatible, [string('a')]), { code: 'unsupported' });
+  const graph = typedGraph(view, [symbol('knows')], ['symbol']);
+  assert.throws(() => graph.enumerate({ predicateType: 'string' }), { code: 'unsupported' });
+  const set = graph.enumerate();
+  assert.throws(() => queryRelationships(set, { equals: symbol('knows') }), { code: 'unsupported' });
+});
+
+test('typed budgets charge narrowed outputs and all Query inputs, including rejected candidates', async t => {
+  const view = await local(t, typedCapabilities);
+  const equals = string('knows');
+  const graph = typedGraph(view, [symbol('knows'), string('likes'), equals, equals]);
+  const set = graph.enumerate({ predicateType: 'string', maxResults: 3 });
+  assert.equal(set.occurrences.length, 3);
+  assert.throws(() => graph.enumerate({ predicateType: 'string', maxResults: 2 }),
+    { code: 'exhausted', used: 2, refused: 3 });
+  assert.throws(() => queryRelationships(set, { equals, maxInputs: 2 }), { code: 'exhausted' });
+  assert.throws(() => queryRelationships(set, { equals, maxResults: 1 }),
+    { code: 'exhausted', used: 1, refused: 2 });
+  const result = queryRelationships(set, { equals, maxInputs: 3, maxResults: 2 });
+  assert.equal(countValues(result.value).value, 2);
+  assert.equal(queryRelationships(set, { equals: string('other'), maxResults: 0 }).value.occurrences.length, 0);
 });

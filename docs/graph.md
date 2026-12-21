@@ -1,7 +1,7 @@
-# Standalone Graph G0
+# Standalone Graph G0 and typed predicates
 
 The experimental `@altopelago/sansa/graph` entry point handles directed
-string assertions in a prepared ordinary local view with a fresh root and
+assertions in a prepared ordinary local view with a fresh root and
 the `resolve` and `graph-step` capabilities. It uses no orchestrator,
 schema registry, external execution object or policy callback. Existing
 `traverseGraph` and `traverseGraphSequence` callers keep their original APIs.
@@ -46,6 +46,43 @@ envelope records the original starts or evidence population, declaration,
 scope, evaluation and limits. Closing the view stops further operations.
 These in-process values retain live bindings and provide no export guarantee.
 
+## Typed predicates and Relationship Query
+
+Declarations default to `predicateTypes: ['string']`. Opt into `symbol` or
+`toggle` explicitly. This local profile uses `aeon.value.default.v1`.
+It rejects an incompatible pinned value profile, unknown or duplicate
+domains, malformed payloads and unsupported toggle tokens. Symbol equality
+compares the exact payload. Toggles retain `yes`, `no`, `on` or `off`.
+Validation covers every assertion before any narrowing.
+
+The separately versioned `sansa.graph.relationship-equality.v1` operation
+requires the view's Query capability. Its structured request implements
+`from relationships where predicate == literal select .` over a supplied
+Relationship Set. It uses the shared scalar equality operation. The API
+adds no syntax to the ordinary Query parser.
+
+```js
+import { createLocalGraph, queryRelationships } from '@altopelago/sansa/graph';
+
+export function matchingFriends(view, assertions) {
+  const graph = createLocalGraph(view, {
+    id: 'contacts', version: '1', predicateTypes: ['string', 'symbol'], assertions,
+  });
+  const strings = graph.enumerate({ predicateType: 'string' });
+  return queryRelationships(strings, { equals: { type: 'string', value: 'knows' } });
+}
+```
+
+A literal must belong to a declared domain. On an unrestricted set, an
+incompatible comparison returns `{ ok: false, error: 'incompatible-comparison' }`
+and no partial records, even after earlier matches. Invalid declarations,
+missing capabilities and budget faults throw. Success returns a live
+`relationshipResultSet` in `value`. Each record preserves the candidate
+itself as the selection. Its origin ordinal is the Query input position.
+The source origin ordinal identifies the original assertion before
+narrowing. The result envelope retains the restriction, literal, profile,
+input evaluation and limits.
+
 ## Limits
 
 Construction resolves the mapping once, independently of requests. It
@@ -57,6 +94,11 @@ nonnegative safe integers in the options argument of the relevant call.
 Local view checks apply throughout. Exhaustion throws without returning a
 partial collection. A result limit fault reports `used` and `refused`.
 
+Enumeration charges only emitted relationships after type restriction.
+Query independently admits up to 10,000 input occurrences (`maxInputs`)
+and 10,000 matching Result Records (`maxResults`) by default. Supply
+overrides alongside `equals`. A nonmatch still consumes input capacity.
+
 See [standalone qualification](../conformance/standalone.md) for the exact
-scope. Graph Query, Graph Transform, other predicate types, reverse traversal,
+scope. General Graph Query, Graph Transform, additional types, reverse traversal,
 expansion and cross-view retention remain outside this slice.
