@@ -206,7 +206,17 @@ class Run {
       vout: 0,
       used: [],
     });
-    this.w = elapsedQueries({ ctx: { clock: 'directUTC' }, lim, options });
+    // Native providers must pass the same descriptor and brand checks as
+    // requests. The browser worker uses only the internal table provider.
+    const admitResponse = ctx.native
+      ? (value, limits, stage, location, reason, logicalRequestBytes) => {
+          const response = admitElapsed(value, { ...limits, logicalRequestBytes }, false, ctx.native);
+          check(response !== undefined, 'resource_limit', stage, location);
+          check(typeof response !== 'symbol', reason, stage, location);
+          return response;
+        }
+      : undefined;
+    this.w = elapsedQueries({ ctx: { clock: 'directUTC' }, lim, options, admitResponse });
     this.work = this.w.work;
     this.work.mapping = 0;
   }
@@ -498,6 +508,20 @@ class Run {
         validateElapsedEvidence(x);
       } catch {
         this.need(false, bad);
+      }
+      // A completed local mapping determines both the offset agreement
+      // and the authority verdict, independent of the later selection.
+      const mapping = a.zoneMapping;
+      if (mapping && mapping.cardinality !== 'unresolved') {
+        const known = c.anchor && c.anchor !== '-00:00';
+        if (known && mapping.omittedOutOfRange === '0') {
+          const match = mapping.candidates.some((v) => BigInt(v.offsetSeconds) === offset(c.anchor));
+          this.need(a.offsetAgreement === (match ? 'matching' : 'nonmatching'), bad);
+        }
+        this.need(
+          a.authorityAssessment === (a.offsetAgreement === 'nonmatching' ? 'contradicted' : 'confirmed'),
+          bad,
+        );
       }
       if (kind === 'materialization.v1') {
         const { action, fractionScale } = x.outputPolicy;

@@ -554,7 +554,7 @@ class Invocation {
       response = observation.value;
     }
     this.stop('afterQuery');
-    response = admit(
+    response = (this.admitResponse ?? admit)(
       response,
       this.lim,
       'query',

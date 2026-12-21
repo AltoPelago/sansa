@@ -401,6 +401,20 @@ test('portable materializations require the same confirmed gap as Sun-dial', () 
   const v = createElapsedContext({ ...options, verify: () => ({ verified: true }) });
   for (const mode of ['reference', 'reject', 'preserve']) {
     const a = resolve(mode);
+    for (const changed of [
+      { authorityAssessment: 'confirmed' },
+      { authorityAssessment: 'confirmed', offsetAgreement: 'matching' },
+    ]) {
+      const altered = {
+        ...m,
+        record: 'materialization.v1',
+        assessment: { ...a.result.assessment, ...changed },
+      };
+      const invalid = v.shiftElapsed(altered, amount('0'));
+      assert.equal(invalid.result.reason, 'invalid_operand');
+      assert.equal(invalid.result.work.verification, '0');
+      assert.equal(invalid.handle, null);
+    }
     const out = v.shiftElapsed(
       { ...m, record: 'materialization.v1', assessment: a.result.assessment },
       amount('0'),
@@ -434,6 +448,37 @@ test('both verifier boundaries accept plain records and reject disguised native 
       assert.throws(setup, TypeError);
       assert.equal(out.result.reason, 'invalid_verifier_response');
       assert.equal(out.handle, null);
+    }
+  }
+});
+
+test('elapsed provider replies must be plain at the root and in projection data', () => {
+  for (const layer of ['root', 'projection']) {
+    for (const native of [null, new Date(), new Map()]) {
+      const auth = registerWtcAuthority({
+        pin: options.authority.pin,
+        zones: ['Etc/UTC'],
+        identity: 'projection',
+        verify: () => true,
+        query({ kind, zone, instant }) {
+          const reply = {
+            kind,
+            status: 'ok',
+            projection: { zone, local: instant.slice(0, -1), offsetSeconds: '0' },
+          };
+          const record = Object.setPrototypeOf(native ?? {}, null);
+          if (layer === 'root') return Object.assign(record, reply);
+          reply.projection = Object.assign(record, reply.projection);
+          return reply;
+        },
+      });
+      const out = ctx.shiftElapsed(last, amount('0'), {}, { resolvers: { source: auth } });
+      if (!native) assert.ok(out.handle);
+      else {
+        assert.equal(out.result.reason, 'invalid_provider_response');
+        assert.equal(out.result.work.providerCallbacks, '1');
+        assert.equal(out.handle, null);
+      }
     }
   }
 });
