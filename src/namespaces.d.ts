@@ -63,6 +63,8 @@ export type OpenResult<B extends ViewBinding> =
 
 export type NamespaceFailure = Extract<OpenResult<ViewBinding>, { ok: false }>['code']
 export declare class NamespaceFault extends Error {
+  readonly used?: number
+  readonly refused?: number
   readonly code: NamespaceFailure
   constructor(code: NamespaceFailure)
 }
@@ -84,4 +86,10 @@ export declare function openView<B extends ViewBinding>(
   provider: NamespaceProvider<B>,
   request: OpenRequest,
   execution: Execution
+): Promise<OpenResult<B>>
+
+// Ordinary prepared snapshots only. The finite check allowance spans the view lifetime.
+export declare function openLocalView<B extends ViewBinding>(
+  prepared: Parameters<typeof createNamespace<B>>[0],
+  options?: { maxChecks?: number }
 ): Promise<OpenResult<B>>

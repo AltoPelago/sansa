@@ -19,6 +19,7 @@ export interface Origin {
   readonly evaluation: symbol
   readonly ordinal: number
   readonly child?: number
+  readonly source?: Origin
 }
 
 export interface Occurrence<T> {
@@ -38,7 +39,7 @@ export interface EvaluationEnvelope extends Coverage {
   readonly context?: BindingLocation
   readonly source: string
   readonly evaluation: symbol
-  readonly operations: readonly ('resolve' | 'query' | 'distinctBindings' | 'count')[]
+  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count')[]
   readonly reasons: readonly string[]
   readonly valueProfile?: string
 }
@@ -75,12 +76,16 @@ export declare function sameBinding(
   right: Pick<BindingValue<ViewBinding>, 'identity'>
 ): boolean
 
+export declare function selectedBindings<B extends ViewBinding>(
+  input: ResultSet<B>, indices: readonly number[], limits?: { maxInputs: number, maxResults: number }
+): BindingSet<B>
+
 export declare function distinctBindings<B extends ViewBinding>(
-  input: BindingSet<B>, limits: { maxInputs: number, maxResults: number }
+  input: BindingSet<B>, limits?: { maxInputs: number, maxResults: number }
 ): BindingSet<B>
 
 export declare function countValues<B extends ViewBinding>(
-  input: BindingSet<B> | ResultSet<B>, limits: { maxInputs: number }
+  input: BindingSet<B> | ResultSet<B>, limits?: { maxInputs: number }
 ): { readonly type: 'count', readonly value: number, readonly envelope: EvaluationEnvelope }
 
 export type CaptureAction = 'capture' | 'read' | 'export' | 'replay'

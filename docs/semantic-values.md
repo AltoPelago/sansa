@@ -27,6 +27,23 @@ export function countPeople(view) {
 
 Each set has `occurrences` and an `envelope`. Each occurrence has a `value` and ordered `origins`. A binding value retains the actual binding, its canonical address and an identity. `sameBinding(a, b)` compares namespace ID, logical snapshot ID and binding ID. Equal scalar payloads or identical addresses in different views do not imply equal bindings.
 
+Use `selectedBindings(resultSet, indices)` to build a fresh Binding Set from
+singleton Query selections. Indices refer to returned rows in result order.
+For example, `[1, 1, 0]` takes the second row twice and the first row once.
+Each occurrence gets a fresh input position within one new evaluation.
+Its `origin.source` retains the selected child’s Query origin. Consolidating
+the repeated binding keeps both contributors. Invalid indices fail, and
+referenced scalar, object, empty or multi-binding selections are incompatible.
+An empty index list produces an empty set with the original coverage.
+
+Omitting limits on `selectedBindings`, `distinctBindings` or `countValues`
+allows 10,000 input occurrences per operation and 10,000 output bindings
+where applicable. For `selectedBindings` the inputs are all Query rows and
+each index consumes one result. Explicit limits must contain all applicable
+fields. A count checks the known collection size in bulk. On input exhaustion
+its fault reports logical admitted units in `used` and the first rejected
+one-based unit in `refused`. No partial count is returned.
+
 Resolve ordinals are zero-based positions in the resolved sequence. Query assigns them to `from` candidates before filtering, stable sorting, offset and limit. Nested bindings add a zero-based `child` position. Repeated appearances of one binding retain separate origins. Each read receives a fresh process-local symbol, including when its result is empty.
 
 `distinctBindings(set, { maxInputs, maxResults })` keeps the first representative for each binding and all contributors in encounter order. `countValues(set, { maxInputs })` counts occurrences, including duplicates. Both require a live collection from this module. Validate upstream limits as well as these local bounds. The input unit is one occurrence, and each distinct output binding costs one result. Exceeding either limit throws `NamespaceFault` with code `exhausted`. Neither operation truncates its result.

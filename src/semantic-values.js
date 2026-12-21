@@ -119,17 +119,53 @@ function allowance(value) {
   return value;
 }
 
+const defaultLimits = freeze({ maxInputs: 10_000, maxResults: 10_000 });
+
 function transformation(input, operation, maxInputs) {
   const view = owners.get(input);
   if (!view) throw new NamespaceFault('incompatible');
   rootLocation(view);
-  if (input.occurrences.length > allowance(maxInputs)) throw new NamespaceFault('exhausted');
+  const admitted = Math.min(input.occurrences.length, allowance(maxInputs));
+  if (admitted < input.occurrences.length) {
+    const error = new NamespaceFault('exhausted');
+    if (operation === 'count') {
+      error.used = admitted;
+      error.refused = admitted + 1;
+    }
+    throw error;
+  }
   const envelope = freeze({ ...input.envelope,
     operations: freeze([...input.envelope.operations, operation]) });
   return { view, envelope };
 }
 
-export function distinctBindings(input, { maxInputs, maxResults }) {
+// Form a new sequence from singleton Query projections. Preserve the Query
+// origin separately from each occurrence in the newly ordered input.
+export function selectedBindings(input, indices, { maxInputs, maxResults } = defaultLimits) {
+  if (input.type !== 'resultSet' || !Array.isArray(indices)) throw new NamespaceFault('incompatible');
+  const { view, envelope } = transformation(input, 'selectedBindings', maxInputs);
+  const size = indices.length;
+  if (size > allowance(maxResults)) throw new NamespaceFault('exhausted');
+  const evaluation = Symbol('selectedBindings');
+  const items = [];
+  for (let ordinal = 0; ordinal < size; ordinal++) {
+    const index = indices[ordinal];
+    if (!Number.isSafeInteger(index) || index < 0 || index >= input.occurrences.length) {
+      throw new RangeError('Invalid result index');
+    }
+    const selected = input.occurrences[index].value.selected;
+    if (selected.type !== 'bindingSet' || selected.occurrences.length !== 1) {
+      throw new NamespaceFault('incompatible');
+    }
+    const [item] = selected.occurrences;
+    const origin = freeze({ evaluation, ordinal, source: item.origins[0] });
+    items.push(freeze({ value: item.value, origins: freeze([origin]) }));
+  }
+  rootLocation(view);
+  return collection(view, 'bindingSet', { ...envelope, evaluation }, items);
+}
+
+export function distinctBindings(input, { maxInputs, maxResults } = defaultLimits) {
   if (input.type !== 'bindingSet') throw new NamespaceFault('incompatible');
   const { view, envelope } = transformation(input, 'distinctBindings', maxInputs);
   const limit = allowance(maxResults);
@@ -151,7 +187,7 @@ export function distinctBindings(input, { maxInputs, maxResults }) {
   return collection(view, 'bindingSet', envelope, occurrences);
 }
 
-export function countValues(input, { maxInputs }) {
+export function countValues(input, { maxInputs } = defaultLimits) {
   const { envelope } = transformation(input, 'count', maxInputs);
   return freeze({ type: 'count', value: input.occurrences.length, envelope });
 }

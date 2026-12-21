@@ -221,3 +221,21 @@ export function openView(provider, request, execution) {
   if (preparedProviders.has(provider)) return provider.open(request, execution);
   return acquire(provider, request, execution);
 }
+
+// Prepared, ordinary snapshots only. Never supply fallback execution to a
+// provider supplied by the caller. A single view owns the entire allowance.
+export function openLocalView(prepared, { maxChecks = 100_000 } = {}) {
+  if (!Number.isSafeInteger(maxChecks) || maxChecks < 0) throw new RangeError('Invalid maxChecks');
+  const { scope, capabilities, namespace, location } = prepared;
+  const provider = createNamespace({ scope, capabilities, namespace, location });
+  return openView(provider, {
+    selection: scope.selection, sourcePin: scope.snapshotId, required: capabilities, assurance: 'ordinary',
+  }, {
+    schedule: 'prepared',
+    checkActive() {
+      requireView(maxChecks > 0, 'exhausted');
+      maxChecks--;
+    },
+    charge() { throw new NamespaceFault('unsupported'); },
+  });
+}
