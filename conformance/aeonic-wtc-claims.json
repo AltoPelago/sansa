@@ -199,7 +199,7 @@
       "src/wtc/cts-binding.schema.json": "aedc3cfda9726e9755857d8e811f8ec946249f77b568c0b1e3a3c89b482cdf59",
       "src/wtc/demo-authority.json": "b59138db9ab45dab1e0d666fec85085c9a2a5b5242b363ecf9771f16d85ec017",
       "src/wtc/json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
-      "src/wtc/temporal-wtc.js": "417abbf79ac0b49aa44f03cd1ac2302e58fef6f322de068be9731372c92c3780",
+      "src/wtc/temporal-wtc.js": "786518f681726e097f868f7eb021502d561694d85185aa3d44e00796169d17cc",
       "src/wtc/wtc-authority.js": "facfdd443015c3d8685a2bc0665aae8336b00709de16456508f1a2f6cc7db71b",
       "src/wtc/wtc-contract.schema.json": "db89bcbf805385bc847e486692ee39f86e92640a67783861c97f463caf6141ea",
       "src/wtc/wtc-data.js": "d5dd23fd2fdb6832dab7d6fbd55e19767701bff801afb6eecd998d4504351a78",

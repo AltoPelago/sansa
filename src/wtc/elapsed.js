@@ -1,7 +1,6 @@
 import { parseStrictJson } from './json.js';
 import {
   validate,
-  admit,
   coordinate,
   coordinateText,
   nanos as NS,
@@ -19,7 +18,7 @@ import {
   parseClaim,
 } from './wtc-data.js';
 import { authorityState, createWtcTrustStore, isTrustStore, validPin, covers } from './wtc-authority.js';
-import { elapsedQueries, validateElapsedEvidence, elapsedEvidence } from './temporal-wtc.js';
+import { confirmedGap, elapsedQueries, validateElapsedEvidence, elapsedEvidence } from './temporal-wtc.js';
 import { admitElapsed } from './civil-day.js';
 
 import { schema, authSchema, defaults } from './elapsed-schemas.js';
@@ -68,7 +67,7 @@ export function canonical(x) {
       : v,
   );
 }
-function install(raw, pin, verify, config, digest) {
+function install(raw, pin, verify, config, digest, native) {
   const l = limits(defaults.configuration, config);
   if (typeof raw === 'string') {
     require(raw.length <= l.rawBytes && byteLength(raw) <= l.rawBytes);
@@ -144,14 +143,8 @@ function install(raw, pin, verify, config, digest) {
         byteLength(input) <= l.verificationInputBytes,
     );
     // A verification reply is a closed data record. Never invoke a getter to establish trust.
-    const r = admit(
-      verify(input),
-      LIMITS,
-      'trust',
-      'root',
-      'invalid_verifier_response',
-      Math.min(l.verificationResponseBytes, bytes({ verified: true })),
-    );
+    const logicalRequestBytes = Math.min(l.verificationResponseBytes, bytes({ verified: true }));
+    const r = admitElapsed(verify(input), { ...LIMITS, logicalRequestBytes }, false, native);
     require(same(r, { verified: true }));
   }
   return { start, end, midnight, ident: { profile, version, epoch, authority, release, sha256 } };
@@ -420,14 +413,13 @@ class Run {
           this.need(false, 'verifier_failure');
         }
         this.w.stop('afterQuery');
-        r = admit(
-          r,
-          this.lim,
-          'trust',
-          this.key,
-          'invalid_verifier_response',
-          Math.min(this.lim.verificationResponseBytes, this.lim.verificationResponseBytesTotal - this.vout),
+        const logicalRequestBytes = Math.min(
+          this.lim.verificationResponseBytes,
+          this.lim.verificationResponseBytesTotal - this.vout,
         );
+        r = admitElapsed(r, { ...this.lim, logicalRequestBytes }, false, this.settings.native);
+        this.need(r !== undefined);
+        this.need(typeof r !== 'symbol', 'invalid_verifier_response');
         if (this.settings.cache) this.cache.set(key, r);
       }
       this.vout += bytes(r);
@@ -514,7 +506,7 @@ class Run {
           const target = parseClaim(x.target.text);
           const next = action === 'nextValid';
           this.need(
-            a.zoneMapping?.cardinality === 'zero' &&
+            confirmedGap(a) &&
               !a.selected &&
               target &&
               !target.rejection &&
@@ -935,7 +927,14 @@ export function provisionElapsed(options, digest, native) {
     base = limits(LIMITS, options.resourceLimits, cap);
   let table;
   try {
-    table = install(options.mapping, options.pin, options.verifyMapping, options.configurationLimits, digest);
+    table = install(
+      options.mapping,
+      options.pin,
+      options.verifyMapping,
+      options.configurationLimits,
+      digest,
+      native,
+    );
   } catch {
     throw new TypeError('Invalid UTC mapping configuration');
   }

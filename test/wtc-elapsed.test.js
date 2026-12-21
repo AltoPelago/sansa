@@ -380,3 +380,60 @@ test('a successful provider reply cannot add a zone to the registered index', ()
   assert.equal(out.result.work.providerCallbacks, '1');
   assert.equal(out.handle, null);
 });
+
+test('portable materializations require the same confirmed gap as Sun-dial', () => {
+  const w = createWtcContext({ authority: options.authority });
+  const base = { binding: WTC_BINDING, profile: WTC_PROFILE };
+  const input = { claim: claim('2024-03-31T02:30:00+03:00&Test/Shift') };
+  const resolve = (conflictAuthority) =>
+    w.evaluate({ ...base, operation: 'resolve', input, policies: { conflictAuthority } });
+  const materialize = (a) =>
+    w.evaluate(
+      {
+        ...base,
+        operation: 'materializeGap',
+        input: { assessment: a.result.assessment },
+        outputPolicy: { action: 'nextValid', fractionScale: '0' },
+      },
+      { assessmentHandle: a.assessmentHandle },
+    );
+  const { outcome, work, ...m } = materialize(resolve('reference')).result;
+  const v = createElapsedContext({ ...options, verify: () => ({ verified: true }) });
+  for (const mode of ['reference', 'reject', 'preserve']) {
+    const a = resolve(mode);
+    const out = v.shiftElapsed(
+      { ...m, record: 'materialization.v1', assessment: a.result.assessment },
+      amount('0'),
+    );
+    if (mode === 'reference') {
+      assert.ok(out.handle);
+      assert.ok(
+        v.shiftElapsed(out.result.value, amount('0'), {}, { handles: { source: out.handle } }).handle,
+      );
+    } else {
+      assert.equal(materialize(a).result.reason, 'confirmed_zone_gap_required');
+      assert.equal(out.result.reason, 'invalid_operand');
+      assert.equal(out.result.work.verification, '0');
+      assert.equal(out.handle, null);
+    }
+  }
+});
+test('both verifier boundaries accept plain records and reject disguised native objects', () => {
+  const x = ctx.differenceElapsed(last, midnight).result.metadata.left;
+  for (const reply of [new Date(), new Map(), new Set(), Object.create(null)]) {
+    const valid = Object.getPrototypeOf(reply) === null;
+    Object.setPrototypeOf(reply, null);
+    reply.verified = true;
+    const check = () => reply;
+    const setup = () => createElapsedContext({ ...options, pin: undefined, verifyMapping: check });
+    const out = createElapsedContext({ ...options, verify: check }).shiftElapsed(x, amount('0'));
+    if (valid) {
+      assert.ok(setup());
+      assert.ok(out.handle);
+    } else {
+      assert.throws(setup, TypeError);
+      assert.equal(out.result.reason, 'invalid_verifier_response');
+      assert.equal(out.handle, null);
+    }
+  }
+});

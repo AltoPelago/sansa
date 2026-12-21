@@ -351,6 +351,15 @@ function validateAssessment(a, stage = 'input', location = 'assessment', reason 
   }
   return c;
 }
+export function confirmedGap(a) {
+  return (
+    a.profileStatus === 'admitted' &&
+    a.zoneMapping?.cardinality === 'zero' &&
+    a.authority !== null &&
+    a.authorityAssessment !== 'unresolved' &&
+    (a.authorityAssessment === 'confirmed' || a.intrinsicDisposition === 'disregardedByReference')
+  );
+}
 function validateMaterialization(m) {
   check(matches('materialization', m), 'invalid_operand', 'input', 'assessment');
   validateAssessment(m.assessment);
@@ -943,16 +952,7 @@ class Invocation {
     return whole + (n ? '.' + f : '') + s + '&' + zone;
   }
   *gap(a, p) {
-    check(
-      a.profileStatus === 'admitted' &&
-        a.zoneMapping?.cardinality === 'zero' &&
-        a.authority !== null &&
-        a.authorityAssessment !== 'unresolved' &&
-        (a.authorityAssessment === 'confirmed' || a.intrinsicDisposition === 'disregardedByReference'),
-      'confirmed_zone_gap_required',
-      'output',
-      'target',
-    );
+    check(confirmedGap(a), 'confirmed_zone_gap_required', 'output', 'target');
     if (p.action === 'reject') fail('zone_gap', 'output', 'target');
     if (p.action === 'preserveClaim') return { target: this.target(a), transformations: [] };
     if (p.action === 'null')
@@ -1217,15 +1217,23 @@ export async function evaluateWtcTextAsync(text, context, options = {}) {
 
 // Internal Sun-dial primitives shared with elapsed arithmetic. Handle registries stay private.
 export function elapsedEvidence(record, handle, store) {
- const state=(record.record==='assessment.v1'?assessments:materials).get(handle);
- return isTrustStore(store)&&state&&store.recognizes(state.producer)&&same(state.record,record)?state.producer:null;
+  const state = (record.record === 'assessment.v1' ? assessments : materials).get(handle);
+  return isTrustStore(store) && state && store.recognizes(state.producer) && same(state.record, record)
+    ? state.producer
+    : null;
 }
 export function validateElapsedEvidence(record) {
- if(record.record==='materialization.v1')validateMaterialization(record);
- validateAssessment(record.assessment??record);
+  if (record.record === 'materialization.v1') validateMaterialization(record);
+  validateAssessment(record.assessment ?? record);
 }
 export function elapsedQueries(settings) {
- const run=new Invocation(settings);
- return {query:run.query.bind(run),resolve:run.resolve.bind(run),phase:run.phase.bind(run),
- stop:run.stop.bind(run),work:run.work,ctx:run.ctx};
+  const run = new Invocation(settings);
+  return {
+    query: run.query.bind(run),
+    resolve: run.resolve.bind(run),
+    phase: run.phase.bind(run),
+    stop: run.stop.bind(run),
+    work: run.work,
+    ctx: run.ctx,
+  };
 }
