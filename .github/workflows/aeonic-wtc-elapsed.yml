@@ -1,0 +1,48 @@
+name: Named-zone elapsed arithmetic
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot-0-1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    env:
+      AEONITE_CTS_ROOT: ${{ github.workspace }}/wtc-cts/cts
+      AEONITE_SPECS_ROOT: ${{ github.workspace }}/wtc-specs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-cts
+          ref: 4c102f2b4124347415dff0149f8ecfa7ae91f23f
+          path: wtc-cts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-specs
+          ref: f3070620496194fe5630502acf6b6752984d59b5
+          path: wtc-specs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install shared runner dependencies
+        run: python3 -m pip install -r wtc-cts/runners/requirements-aeonic-operations.txt
+      - run: node scripts/validate-cts-claims.mjs --claims conformance/aeonic-wtc-elapsed-claims.json
+      - run: node --test test/wtc-elapsed*.test.js
+      - run: npx --yes --package typescript@5.9.3 tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext test/types/wtc-elapsed.mts
+      - name: Execute frozen and working targets separately
+        run: |
+          npm run --silent cts:aeonic-wtc-elapsed > frozen.json
+          cmp conformance/results/wtc-elapsed-frozen.json frozen.json
+          npm run --silent cts:aeonic-wtc-elapsed:next > next.json
+          cmp conformance/results/wtc-elapsed-next.json next.json

@@ -105,11 +105,11 @@
       "manifest_sha256": "02118e19c5c50f22a11ff47dccbe816722012e28fa21b42f553569fdcd752c11"
     },
     "implementation_files_sha256": {
-      "package.json": "ef712ae7efb54c7da00cb5a53de20f5a79e542328b3800f01db47a46026a1ed2",
-      "src/aeonic-temporal-wtc-civil-day.js": "1b232beec0d8aef49f33be82b1c33394c570d3732f19b6b222e2a6dd323c98fa",
+      "package.json": "36f1483e1f504abc8116b85b54c75985650c626e1db0bae42b29c2d613b13af4",
+      "src/aeonic-temporal-wtc-civil-day.js": "abc6411b567914aec0a69b674ee460d6e42cdfe1277393bf4ed103dc13a7a344",
       "src/aeonic-temporal-wtc-civil-day.d.ts": "2de0de22b586ac037f8932f017130dd5b4936a2bd6d2b935610efde55cb6e310",
-      "src/wtc/civil-day.js": "788988d694c01de233c9f3513849cf90d6dcf0abc8677bf6ba2386541e094a81",
-      "src/wtc/wtc-data.js": "fa6310efef6e8e8bc3455d0f8d00d99efd7f9352be972acd796ddb54f5855099",
+      "src/wtc/civil-day.js": "e3886b63ff7f4cb8f520363c37b73b74a951b0c03719f75534577eaef4a4ad6d",
+      "src/wtc/wtc-data.js": "d5dd23fd2fdb6832dab7d6fbd55e19767701bff801afb6eecd998d4504351a78",
       "src/wtc/json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/wtc/wtc-schema.js": "852d5d1a06a3f464fa23c7d74f5e24a911fba33a44d4c8e93c4d2f1f3f7ebb3c",
       "src/wtc/wtc-civil-day-contract.schema.json": "24003b1502c878aa9b80166d2fa80dceda432eb755d5e1730f4064c320731d3d",
@@ -120,10 +120,10 @@
       "test/wtc-civil-day.test.js": "b9b40f7c18f4a5b69db03f60d263fc006d621c1a7d5caa418b3943d32f4dc20d",
       "test/wtc-civil-day-target.test.js": "647367244fa431288b17c8fa1e5bee550e8951cb98602fa70c135ac58e218f6c",
       "test/types/wtc-civil-day.mts": "72da7f3b5e86cb4fbb4527a8831c0c094592097ead389cb2ff8f376ac2a625a2",
-      "tools/playground/wtc-program.mjs": "d3cfed411c6ce4c652556b2e6c8b477219db5adc1348917abff5a760f5842a14",
-      "tools/playground/wtc-worker.mjs": "98760521e864c06fde1eb19f8f05eb3ea718b323921c1b85d8d77100be800932",
-      "tools/playground/wtc.mjs": "fc79a34e8e97a9b68ea336fa9fdcd6b0aee6d27999e22268217189365a02511e",
-      "tools/playground/wtc.html": "467b1358341e22a7dcc5d476a13af677fd9503d8532ffaf007af50e5f3c3acc7",
+      "tools/playground/wtc-program.mjs": "dbae9c28dde00681c192d019572b08801c3aa1d7bbbb0c6bcfccafb7398b7d7d",
+      "tools/playground/wtc-worker.mjs": "455e712772e11c3de61e72189f06c294435368d69ec543c0b211334d5664ffff",
+      "tools/playground/wtc.mjs": "6457afc7fe61b2b0904337c626652d942be680a64990928073dbef69c09cbb58",
+      "tools/playground/wtc.html": "391247a6d7d59018fce8157a056e88752fae5d66421aa7811bf5ce2161e2dbd7",
       ".github/workflows/aeonic-wtc.yml": "e3b4d99c46714c209b5569232d3638b660b92095d97d598739762c2608f692c2"
     },
     "report_sha256": {

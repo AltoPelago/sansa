@@ -1214,3 +1214,18 @@ export async function evaluateWtcTextAsync(text, context, options = {}) {
     return op.failure(e);
   }
 }
+
+// Internal Sun-dial primitives shared with elapsed arithmetic. Handle registries stay private.
+export function elapsedEvidence(record, handle, store) {
+ const state=(record.record==='assessment.v1'?assessments:materials).get(handle);
+ return isTrustStore(store)&&state&&store.recognizes(state.producer)&&same(state.record,record)?state.producer:null;
+}
+export function validateElapsedEvidence(record) {
+ if(record.record==='materialization.v1')validateMaterialization(record);
+ validateAssessment(record.assessment??record);
+}
+export function elapsedQueries(settings) {
+ const run=new Invocation(settings);
+ return {query:run.query.bind(run),resolve:run.resolve.bind(run),phase:run.phase.bind(run),
+ stop:run.stop.bind(run),work:run.work,ctx:run.ctx};
+}

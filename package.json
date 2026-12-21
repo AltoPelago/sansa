@@ -23,6 +23,10 @@
       "types": "./src/selector-cursor.d.ts",
       "import": "./src/selector-cursor.js"
     },
+    "./temporal-wtc-elapsed": {
+      "types": "./src/aeonic-temporal-wtc-elapsed.d.ts",
+      "import": "./src/aeonic-temporal-wtc-elapsed.js"
+    },
     "./temporal-wtc-civil-day": {
       "types": "./src/aeonic-temporal-wtc-civil-day.d.ts",
       "import": "./src/aeonic-temporal-wtc-civil-day.js"
@@ -74,7 +78,9 @@
   "scripts": {
     "cts": "npm run cts:value-semantics && npm run cts:address && npm run cts:resolve && npm run cts:query",
     "cts:value-semantics": "node scripts/cts-value-semantics.mjs",
+    "cts:aeonic-wtc-elapsed": "python3 scripts/run-wtc-elapsed-cts.py",
     "cts:aeonic-wtc-civil-day": "python3 scripts/run-wtc-civil-day-cts.py",
+    "cts:aeonic-wtc-elapsed:next": "python3 scripts/run-wtc-elapsed-cts.py --next",
     "cts:aeonic-wtc-civil-day:next": "python3 scripts/run-wtc-civil-day-cts.py --next",
     "cts:aeonic-wtc": "python3 scripts/run-wtc-binding-cts.py --sut 'node scripts/wtc-cts-adapter.mjs'",
     "cts:aeonic-comparison": "node scripts/cts-aeonic-comparison.mjs",
