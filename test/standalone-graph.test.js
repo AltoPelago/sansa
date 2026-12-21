@@ -174,3 +174,41 @@ test('typed budgets charge narrowed outputs and all Query inputs, including reje
   assert.equal(countValues(result.value).value, 2);
   assert.equal(queryRelationships(set, { equals: string('other'), maxResults: 0 }).value.occurrences.length, 0);
 });
+
+test('enumeration bounds rejected candidates independently from emitted relationships', async t => {
+  const view = await local(t, typedCapabilities);
+  const graph = typedGraph(view, [symbol('a'), string('b'), symbol('c')]);
+  const none = { predicateType: 'toggle', maxResults: 0 };
+  for (const maxExamined of [0, 1, 2]) {
+    assert.throws(() => graph.enumerate({ ...none, maxExamined }), { code: 'exhausted' });
+  }
+  assert.throws(() => graph.enumerate({ predicateType: 'string', maxExamined: 2, maxResults: 1 }),
+    { code: 'exhausted' });
+  const empty = graph.enumerate({ ...none, maxExamined: 3 });
+  assert.equal(empty.envelope.limits.maxExamined, 3);
+  assert.equal(countValues(empty).value, 0);
+  assert.equal(typedGraph(view, []).enumerate({ maxExamined: 0 }).occurrences.length, 0);
+  assert.throws(() => graph.enumerate({ maxExamined: -1 }), RangeError);
+});
+
+test('relationship equality avoids materializing long literal arrays on mismatches', async t => {
+  const view = await local(t, typedCapabilities);
+  const literal = '𐀀'.repeat(8192);
+  const graph = typedGraph(view, [string('x'), string('y'), symbol('x'), symbol('y')]);
+  const original = Array.from;
+  let expansions = 0;
+  try {
+    Array.from = function (value, ...args) {
+      if (value === literal) expansions++;
+      return original.call(this, value, ...args);
+    };
+    for (const type of ['string', 'symbol']) {
+      const input = graph.enumerate({ predicateType: type });
+      const result = queryRelationships(input, { equals: { type, value: literal }, maxResults: 0 });
+      assert.equal(countValues(result.value).value, 0);
+    }
+  } finally {
+    Array.from = original;
+  }
+  assert.equal(expansions, 0);
+});

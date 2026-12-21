@@ -94,7 +94,9 @@ nonnegative safe integers in the options argument of the relevant call.
 Local view checks apply throughout. Exhaustion throws without returning a
 partial collection. A result limit fault reports `used` and `refused`.
 
-Enumeration charges only emitted relationships after type restriction.
+Enumeration checks each candidate against its own `maxExamined` allowance
+(default 100,000) before filtering. Only matching relationships consume
+`maxResults`. Even an empty result can exhaust the scan allowance.
 Query independently admits up to 10,000 input occurrences (`maxInputs`)
 and 10,000 matching Result Records (`maxResults`) by default. Supply
 overrides alongside `equals`. A nonmatch still consumes input capacity.

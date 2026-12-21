@@ -70,7 +70,9 @@ interface GraphEnvelope<B extends ViewBinding> extends EvaluationEnvelope {
 }
 
 export interface RelationshipSet<B extends ViewBinding> extends Collection<'relationshipSet', Relationship<B>> {
-  readonly envelope: GraphEnvelope<B> & { readonly predicateType?: PredicateType }
+  readonly envelope: GraphEnvelope<B> & { readonly predicateType?: PredicateType,
+    readonly limits: { readonly maxExamined: number }
+  }
 }
 
 export interface PathSet<B extends ViewBinding> extends Collection<'pathSet', Path<B>> {
@@ -86,7 +88,7 @@ export interface PathSet<B extends ViewBinding> extends Collection<'pathSet', Pa
 }
 
 export interface LocalGraph<B extends ViewBinding> {
-  enumerate(options?: { maxResults?: number, predicateType?: PredicateType }): RelationshipSet<B>
+  enumerate(options?: { maxResults?: number, maxExamined?: number, predicateType?: PredicateType }): RelationshipSet<B>
   oneHop(starts: BindingSet<B>, options?: HopLimits): PathSet<B>
 }
 

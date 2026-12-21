@@ -178,7 +178,7 @@ function graphObservation(view, input, explicit, transformLimits) {
     }
   }
 
-  const all = graph.enumerate(explicit ? { maxResults: 10_000 } : undefined);
+  const all = graph.enumerate(explicit ? { maxResults: 10_000, maxExamined: 100_000 } : undefined);
   const relationships = all.occurrences.map(({ value }, i) => {
     assert(sameBinding(value.source, people.occurrences[0].value.candidate));
     assert(sameBinding(value.target, people.occurrences[1].value.candidate));
@@ -193,7 +193,7 @@ function graphObservation(view, input, explicit, transformLimits) {
     const unrestricted = queryRelationships(all, request);
     assert.equal(unrestricted.ok, false);
     assert.deepEqual(Object.keys(unrestricted).sort(), ['error', 'ok']);
-    const subset = graph.enumerate({ predicateType: input.equals.type, ...(explicit ? { maxResults: 10_000 } : {}) });
+    const subset = graph.enumerate({ predicateType: input.equals.type, ...(explicit ? { maxResults: 10_000, maxExamined: 100_000 } : {}) });
     const matches = queryRelationships(subset, request);
     assert(matches.ok && matches.value.envelope.complete && all.envelope.complete);
     const narrowed = matches.value.occurrences.map(({ value, origins }) => {

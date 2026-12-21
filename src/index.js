@@ -5979,18 +5979,16 @@ function normalizeOptionalComparison(value) {
 }
 
 function compareStringsByUnicodeScalarValue(left, right) {
-  const leftScalars = Array.from(left);
-  const rightScalars = Array.from(right);
-  const length = Math.min(leftScalars.length, rightScalars.length);
-  for (let index = 0; index < length; index += 1) {
-    const leftCodePoint = leftScalars[index].codePointAt(0);
-    const rightCodePoint = rightScalars[index].codePointAt(0);
-    if (leftCodePoint < rightCodePoint) return -1;
-    if (leftCodePoint > rightCodePoint) return 1;
+  // Equal code points occupy equal UTF-16 widths, so both inputs can
+  // advance together without expanding either string into an array.
+  const end = Math.min(left.length, right.length);
+  for (let offset = 0; offset < end;) {
+    const a = left.codePointAt(offset);
+    const b = right.codePointAt(offset);
+    if (a !== b) return a < b ? -1 : 1;
+    offset += a > 0xffff ? 2 : 1;
   }
-  if (leftScalars.length < rightScalars.length) return -1;
-  if (leftScalars.length > rightScalars.length) return 1;
-  return 0;
+  return normalizeComparison(left.length - right.length);
 }
 
 function compareStringsByNaturalAsciiOrder(left, right) {

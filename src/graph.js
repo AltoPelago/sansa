@@ -88,14 +88,16 @@ export function createLocalGraph(view, { id, version, assertions, predicateTypes
       complete: true, reasons: empty, population, limits: freeze({ maxRelationships, ...limits }) };
   }
 
-  function enumerate({ maxResults = 10_000, predicateType } = {}) {
-    const envelope = begin('relationships', { maxResults: limit(maxResults) });
+  function enumerate({ maxResults = 10_000, maxExamined = 100_000, predicateType } = {}) {
+    const envelope = begin('relationships', { maxResults: limit(maxResults), maxExamined: limit(maxExamined) });
     if (predicateType !== undefined) {
       requireGraph(types.includes(predicateType), 'unsupported');
       envelope.predicateType = predicateType;
     }
     const items = [];
-    for (const [ordinal, value] of relationships.entries()) {
+    for (let ordinal = 0; ordinal < relationships.length; ordinal++) {
+      requireGraph(ordinal < maxExamined, 'exhausted');
+      const value = relationships[ordinal];
       if (predicateType !== undefined && value.predicate.type !== predicateType) continue;
       admit(items.length, maxResults);
       const origin = freeze({ evaluation: envelope.evaluation, ordinal });
