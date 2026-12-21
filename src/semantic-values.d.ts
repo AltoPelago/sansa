@@ -39,7 +39,7 @@ export interface EvaluationEnvelope extends Coverage {
   readonly context?: BindingLocation
   readonly source: string
   readonly evaluation: symbol
-  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count')[]
+  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop')[]
   readonly reasons: readonly string[]
   readonly valueProfile?: string
 }
@@ -85,7 +85,8 @@ export declare function distinctBindings<B extends ViewBinding>(
 ): BindingSet<B>
 
 export declare function countValues<B extends ViewBinding>(
-  input: BindingSet<B> | ResultSet<B>, limits?: { maxInputs: number }
+  input: BindingSet<B> | ResultSet<B> | import('./graph.js').RelationshipSet<B> | import('./graph.js').PathSet<B>,
+  limits?: { maxInputs: number }
 ): { readonly type: 'count', readonly value: number, readonly envelope: EvaluationEnvelope }
 
 export type CaptureAction = 'capture' | 'read' | 'export' | 'replay'

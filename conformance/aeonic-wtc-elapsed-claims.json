@@ -131,7 +131,7 @@
     "implementation_files_sha256": {
       ".github/workflows/aeonic-wtc-elapsed.yml": "383a9c2ed0caf16f96cd7ac2d4ec0ed94fdd28f39b6ddc7eaa3464db4a6d0426",
       "docs/aeonic-temporal-wtc-elapsed.md": "b3edc4b966dda450f8c1c63b7b1cc931bffc3403b86a3baff05890f498ca836d",
-      "package.json": "36f1483e1f504abc8116b85b54c75985650c626e1db0bae42b29c2d613b13af4",
+      "package.json": "b23d7dd813a8498f4e87a1fb273938a2552aa0072b0f9bc27d6547fa15f3e670",
       "scripts/run-wtc-elapsed-cts.py": "9df3fe7bda11fa11a0f3ee7f858d735c9614e7d0e71dec54d3e8d8966892590c",
       "scripts/wtc-elapsed-cts.mjs": "3a2e4ff59cda010bf117e2d2f60647dae1f4aabc0523d0c8c7cb89a4b356c29d",
       "scripts/wtc-elapsed-schemas.mjs": "c5ab6ce2bd5126ca4454e9536be979139d3727c2d0dc82ae0994e293f4311026",

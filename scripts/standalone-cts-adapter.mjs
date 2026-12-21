@@ -1,10 +1,11 @@
 // Trusted adapter for the experimental standalone CTS. No fixture or expected-output imports.
 import assert from 'node:assert/strict';
+import { createLocalGraph } from '@altopelago/sansa/graph';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 import { resolveValues, queryValues, selectedBindings, distinctBindings, countValues, sameBinding }
   from '@altopelago/sansa/semantic-values';
 
-function snapshot(people, capability) {
+function snapshot(people, capabilities, predicates) {
   const locations = new Map();
   function add(address, fields) {
     const binding = Object.freeze({ address, ...fields });
@@ -17,14 +18,20 @@ function snapshot(people, capability) {
     return add(path, { index, children: Object.freeze([field]) });
   });
   const list = add('$.people', { name: 'people', children: Object.freeze(rows) });
-  const root = add('$', { children: Object.freeze([list]) });
+  const children = [list];
+  if (predicates) {
+    const edges = predicates.map(({ type, value }, index) =>
+      add('$.edges[' + index + ']', { index, semanticType: type, value }));
+    children.push(add('$.edges', { name: 'edges', children: Object.freeze(edges) }));
+  }
+  const root = add('$', { children: Object.freeze(children) });
   return {
     scope: {
       namespaceId: 'local', snapshotId: crypto.randomUUID(),
       selection: { definition: { id: 'people', version: '1' }, exposureRef: 'ordinary',
         root: { kind: 'fresh' }, mounts: {}, profiles: { valueSemantics: 'aeon.value.default.v1' } },
     },
-    capabilities: [capability], location: b => locations.get(b),
+    capabilities, location: b => locations.get(b),
     namespace: { root, value: b => b.value, semanticType: b => b.semanticType },
   };
 }
@@ -124,18 +131,71 @@ function projection(view, set, input, limits) {
 }
 
 export async function run(input) {
-  assert(['N0', 'V0'].includes(input.case), 'Unsupported standalone claim ' + input.case);
+  assert(['N0', 'V0', 'G0'].includes(input.case), 'Unsupported standalone claim ' + input.case);
   const explicit = process.env.SANSA_LOCAL_EXPLICIT === '1';
-  const prepared = snapshot(input.people, input.case === 'N0' ? 'resolve' : 'query');
+  const transformLimits = explicit ? { maxInputs: 10_000, maxResults: 10_000 } : undefined;
+  const capabilities = { N0: ['resolve'], V0: ['query'], G0: ['resolve', 'query', 'graph-step'] };
+  const prepared = snapshot(input.people, capabilities[input.case], input.predicates);
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert.equal(opened.ok, true, opened.code);
   const { view } = opened;
   try {
+    if (input.case === 'G0') return graphObservation(view, input, explicit, transformLimits);
     if (input.case === 'N0') return input.limit ? enumerate(view, input) : await namespace(view, input);
     const set = read(queryValues(view, input.query));
     if (input.limit) return count(set, input);
-    return projection(view, set, input, explicit ? { maxInputs: 10_000, maxResults: 10_000 } : undefined);
+    return projection(view, set, input, transformLimits);
   } finally {
     await view.close();
   }
+}
+
+function graphObservation(view, input, explicit, transformLimits) {
+  const people = read(queryValues(view, 'from $.people.* select .'));
+  const starts = selectedBindings(people, input.starts, transformLimits);
+  const assertions = input.predicates.map((predicate, i) => ({
+    source: '$.people[0]', target: '$.people[1]', predicate, evidence: '$.edges[' + i + ']',
+  }));
+  const graph = createLocalGraph(view, { id: 'people', version: '1', assertions },
+    explicit ? { maxRelationships: 10_000 } : undefined);
+  const budget = explicit ? { maxResults: 10_000, maxStarts: 10_000, maxExamined: 100_000 } : undefined;
+  if (input.limit) {
+    assert.equal(input.operation, 'one-hop');
+    try {
+      const paths = graph.oneHop(starts, input.limit);
+      return { used: paths.occurrences.length, refused: null, complete: paths.envelope.complete,
+        result: paths.occurrences.map(item => item.origins[0].ordinal) };
+    } catch (error) {
+      assert(error instanceof NamespaceFault && error.code === 'exhausted');
+      assert.deepEqual(Object.keys(error).sort(), ['code', 'name', 'refused', 'used']);
+      return { used: error.used, refused: error.refused, error: error.code };
+    }
+  }
+
+  const all = graph.enumerate(explicit ? { maxResults: 10_000 } : undefined);
+  const relationships = all.occurrences.map(({ value }, i) => {
+    assert(sameBinding(value.source, people.occurrences[0].value.candidate));
+    assert(sameBinding(value.target, people.occurrences[1].value.candidate));
+    assert.equal(value.evidence.canonicalAddress, assertions[i].evidence);
+    assert.equal(view.namespace.value(value.evidence.binding), value.predicate.value);
+    assert.equal(view.namespace.semanticType(value.evidence.binding), value.predicate.type);
+    return value.predicate;
+  });
+  const result = graph.oneHop(starts, budget);
+  const paths = result.occurrences.map(({ value, origins }) => {
+    const ordinal = origins[0].ordinal;
+    assert.equal(value.depth, 1);
+    assert.equal(value.steps.length, 1);
+    const [step] = value.steps;
+    const edge = all.occurrences.findIndex(item => item.value === step.relationship);
+    assert(edge >= 0);
+    assert(sameBinding(value.start, starts.occurrences[ordinal].value));
+    assert(sameBinding(step.start, value.start) && sameBinding(step.start, step.relationship.source));
+    assert(sameBinding(step.end, value.end) && sameBinding(step.end, step.relationship.target));
+    assert.equal(step.interpretation, 'asserted');
+    assert.deepEqual(step.predicate, step.relationship.predicate);
+    assert.deepEqual(origins[0].contributors, starts.occurrences[ordinal].origins);
+    return { ordinal, edge, orientation: step.orientation, end: value.end.canonicalAddress };
+  });
+  return { relationships, paths, complete: all.envelope.complete && result.envelope.complete };
 }

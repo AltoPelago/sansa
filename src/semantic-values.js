@@ -1,10 +1,10 @@
 // Opt-in, in-process semantic collections. No changes to Query v1 record shapes.
 import { evaluateQuery, resolveAddress } from './index.js';
 import { NamespaceFault } from './namespaces.js';
+import { collection, owner } from './semantic-collections.js';
 import { QUERY_ORIGINS } from './query-origins.js';
 
 const freeze = Object.freeze;
-const owners = new WeakMap();
 const scalarReaders = new WeakMap();
 
 function bindingValue(view, binding) {
@@ -47,12 +47,6 @@ function begin(view, operation, source, context, coverage) {
     operations: freeze([operation]), complete,
     reasons: freeze(!complete && !reasons.length ? ['incomplete'] : [...new Set(reasons)]),
   };
-}
-
-function collection(view, type, envelope, occurrences) {
-  const result = freeze({ type, envelope: freeze(envelope), occurrences: freeze(occurrences) });
-  owners.set(result, view);
-  return result;
 }
 
 function success(value, diagnostics) {
@@ -122,7 +116,7 @@ function allowance(value) {
 const defaultLimits = freeze({ maxInputs: 10_000, maxResults: 10_000 });
 
 function transformation(input, operation, maxInputs) {
-  const view = owners.get(input);
+  const view = owner(input);
   if (!view) throw new NamespaceFault('incompatible');
   rootLocation(view);
   const admitted = Math.min(input.occurrences.length, allowance(maxInputs));
@@ -273,7 +267,7 @@ function copyProjection(value, charge, depth = 0) {
 }
 
 export function materializeResults(input, { mode, authorize, maxUnits }) {
-  const view = owners.get(input);
+  const view = owner(input);
   if (!view || input.type !== 'resultSet') throw new NamespaceFault('incompatible');
   if (mode !== 'bindings' && mode !== 'values') throw new NamespaceFault('unsupported');
   let remaining = allowance(maxUnits);
