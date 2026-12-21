@@ -7,6 +7,9 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add experimental named-zone elapsed shifts and differences with a synchronous
+  JavaScript API, TypeScript declarations and synthetic WTC playground examples.
+
 - Add standalone exact known-offset materialization with JavaScript/TypeScript
   APIs, frozen snapshot 0.1 verification and a playground lane. Return the
   canonical literal with its complete bundle, preserving frame and history.

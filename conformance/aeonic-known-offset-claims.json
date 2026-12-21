@@ -97,7 +97,7 @@
       "test/types/aeonic-known-offset.mts": "205f0ec3c5b4ffc675bc75484a43e4dbcc08992803a7a644d4d099da7bf0ee7a",
       "docs/aeonic-temporal-known-offset.md": "17d41f2fa7e3681988e6bb1d266d000e66bdd11b579e302f7537d55e4eec4fc9",
       ".github/workflows/aeonic-known-offset.yml": "1234c14162bca67784be9cfa0b33068b9bafb93229a4b3ec19054d66c38bbea6",
-      "package.json": "ef712ae7efb54c7da00cb5a53de20f5a79e542328b3800f01db47a46026a1ed2"
+      "package.json": "36f1483e1f504abc8116b85b54c75985650c626e1db0bae42b29c2d613b13af4"
     },
     "qualification": {
       "basis": "source-inspected-and-controlled-provider-execution",

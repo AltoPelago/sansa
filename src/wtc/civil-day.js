@@ -287,3 +287,11 @@ export function evaluate(input, raw, limits, profile, available, native) {
 export function shiftCivilDayText(text) {
   return evaluate(text, true, LIMITS, undefined, true);
 }
+
+export function admitElapsed(input, limits, raw, native) {
+  try {
+    return admit(raw ? decode(input, limits.rawInputBytes, native) : input, limits, raw, native);
+  } catch (error) {
+    return error === exceeded ? undefined : invalid;
+  }
+}

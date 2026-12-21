@@ -54,8 +54,10 @@ export function check(ok, reason = 'invalid_operand', stage = 'input', location 
 }
 
 // Validate only the closed vocabulary present in the pinned owning schema.
-export function valid(s, x) {
-  if (s.$ref) return valid(schema.$defs[s.$ref.split('/').at(-1)], x);
+export const valid = (s, x) => validate(s, x, schema);
+export function validate(s, x, root) {
+  const valid = (field, value) => validate(field, value, root);
+  if (s.$ref) return valid(root.$defs[s.$ref.split('/').at(-1)], x);
   if (s.not && valid(s.not, x)) return false;
   if (s.oneOf && s.oneOf.filter((t) => valid(t, x)).length !== 1) return false;
   if (s.required && object(x) && !s.required.every((k) => Object.hasOwn(x, k))) return false;

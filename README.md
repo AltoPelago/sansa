@@ -88,6 +88,10 @@ clocks** in the value operations playground. Explicit profile/clock selectors
 control stepping and materialization; no date or timezone is supplied.
 
 
+The [elapsed API](docs/aeonic-temporal-wtc-elapsed.md) shifts a resolved instant
+by exact SI seconds or subtracts instants across zones. It requires pinned
+time data. Try **A 23-hour calendar day** in the WTC playground.
+
 The [civil-day API](docs/aeonic-temporal-wtc-civil-day.md) shifts a complete
 named-zone claim without a timezone lookup. Try **Shift into a gap** and
 **Assess derived claim** to resolve the resulting wall time separately.

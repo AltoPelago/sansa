@@ -2,6 +2,10 @@ const $ = (id) => document.getElementById(id),
   B = 'aeonic.operations.temporal.wtc.v1',
   P = 'aeon.wtc.zone-resolution.v1';
 const examples = {
+  elapsedDST: '2024-03-31T01:30:00&Test/Shift',
+  elapsedDifference: '2024-03-31T12:00:00&Test/Shift',
+  elapsedLeap: '2024-06-30T23:59:59.25Z&Etc/UTC',
+  elapsedDeleted: '2024-11-30T23:59:58Z&Etc/UTC',
   shiftGap: '2024-03-30T02:30:00.2500+01:00&Test/Shift',
   shiftOverlap: '2024-10-26T02:30:00+02:00&Test/Shift',
   shiftLeap: '2024-02-28T09:00:00-00:00&Test/Constant',
@@ -21,9 +25,37 @@ function prior() {
   const index = Number($('source').value);
   return latest[index]?.result;
 }
+function elapsedSource() {
+  const index = $('elapsed-from').value;
+  if (!index) return null;
+  const result = latest[Number(index)].result;
+  if (result.outcome === 'assessment') return result.assessment;
+  if (result.outputPolicy) {
+    const { assessment, target, outputPolicy, transformations, losses } = result;
+    return { record: 'materialization.v1', assessment, target, outputPolicy, transformations, losses };
+  }
+  return result.value;
+}
+function elapsedRequest(operation) {
+  const shift = operation === 'shiftElapsed',
+    claim = (text) => ({ datatype: 'wtc', text });
+  const first = elapsedSource() ?? claim($('claim').value);
+  const durationStep = $('duration-from').value;
+  const duration = durationStep
+    ? latest[Number(durationStep)].result.value
+    : { number: { category: 'finiteNumber', value: $('duration').value } };
+  const input = shift ? { source: first, duration } : { left: first, right: claim($('right').value) };
+  const policy = { profile: 'aeon.wtc.elapsed.v1' };
+  for (const [key, value] of Object.entries(input)) {
+    if (value.datatype === 'wtc' && !value.text.includes('Z&'))
+      policy[key] = { disambiguation: $('elapsed-choice').value };
+  }
+  return { binding: 'aeonic.operations.temporal.wtc-elapsed.v1', operation, input, policy };
+}
 function makeRequest() {
   const operation = $('operation').value,
     request = { binding: B, profile: P, operation, input: {} };
+  if (operation.endsWith('Elapsed')) return elapsedRequest(operation);
   if (operation === 'shiftCivilDay')
     return {
       binding: 'aeonic.operations.temporal.wtc-civil-day.v1',
@@ -81,6 +113,19 @@ function makeRequest() {
 }
 function describe() {
   const op = $('operation').value;
+  const first = elapsedSource() ? 'step ' + (Number($('elapsed-from').value) + 1) : $('claim').value;
+  if (op === 'shiftElapsed')
+    return (
+      'Shift ' +
+      first +
+      ' by ' +
+      ($('duration-from').value
+        ? 'the duration from step ' + (Number($('duration-from').value) + 1)
+        : $('duration').value + ' SI seconds') +
+      '. Keep the source zone.'
+    );
+  if (op === 'differenceElapsed')
+    return 'Subtract ' + $('right').value + ' from ' + first + ' on the continuous TAI timeline.';
   if (op === 'shiftCivilDay')
     return `Shift ${$('claim').value} by ${$('count').value} calendar ${['1', '-1'].includes($('count').value) ? 'day' : 'days'}. No timezone lookup.`;
   if (op !== 'resolve' && !$('source').value) return 'Assess a claim first to select a prior result.';
@@ -94,10 +139,19 @@ function update() {
   const op = $('operation').value,
     action = $('gap-action').value;
   const shift = op === 'shiftCivilDay';
-  $('claim-fields').hidden = !shift && op !== 'resolve';
-  $('resolve-fields').hidden = op !== 'resolve';
+  const elapsed = op.endsWith('Elapsed');
+  $('elapsed-fields').hidden = !elapsed;
+  $('duration-source').hidden = op !== 'shiftElapsed';
+  $('duration-field').hidden = op !== 'shiftElapsed' || !!$('duration-from').value;
+  $('right-field').hidden = op !== 'differenceElapsed';
+  $('claim-fields').hidden = elapsed ? !!elapsedSource() : !shift && op !== 'resolve';
+  $('elapsed-choice-field').hidden =
+    !elapsed ||
+    ((!!elapsedSource() || $('claim').value.includes('Z&')) &&
+      (op !== 'differenceElapsed' || $('right').value.includes('Z&')));
   $('count-field').hidden = !shift;
-  $('source-field').hidden = shift || op === 'resolve';
+  $('resolve-fields').hidden = op !== 'resolve';
+  $('source-field').hidden = elapsed || shift || op === 'resolve';
   $('gap-fields').hidden = op !== 'materializeGap';
   $('export-fields').hidden = op !== 'export';
   $('null-fields').hidden = action !== 'null';
@@ -110,6 +164,26 @@ function update() {
   if (latest.length) $('status').textContent = 'Inputs changed · previous run shown.';
 }
 function sources(preferLatest = false) {
+  for (const [id, title] of [
+    ['elapsed-from', 'Enter a claim'],
+    ['duration-from', 'Enter seconds'],
+  ]) {
+    const menu = $(id),
+      previous = menu.value;
+    menu.replaceChildren(new Option(title, ''));
+    latest.forEach(({ result }, i) => {
+      let label;
+      if (id === 'duration-from') {
+        if (result.value?.number) label = seconds(result.value.number);
+      } else if (result.value?.current) label = result.value.current.local;
+      else if (result.outcome === 'assessment') label = result.assessment.claim.text;
+      else if (['nextValid', 'previousValid'].includes(result.outputPolicy?.action))
+        label = result.target.text;
+      if (label) menu.append(new Option('Step ' + (i + 1) + ' · ' + label, String(i)));
+    });
+    menu.value = previous;
+    if (menu.selectedIndex < 0) menu.value = '';
+  }
   const old = $('source').value;
   $('source').replaceChildren();
   for (let i = 0; i < latest.length; i++)
@@ -131,6 +205,13 @@ function clear() {
   latest = [];
   $('shift-actions').hidden = true;
   $('operation').value = $('example').value.startsWith('shift') ? 'shiftCivilDay' : 'resolve';
+  const sample = $('example').value;
+  if (sample.startsWith('elapsed'))
+    $('operation').value = sample === 'elapsedDifference' ? 'differenceElapsed' : 'shiftElapsed';
+  $('duration').value = ['elapsedLeap', 'elapsedDeleted'].includes(sample) ? '1' : '3600';
+  $('right').value = '2024-03-30T12:00:00&Test/Shift';
+  $('elapsed-choice').value = 'preserve';
+  $('count').value = '1';
   $('claim').value = examples[$('example').value];
   $('results').replaceChildren();
   $('authority').textContent = '';
@@ -138,6 +219,10 @@ function clear() {
   $('status').textContent = 'New chain · no state carried over.';
   sources();
   update();
+}
+function seconds({ coefficient, exponent }) {
+  const n = Number(exponent);
+  return (n >= 0 && n <= 12 ? coefficient + '0'.repeat(n) : coefficient + 'e' + exponent) + ' SI seconds';
 }
 function render(runs) {
   $('results').replaceChildren();
@@ -156,7 +241,16 @@ function render(runs) {
       value = last.result;
     const h = document.createElement('p');
     h.className = 'result-value';
-    if (value.outcome === 'derived') {
+    const current = value.value?.current;
+    if (current) {
+      h.textContent =
+        current.local +
+        (current.fraction === '0' ? '' : '.' + current.fraction) +
+        (current.leap === 'inserted' ? ' · inserted second after this clock second' : '') +
+        ' · ' +
+        current.zone;
+    } else if (value.value?.number) h.textContent = seconds(value.value.number);
+    else if (value.outcome === 'derived') {
       h.textContent = value.derivedClaim.text;
       $('shift-actions').hidden = false;
     } else
@@ -170,7 +264,14 @@ function render(runs) {
               : value.target.text;
     const pre = document.createElement('pre');
     pre.textContent = JSON.stringify(last, null, 2);
-    $('results').append(h, pre);
+    $('results').append(h);
+    if (current) {
+      const detail = document.createElement('p');
+      detail.textContent =
+        'UTC offset ' + current.offsetSeconds + ' s · ' + seconds(current.tai) + ' since 1970 TAI';
+      $('results').append(detail);
+    }
+    $('results').append(pre);
     $('authority').textContent = run.result.authority
       ? JSON.stringify(run.result.authority, null, 2)
       : 'No authority loaded.';
@@ -196,7 +297,14 @@ $('operation-form').addEventListener('submit', (event) => {
   const shift = $('operation').value === 'shiftCivilDay';
   const source =
     shift || $('operation').value === 'resolve' || !$('source').value ? null : Number($('source').value);
-  const next = [...program, shift ? { requestText, civilDay: true } : { requestText, source }],
+  const elapsed = $('operation').value.endsWith('Elapsed');
+  const index = $('elapsed-from').value;
+  const step = elapsed
+    ? { requestText, elapsed: true, source: index ? Number(index) : null }
+    : shift
+      ? { requestText, civilDay: true }
+      : { requestText, source };
+  const next = [...program, step],
     text = JSON.stringify({ steps: next });
   if (new TextEncoder().encode(text).length > 262144) {
     status.textContent = 'Program exceeds 256 KiB. Start a new chain.';
