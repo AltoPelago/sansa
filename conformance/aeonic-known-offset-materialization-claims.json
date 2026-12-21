@@ -104,7 +104,7 @@
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
       "src/index.js": "321e361421269e3d6bbf9316f6271aa0ccade4411b7fe48107033d6fd7e9c046",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
-      "package.json": "36f1483e1f504abc8116b85b54c75985650c626e1db0bae42b29c2d613b13af4",
+      "package.json": "b23d7dd813a8498f4e87a1fb273938a2552aa0072b0f9bc27d6547fa15f3e670",
       "scripts/cts-aeonic-known-offset-materialization.mjs": "9dfda526d29d94b458fce6e1520da2b234e4ec4580ba0de811c47e21d5c94ad8",
       "scripts/cts-aeonic-temporal-known-offset-materialization-adapter.mjs": "c6b30cb2fe57e895d0a0c1451d7a029c2d8357db9b38ed2bcef536261431630c",
       "scripts/calibrate-aeonic-known-offset-materialization-capacity.py": "340e936df9641d3909ea36fbceb9363f791b3a84b4b1da4a532619c9bc906501",
