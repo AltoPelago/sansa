@@ -88,7 +88,7 @@ export interface ElapsedCallOptions {
   reassess?: boolean;
   evidence?: string;
   cancelled?: (phase: string) => boolean;
-  now?: () => number;
+  now?: (phase: string) => number;
   deadline?: number;
 }
 export interface ElapsedPosition {

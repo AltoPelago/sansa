@@ -133,7 +133,7 @@ export function provisionTable(options, digest) {
       coverage: table.coverage,
     };
     if (!validPin(pin)) throw new TypeError('Invalid authority pin');
-    let count = 0;
+    let count = 0, wholeSeconds = true;
     const zones = new Map(),
       aliases = Object.create(null);
     for (const [name, z] of Object.entries(table.zones)) {
@@ -164,6 +164,7 @@ export function provisionTable(options, digest) {
           (previous !== null && at <= previous)
         )
           throw new TypeError('Invalid transition');
+        if (at % nanos !== 0n) wholeSeconds = false;
         transitions.push({ at, offset: t.offsetSeconds });
         previous = at;
       }
@@ -265,6 +266,7 @@ export function provisionTable(options, digest) {
       query,
       zones: new Set(zoneNames),
       aliases: freeze(aliases),
+      wholeSeconds,
       execution: 'sync',
       identity: handle,
       cache,

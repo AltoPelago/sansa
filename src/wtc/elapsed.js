@@ -25,7 +25,11 @@ import { admitElapsed } from './civil-day.js';
 import { schema, authSchema, defaults } from './elapsed-schemas.js';
 
 const encoder = new TextEncoder();
-const byteLength = (x) => typeof x === 'string' ? encoder.encode(x).length : x.byteLength;
+const byteLength = (text) => encoder.encode(text).length;
+const viewBytes = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype),
+  'byteLength',
+).get;
 const valid = (name, x) => validate(schema.$defs[name], x, schema);
 export const LIMITS = freeze(defaults.operation),
   PROFILE = 'aeon.wtc.elapsed.v1',
@@ -66,12 +70,12 @@ export function canonical(x) {
 }
 function install(raw, pin, verify, config, digest) {
   const l = limits(defaults.configuration, config);
-  require(
-    (typeof raw === 'string' || raw instanceof Uint8Array) &&
-      raw.length <= l.rawBytes &&
-      byteLength(raw) <= l.rawBytes,
-  );
-  if (typeof raw !== 'string') raw = new TextDecoder('utf8', { fatal: true, ignoreBOM: true }).decode(raw);
+  if (typeof raw === 'string') {
+    require(raw.length <= l.rawBytes && byteLength(raw) <= l.rawBytes);
+  } else {
+    require(raw instanceof Uint8Array && viewBytes.call(raw) <= l.rawBytes);
+    raw = new TextDecoder('utf8', { fatal: true, ignoreBOM: true }).decode(raw);
+  }
   // Strict decoding checks grammar. Walk once to distinguish noncanonical
   // numeric tokens while ignoring punctuation inside strings.
   const env = parseStrictJson(raw);
@@ -106,9 +110,7 @@ function install(raw, pin, verify, config, digest) {
     data = canonical(p),
     sha256 = digest(data);
   require(
-    sha256 === env.sha256 &&
-      byteLength(data) <= l.canonicalBytes &&
-      p.adjustments.length <= l.adjustments,
+    sha256 === env.sha256 && byteLength(data) <= l.canonicalBytes && p.adjustments.length <= l.adjustments,
   );
   const start = coordinate(p.coverageStart),
     end = coordinate(p.coverageEndExclusive);
@@ -141,8 +143,16 @@ function install(raw, pin, verify, config, digest) {
         l.verificationWork &&
         byteLength(input) <= l.verificationInputBytes,
     );
-    const r = verify(input);
-    require(same(r, { verified: true }) && bytes({ verified: true }) <= l.verificationResponseBytes);
+    // A verification reply is a closed data record. Never invoke a getter to establish trust.
+    const r = admit(
+      verify(input),
+      LIMITS,
+      'trust',
+      'root',
+      'invalid_verifier_response',
+      Math.min(l.verificationResponseBytes, bytes({ verified: true })),
+    );
+    require(same(r, { verified: true }));
   }
   return { start, end, midnight, ident: { profile, version, epoch, authority, release, sha256 } };
 }
@@ -346,6 +356,7 @@ class Run {
         r.status
       ] ?? 'authority_coverage_unavailable',
     );
+    this.need(this.w.ctx.authority.zones.has(c.zone), 'zone_unavailable');
     return r;
   }
   project(c, at) {
@@ -415,7 +426,7 @@ class Run {
           'trust',
           this.key,
           'invalid_verifier_response',
-          this.lim.verificationResponseBytes,
+          Math.min(this.lim.verificationResponseBytes, this.lim.verificationResponseBytesTotal - this.vout),
         );
         if (this.settings.cache) this.cache.set(key, r);
       }
@@ -460,7 +471,10 @@ class Run {
         this.need(v === '0' || v.length <= this.lim.fractionDigits);
     }
     if (name === 'assessment') this.need(bytes(x) <= this.lim.assessmentBytes);
-    if (name === 'exactNumber') this.guard(x);
+    if (name === 'exactNumber') {
+      this.need(x.coefficient.length + x.exponent.length <= this.lim.numericCharacters);
+      this.guard(x);
+    }
     this.need(
       Object.keys(x).every((k) => Object.hasOwn(def.properties, k)),
       bad,
@@ -493,9 +507,27 @@ class Run {
       } catch {
         this.need(false, bad);
       }
-      if (kind === 'materialization.v1')
-        eligible &&=
-          x.target.kind === 'temporal' && ['previousValid', 'nextValid'].includes(x.outputPolicy.action);
+      if (kind === 'materialization.v1') {
+        const { action, fractionScale } = x.outputPolicy;
+        const boundary = x.target.kind === 'temporal' && ['previousValid', 'nextValid'].includes(action);
+        if (boundary) {
+          const target = parseClaim(x.target.text);
+          const next = action === 'nextValid';
+          this.need(
+            a.zoneMapping?.cardinality === 'zero' &&
+              !a.selected &&
+              target &&
+              !target.rejection &&
+              target.anchor &&
+              !['Z', '-00:00'].includes(target.anchor) &&
+              target.fraction === (next ? '0' : '9').repeat(Number(fractionScale)) &&
+              (next ? target.position > c.position : target.position < c.position),
+            bad,
+          );
+          this.need(target.fraction.length <= this.lim.fractionDigits);
+        }
+        eligible &&= boundary;
+      }
       eligible &&= a.profileStatus === 'admitted';
     }
     if (kind === 'elapsedInstant.v1') {
@@ -503,6 +535,12 @@ class Run {
         x.timezoneReassessment === !!x.previousTimezone && x.utcMappingReassessment === !!x.previousMapping,
         bad,
       );
+      if (a.offsetAgreement === 'nonmatching') {
+        const mode = x.resolution.conflictAuthority;
+        this.need(mode === 'reference' || mode === 'temporal', bad);
+        if (a.selected || a.intrinsicDisposition === 'disregardedByReference')
+          this.need(mode === (a.selected?.origin === 'intrinsic' ? 'temporal' : 'reference'), bad);
+      }
       const adjusted =
         a.zoneMapping?.cardinality === 'zero' &&
         ['nextValid', 'previousValid'].includes(x.resolution.gap.action) &&
@@ -655,6 +693,8 @@ class Run {
       }
       this.stage = 'resolution';
       this.need(auth, 'authority_unavailable');
+      // Elapsed 0.1 requires an attempted query even for a missing zone.
+      // Keep the registered index authoritative when accepting the response.
       this.w.ctx.authority = { ...auth, zones: new Set([c.zone]) };
       a = drive(
         this.w.resolve(x, {
@@ -663,6 +703,7 @@ class Run {
           gapPolicy: 'preserveClaim',
         }),
       );
+      this.w.ctx.authority = auth;
       const reason = a.diagnostics[0]?.reason;
       if (
         [
@@ -679,6 +720,7 @@ class Run {
             target_year_out_of_range: 'unrepresentable_result',
           }[reason] ?? reason,
         );
+      this.need(auth.zones.has(c.zone), 'zone_unavailable');
       this.need(bytes(a) <= this.lim.assessmentBytes);
     }
     const raw = a.zoneMapping,

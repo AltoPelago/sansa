@@ -10,7 +10,15 @@ const options = {
 } satisfies ElapsedOptions;
 const ctx = createElapsedContext(options);
 const a = { datatype: 'wtc', text: '2024-01-01T00:00:00Z&Etc/UTC' } as const;
-const diff = ctx.differenceElapsed(a, a);
+const diff = ctx.differenceElapsed(
+  a,
+  a,
+  {},
+  {
+    deadline: 2,
+    now: (phase: string) => (phase === 'beforePublish' ? 2 : 1),
+  },
+);
 if (diff.result.outcome === 'value') {
   const shifted = ctx.shiftElapsed(a, diff.result.value);
   if (shifted.handle) {
