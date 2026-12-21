@@ -133,25 +133,26 @@ function projection(view, set, input, limits) {
 export async function run(input) {
   assert(['N0', 'V0', 'G0'].includes(input.case), 'Unsupported standalone claim ' + input.case);
   const explicit = process.env.SANSA_LOCAL_EXPLICIT === '1';
+  const transformLimits = explicit ? { maxInputs: 10_000, maxResults: 10_000 } : undefined;
   const capabilities = { N0: ['resolve'], V0: ['query'], G0: ['resolve', 'query', 'graph-step'] };
   const prepared = snapshot(input.people, capabilities[input.case], input.predicates);
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert.equal(opened.ok, true, opened.code);
   const { view } = opened;
   try {
-    if (input.case === 'G0') return graphObservation(view, input, explicit);
+    if (input.case === 'G0') return graphObservation(view, input, explicit, transformLimits);
     if (input.case === 'N0') return input.limit ? enumerate(view, input) : await namespace(view, input);
     const set = read(queryValues(view, input.query));
     if (input.limit) return count(set, input);
-    return projection(view, set, input, explicit ? { maxInputs: 10_000, maxResults: 10_000 } : undefined);
+    return projection(view, set, input, transformLimits);
   } finally {
     await view.close();
   }
 }
 
-function graphObservation(view, input, explicit) {
+function graphObservation(view, input, explicit, transformLimits) {
   const people = read(queryValues(view, 'from $.people.* select .'));
-  const starts = selectedBindings(people, input.starts);
+  const starts = selectedBindings(people, input.starts, transformLimits);
   const assertions = input.predicates.map((predicate, i) => ({
     source: '$.people[0]', target: '$.people[1]', predicate, evidence: '$.edges[' + i + ']',
   }));
