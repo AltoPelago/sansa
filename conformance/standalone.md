@@ -20,8 +20,10 @@ for explicit in 0 1; do
 done
 
 SANSA_STANDALONE_TRACK=execution-budget \
-  SANSA_STANDALONE_IDS=n0-enumerate-0,n0-enumerate-1,n0-enumerate-2,n0-enumerate-3,n0-enumerate-empty,v0-count-0,v0-count-1,v0-count-2,v0-count-3,v0-count-empty,g0-one-hop-0,g0-one-hop-1,g0-one-hop-2,g0-one-hop-3,g0-one-hop-empty \
-  node --test "$runner"
+  SANSA_STANDALONE_IDS=n0-enumerate-0,n0-enumerate-1,n0-enumerate-2,n0-enumerate-3,n0-enumerate-empty,v0-count-0,v0-count-1,v0-count-2,v0-count-3,v0-count-empty,g0-one-hop-0,g0-one-hop-1,g0-one-hop-2,g0-one-hop-3,g0-one-hop-empty,s1-expand-0,s1-expand-1,s1-expand-2,s1-expand-3,s1-expand-empty \
+  node --test "$runner" || exit 1
+
+CTS="$CTS" node scripts/check-standalone-expansion.mjs
 ```
 
 ## Reading the observations
@@ -33,7 +35,7 @@ the default AEON value profile. The runs use public package exports without
 SO, external execution, permission callbacks or storage. The explicit run
 supplies the same 100,000 local checks and 10,000 Transform limits as the
 defaults. For G0 it also supplies explicit Graph bounds. This repeats thirteen
-semantic observations. The fifteen budget observations run separately.
+semantic observations. The twenty budget observations run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
 V0 checks candidate identity, typed selections, count, lineage and distinct
@@ -58,6 +60,15 @@ and returns original evidence indices after narrowing and equality. These
 six cases add no execution-budget CTS claims. The additional typed budget
 checks in `test/standalone-graph.test.js` are implementation tests only.
 
-This selection excludes S1, virtual and authorised views, managed
+S1 uses Resolve, structural identity and graph-step on ordinary local data.
+The five S1 execution-budget cases check admission of nonempty prefixes,
+including spare capacity and an empty evidence list. The separate expansion
+script checks only traversal observations from the three S1 semantic fixtures.
+It checks breadth-first evidence IDs, depths, endpoint and evidence addresses
+and fresh views after reorder. It does not qualify the subsequent Path Query,
+Transform or detached capture. Those semantic cases remain excluded from the
+full adapter run. An attempt to run them through the adapter fails explicitly.
+
+This selection excludes virtual and authorised views, managed
 retention and provider schedules. Unsupported cases fail if passed to the
 adapter. No full module or combined standalone qualification is implied.

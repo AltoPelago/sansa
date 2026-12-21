@@ -25,12 +25,13 @@ export interface Declaration {
   readonly semantics: 'directed-string-v1' | 'directed-typed-v1'
   readonly valueProfile: 'aeon.value.default.v1'
   readonly predicateTypes: readonly PredicateType[]
-  readonly mapping: 'local-address-v1'
+  readonly mapping: 'local-address-v1' | 'local-identity-v1'
 }
 
 export interface Relationship<B extends ViewBinding> {
   readonly type: 'relationship'
   readonly declaration: Declaration
+  readonly selectors: Pick<LocalAssertion, 'source' | 'target' | 'evidence'>
   readonly source: BindingValue<B>
   readonly target: BindingValue<B>
   readonly evidence: BindingValue<B>
@@ -52,6 +53,11 @@ export interface Path<B extends ViewBinding> {
   readonly type: 'path'
   readonly start: BindingValue<B>
   readonly end: BindingValue<B>
+  readonly depth: number
+  readonly steps: readonly [Step<B>, ...Step<B>[]]
+}
+
+export interface OneHopPath<B extends ViewBinding> extends Path<B> {
   readonly depth: 1
   readonly steps: readonly [Step<B>]
 }
@@ -62,11 +68,27 @@ export interface HopLimits {
   readonly maxResults?: number
 }
 
+export interface ExpansionLimits extends HopLimits {
+  readonly maxDepth?: number
+  readonly maxFrontier?: number
+  readonly maxVisitedNodes?: number
+  readonly maxRetainedSteps?: number
+}
+
+export interface ExpansionRequest extends ExpansionLimits {
+  readonly depth: number
+  readonly cyclePolicy?: 'omit' | 'error'
+}
+
+export declare class GraphCycleError extends Error {
+  readonly code: 'cycle'
+}
+
 interface GraphEnvelope<B extends ViewBinding> extends EvaluationEnvelope {
   readonly declaration: Declaration
   readonly valueProfile: 'aeon.value.default.v1'
   readonly population: readonly BindingValue<B>['identity'][]
-  readonly limits: { readonly maxRelationships: number, readonly maxResults: number }
+  readonly limits: { readonly maxRelationships: number, readonly maxIdentityInspections: number, readonly maxResults: number }
 }
 
 export interface RelationshipSet<B extends ViewBinding> extends Collection<'relationshipSet', Relationship<B>> {
@@ -75,27 +97,36 @@ export interface RelationshipSet<B extends ViewBinding> extends Collection<'rela
   }
 }
 
-export interface PathSet<B extends ViewBinding> extends Collection<'pathSet', Path<B>> {
+export interface PathSet<B extends ViewBinding, P extends Path<B> = Path<B>> extends Collection<'pathSet', P> {
   readonly envelope: GraphEnvelope<B> & {
     readonly direction: 'outgoing'
     readonly starts: BindingSet<B>
     readonly limits: Required<HopLimits>
   }
   readonly occurrences: readonly {
-    readonly value: Path<B>
+    readonly value: P
     readonly origins: readonly [Origin & { readonly contributors: readonly Origin[] }]
   }[]
 }
 
+export interface ExpandedPathSet<B extends ViewBinding> extends PathSet<B> {
+  readonly envelope: PathSet<B>['envelope'] & {
+    readonly depth: number
+    readonly cyclePolicy: 'omit' | 'error'
+    readonly limits: Required<ExpansionLimits>
+  }
+}
+
 export interface LocalGraph<B extends ViewBinding> {
   enumerate(options?: { maxResults?: number, maxExamined?: number, predicateType?: PredicateType }): RelationshipSet<B>
-  oneHop(starts: BindingSet<B>, options?: HopLimits): PathSet<B>
+  oneHop(starts: BindingSet<B>, options?: HopLimits): PathSet<B, OneHopPath<B>>
+  expand(starts: BindingSet<B>, request: ExpansionRequest): ExpandedPathSet<B>
 }
 
 export declare function createLocalGraph<B extends ViewBinding>(
   view: NamespaceView<B>,
-  declaration: { id: string, version: string, predicateTypes?: readonly PredicateType[], assertions: readonly LocalAssertion[] },
-  options?: { maxRelationships?: number }
+  declaration: { id: string, version: string, mapping?: Declaration['mapping'], predicateTypes?: readonly PredicateType[], assertions: readonly LocalAssertion[] },
+  options?: { maxRelationships?: number, maxIdentityInspections?: number }
 ): LocalGraph<B>
 
 export declare const RELATIONSHIP_QUERY: 'sansa.graph.relationship-equality.v1'

@@ -1,15 +1,23 @@
-// Experimental G0 and typed extensions. One ordinary view, one directed local declaration and
+// Experimental local graph. One ordinary view, one directed local declaration and
 // one assertion per evidence binding. No schema lookup or provider fallback.
-import { evaluateValueSemanticsOperation } from './index.js';
+import { evaluateValueSemanticsOperation, parseAddress, resolveAddress } from './index.js';
 import { NamespaceFault } from './namespaces.js';
 import { resolveValues, sameBinding } from './semantic-values.js';
-import { collection, owner } from './semantic-collections.js';
+import { bindingValue, collection, owner } from './semantic-collections.js';
 
 const freeze = Object.freeze;
 const empty = freeze([]);
 
 function requireGraph(condition, code = 'incompatible') {
   if (!condition) throw new NamespaceFault(code);
+}
+
+export class GraphCycleError extends Error {
+  constructor() {
+    super('Graph expansion revisited a binding in the same path');
+    this.name = 'GraphCycleError';
+    this.code = 'cycle';
+  }
 }
 
 function limit(value) {
@@ -32,6 +40,40 @@ function bind(view, address) {
   return value;
 }
 
+// The ordinary resolver still decides uniqueness and canonical location.
+// Count calls to the prepared identity hook across all selectors in this mapping.
+function identityLookup(view, maxInspections) {
+  requireGraph(view.capabilities.includes('structural-identity') &&
+    typeof view.namespace.identity === 'function', 'unsupported');
+  let remaining = maxInspections;
+  const namespace = Object.create(view.namespace, {
+    identity: { value(child) {
+      requireGraph(remaining > 0, 'exhausted');
+      remaining--;
+      return view.namespace.identity(child);
+    } },
+  });
+  const cache = new Map();
+  return selector => {
+    requireGraph(typeof selector === 'string', 'invalid-mapping');
+    if (cache.has(selector)) return cache.get(selector);
+    const parsed = parseAddress(selector);
+    requireGraph(parsed.ok && parsed.address.root.kind === 'absolute' &&
+      !parsed.address.qualifierExpression, 'invalid-mapping');
+    const parts = parsed.address.selectors;
+    requireGraph(parts.at(-1)?.type === 'childIdentity' &&
+      parts.slice(0, -1).every(part => part.type === 'member' || part.type === 'position'), 'invalid-mapping');
+    const result = resolveAddress(selector, namespace, { maxBindings: 1, maxIdentityInspections: remaining });
+    if (!result.ok && result.errors[0]?.code === 'SANSA_RESOLVE_IDENTITY_LIMIT_EXCEEDED') {
+      throw new NamespaceFault('exhausted');
+    }
+    requireGraph(result.ok && result.bindings.length === 1, 'invalid-mapping');
+    const value = bindingValue(view, result.bindings[0]);
+    cache.set(selector, value);
+    return value;
+  };
+}
+
 const profile = 'aeon.value.default.v1';
 const domains = ['string', 'symbol', 'toggle'];
 const toggles = ['yes', 'no', 'on', 'off'];
@@ -44,8 +86,9 @@ function predicateValue(predicate, types) {
   return freeze({ type, value });
 }
 
-export function createLocalGraph(view, { id, version, assertions, predicateTypes = ['string'] },
-  { maxRelationships = 10_000 } = {}) {
+export function createLocalGraph(view, { id, version, assertions, predicateTypes = ['string'],
+  mapping = 'local-address-v1' },
+  { maxRelationships = 10_000, maxIdentityInspections = 10_000 } = {}) {
   requireGraph(view.assurance === 'ordinary' && view.scope.selection.root.kind === 'fresh' &&
     view.capabilities.includes('resolve') &&
     view.capabilities.includes('graph-step'), 'unsupported');
@@ -64,8 +107,12 @@ export function createLocalGraph(view, { id, version, assertions, predicateTypes
   }
   const size = assertions.length;
   requireGraph(size <= limit(maxRelationships), 'exhausted');
+  requireGraph(mapping === 'local-address-v1' || mapping === 'local-identity-v1', 'unsupported');
+  limit(maxIdentityInspections);
+  const lookup = mapping === 'local-identity-v1'
+    ? identityLookup(view, maxIdentityInspections) : address => bind(view, address);
   const root = bind(view, '$');
-  const declaration = freeze({ id, version, mapping: 'local-address-v1',
+  const declaration = freeze({ id, version, mapping,
     semantics: types.length === 1 && types[0] === 'string' ? 'directed-string-v1' : 'directed-typed-v1',
     predicateTypes: freeze(types), valueProfile: profile });
   const seen = new Set();
@@ -73,19 +120,20 @@ export function createLocalGraph(view, { id, version, assertions, predicateTypes
   for (let i = 0; i < size; i++) {
     const row = assertions[i];
     const predicate = predicateValue(row?.predicate, types);
-    const evidence = bind(view, row.evidence);
+    const selectors = freeze({ evidence: row.evidence, source: row.source, target: row.target });
+    const evidence = lookup(selectors.evidence);
     requireGraph(!seen.has(evidence.identity.bindingId), 'invalid-mapping');
     seen.add(evidence.identity.bindingId);
-    const source = bind(view, row.source);
-    const target = bind(view, row.target);
-    relationships.push(freeze({ type: 'relationship', declaration, source, target, evidence,
+    const source = lookup(selectors.source);
+    const target = lookup(selectors.target);
+    relationships.push(freeze({ type: 'relationship', declaration, selectors, source, target, evidence,
       predicate, occurrenceKey: empty }));
   }
   const population = freeze(relationships.map(r => r.evidence.identity));
   function begin(operation, limits) {
     return { scope: view.scope, root: view.location(root.binding), source: id, declaration, valueProfile: profile,
       evaluation: Symbol(operation), operations: freeze([operation]), status: 'completed',
-      complete: true, reasons: empty, population, limits: freeze({ maxRelationships, ...limits }) };
+      complete: true, reasons: empty, population, limits: freeze({ maxRelationships, maxIdentityInspections, ...limits }) };
   }
 
   function enumerate({ maxResults = 10_000, maxExamined = 100_000, predicateType } = {}) {
@@ -106,35 +154,88 @@ export function createLocalGraph(view, { id, version, assertions, predicateTypes
     return collection(view, 'relationshipSet', envelope, items);
   }
 
-  function oneHop(starts, { maxStarts = 10_000, maxExamined = 100_000, maxResults = 10_000 } = {}) {
+  // One hop permits a self-edge. Even a depth-one expansion applies the
+  // recursive cycle policy. Both modes retain each original start occurrence.
+  function traverse(starts, limits, expansion) {
     requireGraph(owner(starts) === view && starts.type === 'bindingSet' && starts.envelope.complete);
-    const envelope = begin('oneHop', { maxStarts: limit(maxStarts), maxExamined: limit(maxExamined),
-      maxResults: limit(maxResults) });
+    const envelope = begin(expansion ? 'expand' : 'oneHop', limits);
+    const { maxStarts, maxExamined, maxResults } = limits;
+    const depth = expansion ? expansion.depth : 1;
     requireGraph(starts.occurrences.length <= maxStarts, 'exhausted');
+    if (expansion) {
+      requireGraph(depth <= limits.maxDepth && starts.occurrences.length <= limits.maxFrontier, 'exhausted');
+      envelope.depth = depth;
+      envelope.cyclePolicy = expansion.cyclePolicy;
+    }
     for (const item of starts.occurrences) view.location(item.value.binding);
     envelope.starts = starts;
     envelope.direction = 'outgoing';
+    let frontier = starts.occurrences.map((item, ordinal) => ({
+      start: item.value, end: item.value, steps: empty, ordinal,
+    }));
+    const reached = new Set();
     const paths = [];
     let examined = 0;
-    for (const [ordinal, item] of starts.occurrences.entries()) {
-      for (const relationship of relationships) {
-        requireGraph(examined < maxExamined, 'exhausted');
-        examined++;
-        if (!sameBinding(item.value, relationship.source)) continue;
-        admit(paths.length, maxResults);
-        const start = item.value;
-        const end = relationship.target;
-        const step = freeze({ type: 'step', start, end, relationship, orientation: 'forward',
-          interpretation: 'asserted', predicate: relationship.predicate });
-        const value = freeze({ type: 'path', start, end, steps: freeze([step]), depth: 1 });
-        const origin = freeze({ evaluation: envelope.evaluation, ordinal, contributors: item.origins });
-        paths.push(freeze({ value, origins: freeze([origin]) }));
+    let retained = 0;
+    for (let hop = 1; hop <= depth && frontier.length; hop++) {
+      const next = [];
+      for (const prefix of frontier) {
+        const { start, ordinal } = prefix;
+        for (let i = 0; i < relationships.length; i++) {
+          requireGraph(examined < maxExamined, 'exhausted');
+          examined++;
+          const relationship = relationships[i];
+          if (!sameBinding(prefix.end, relationship.source)) continue;
+          const end = relationship.target;
+          if (expansion) {
+            if (sameBinding(start, end) || prefix.steps.some(step => sameBinding(step.end, end))) {
+              if (expansion.cyclePolicy === 'error') throw new GraphCycleError();
+              continue;
+            }
+            const id = end.identity.bindingId;
+            if (!reached.has(id)) {
+              requireGraph(reached.size < limits.maxVisitedNodes, 'exhausted');
+              reached.add(id);
+            }
+            requireGraph(hop <= limits.maxRetainedSteps - retained, 'exhausted');
+            if (hop < depth) requireGraph(next.length < limits.maxFrontier, 'exhausted');
+            retained += hop;
+          }
+          admit(paths.length, maxResults);
+          const step = freeze({ type: 'step', start: prefix.end, end, relationship,
+            orientation: 'forward', interpretation: 'asserted', predicate: relationship.predicate });
+          const steps = freeze([...prefix.steps, step]);
+          const value = freeze({ type: 'path', start, end, steps, depth: hop });
+          const origin = freeze({ evaluation: envelope.evaluation, ordinal,
+            contributors: starts.occurrences[ordinal].origins });
+          paths.push(freeze({ value, origins: freeze([origin]) }));
+          if (hop < depth) next.push({ start, end, steps, ordinal });
+        }
       }
+      frontier = next;
     }
     return collection(view, 'pathSet', envelope, paths);
   }
 
-  return freeze({ enumerate, oneHop });
+  function hopLimits({ maxStarts = 10_000, maxExamined = 100_000, maxResults = 10_000 }) {
+    return { maxStarts: limit(maxStarts), maxExamined: limit(maxExamined), maxResults: limit(maxResults) };
+  }
+
+  function oneHop(starts, options = {}) {
+    return traverse(starts, hopLimits(options));
+  }
+
+  function expand(starts, options) {
+    const { depth, cyclePolicy = 'omit', maxDepth = 32, maxFrontier = 10_000,
+      maxVisitedNodes = 10_000, maxRetainedSteps = 100_000 } = options;
+    if (limit(depth) === 0) throw new RangeError('Expansion depth must be positive');
+    requireGraph(cyclePolicy === 'omit' || cyclePolicy === 'error', 'unsupported');
+    return traverse(starts, { ...hopLimits(options), maxDepth: limit(maxDepth),
+      maxFrontier: limit(maxFrontier), maxVisitedNodes: limit(maxVisitedNodes),
+      maxRetainedSteps: limit(maxRetainedSteps) }, { depth, cyclePolicy });
+  }
+
+  return freeze({ enumerate, oneHop, expand });
 }
 
 // Structured, terminal "where predicate == literal select ." over a supplied

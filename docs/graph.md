@@ -1,4 +1,4 @@
-# Standalone Graph G0 and typed predicates
+# Standalone Graph traversal and typed predicates
 
 The experimental `@altopelago/sansa/graph` entry point handles directed
 assertions in a prepared ordinary local view with a fresh root and
@@ -30,7 +30,7 @@ export function inspect(view) {
 ```
 
 The caller owns the view and keeps the prepared data immutable until close.
-Every address must identify exactly one binding at that canonical address.
+The default mapping requires each address to identify exactly one binding at that canonical address.
 The mapping supplies the asserted predicate. The caller must change the
 declaration version when its meaning or mapping changes. Each evidence
 binding supplies one assertion under this declaration with an empty
@@ -83,13 +83,63 @@ The source origin ordinal identifies the original assertion before
 narrowing. The result envelope retains the restriction, literal, profile,
 input evaluation and limits.
 
+## Structural identity and expansion
+
+Use `mapping: 'local-identity-v1'` when sibling order can change. The
+ordinary prepared view must also advertise `structural-identity` and
+supply its identity hook. For this mapping each endpoint and evidence
+selector starts at the absolute root and ends in one direct child identity.
+Member and position selectors can locate the parent. An explicitly
+positional parent still changes meaning if its own siblings move.
+
+```js
+import { createLocalGraph } from '@altopelago/sansa/graph';
+import { resolveValues } from '@altopelago/sansa/semantic-values';
+
+export function expandContacts(view) {
+  const alice = '$.people.\\alice\\';
+  const bob = '$.people.\\bob\\';
+  const carol = '$.people.\\carol\\';
+  const predicate = { type: 'symbol', value: 'knows' };
+  const graph = createLocalGraph(view, {
+    id: 'contacts', version: '2', mapping: 'local-identity-v1',
+    predicateTypes: ['symbol'],
+    assertions: [
+      { source: alice, target: bob, predicate, evidence: '$.edges.\\e1\\' },
+      { source: bob, target: carol, predicate, evidence: '$.edges.\\e2\\' },
+    ],
+  });
+  const starts = resolveValues(view, alice);
+  if (!starts.ok) throw new Error('Could not resolve starts');
+  return graph.expand(starts.value, { depth: 2, cyclePolicy: 'omit' });
+}
+```
+
+The Relationship keeps its authored `selectors` separately from each
+resolved binding and canonical address. Missing or ambiguous identities
+fail construction. A successful selector lookup is cached only for this
+construction. `maxIdentityInspections` defaults to 10,000 child identities
+across the entire mapping, including nonmatches. The separate call that
+resolves the starts has its own Resolve limits. Rebuild the graph and
+resolve starts again for each new view. A repeated key across views makes
+no guarantee about historical continuity.
+
+Expansion returns every nonempty prefix through the positive requested
+depth, in breadth-first order. It scans assertions in mapping order for
+each prefix and preserves repeated starts and parallel routes. The example
+returns Alice → Bob followed by Alice → Bob → Carol. The cycle policy
+applies to the current prefix including its starting binding. The default
+`omit` drops only the cyclic extension. `error` throws `GraphCycleError`
+without returning a partial set. Even depth one applies this policy.
+Use `oneHop` to include self-edges.
+
 ## Limits
 
 Construction resolves the mapping once, independently of requests. It
-admits at most 10,000 assertions by default (`maxRelationships`). Both
-operations default to 10,000 emitted occurrences (`maxResults`). One hop
-also permits 10,000 start occurrences (`maxStarts`) and 100,000 inspected
-start–relationship pairs (`maxExamined`), including misses. Supply finite
+admits at most 10,000 assertions by default (`maxRelationships`). Enumeration and traversal
+operations default to 10,000 emitted occurrences (`maxResults`). One hop and expansion
+also permit 10,000 start occurrences (`maxStarts`) and 100,000 inspected
+prefix–relationship pairs (`maxExamined`), including misses. Supply finite
 nonnegative safe integers in the options argument of the relevant call.
 Local view checks apply throughout. Exhaustion throws without returning a
 partial collection. A result limit fault reports `used` and `refused`.
@@ -101,6 +151,20 @@ Query independently admits up to 10,000 input occurrences (`maxInputs`)
 and 10,000 matching Result Records (`maxResults`) by default. Supply
 overrides alongside `equals`. A nonmatch still consumes input capacity.
 
+Expansion records requested depth separately from the execution ceiling.
+The following limits apply independently. Exceeding any of them fails
+the request without pruning a frontier or returning partial paths.
+
+| Option | Default | Unit |
+|---|---:|---|
+| `maxDepth` | 32 | Maximum requested depth |
+| `maxFrontier` | 10,000 | Entries in each frontier to be expanded, including initial starts |
+| `maxVisitedNodes` | 10,000 | Distinct reached bindings, excluding starts until reached |
+| `maxRetainedSteps` | 100,000 | Sum of returned prefix lengths, including shared Step references |
+
+For the example, two emitted prefixes require three retained Step references
+and four examined prefix–relationship pairs.
+
 See [standalone qualification](../conformance/standalone.md) for the exact
 scope. General Graph Query, Graph Transform, additional types, reverse traversal,
-expansion and cross-view retention remain outside this slice.
+exact hop sequences and cross-view retention remain outside this slice.
