@@ -15,35 +15,41 @@ runner="$CTS/runners/test_sansa_standalone.mjs"
 
 for explicit in 0 1; do
   SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=semantic \
-    SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text \
+    SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text,g0-forward,g0-empty,g0-repeated-start \
     node --test "$runner" || exit 1
 done
 
 SANSA_STANDALONE_TRACK=execution-budget \
-  SANSA_STANDALONE_IDS=n0-enumerate-0,n0-enumerate-1,n0-enumerate-2,n0-enumerate-3,n0-enumerate-empty,v0-count-0,v0-count-1,v0-count-2,v0-count-3,v0-count-empty \
+  SANSA_STANDALONE_IDS=n0-enumerate-0,n0-enumerate-1,n0-enumerate-2,n0-enumerate-3,n0-enumerate-empty,v0-count-0,v0-count-1,v0-count-2,v0-count-3,v0-count-empty,g0-one-hop-0,g0-one-hop-1,g0-one-hop-2,g0-one-hop-3,g0-one-hop-empty \
   node --test "$runner"
 ```
 
 ## Reading the observations
 
 The adapter builds an immutable local list with typed name fields. Each case
-opens a fresh ordinary view with only Resolve (N0) or Query (V0). Both use
+opens a fresh ordinary view with Resolve (N0), Query (V0), or Resolve,
+Query and graph-step (G0). All use
 the default AEON value profile. The runs use public package exports without
 SO, external execution, permission callbacks or storage. The explicit run
 supplies the same 100,000 local checks and 10,000 Transform limits as the
-defaults. It repeats the four semantic observations without adding coverage.
+defaults. For G0 it also supplies explicit Graph bounds. This repeats seven
+semantic observations. The fifteen budget observations run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
 V0 checks candidate identity, typed selections, count, lineage and distinct
-contributors. The ten budget cases cover zero, one, exact fit, spare capacity
+contributors. The ten N0/V0 budget cases cover zero, one, exact fit, spare capacity
 and empty success for each operation. Resolve caps each selector, so zero
 can reject the intermediate people binding before wildcard enumeration.
 The refusal observation uses the actual Resolve diagnostic. Count uses
 logical admission against a known length. Neither case measures physical
 work. Successful usage comes from the binding count or counted occurrences.
 
-This selection excludes Graph G0 and variants, S1, virtual and authorised
-views, managed retention and provider schedules. The existing schema-based
-traversal API alone cannot supply first-class Relationships and typed
-evidence for these Graph claims. Unsupported cases fail if passed to the
+G0 uses plain Query to prepare the ordered starts and [local Graph](../docs/graph.md)
+for independent enumeration and one-hop outgoing traversal. The adapter checks
+actual source, target, evidence, typed predicate, Step and input origins.
+Enumeration still returns the assertion for a start with no outgoing edges.
+The five budget cases observe Path occurrences before any consolidation.
+
+This selection excludes G0a–c, S1, virtual and authorised views, managed
+retention and provider schedules. Unsupported cases fail if passed to the
 adapter. No full module or combined standalone qualification is implied.

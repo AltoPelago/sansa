@@ -15,6 +15,10 @@
       "types": "./src/namespaces.d.ts",
       "import": "./src/namespaces.js"
     },
+    "./graph": {
+      "types": "./src/graph.d.ts",
+      "import": "./src/graph.js"
+    },
     "./semantic-values": {
       "types": "./src/semantic-values.d.ts",
       "import": "./src/semantic-values.js"
