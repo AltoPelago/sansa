@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { evaluateQuery, resolveAddress, traverseGraph } from '@altopelago/sansa';
-import { createNamespace, openView, NamespaceFault } from '@altopelago/sansa/namespaces';
+import { createNamespace, openView, openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 
 const execution = { schedule: 'prepared', checkActive() {}, charge() {} };
 const capabilities = ['resolve', 'query', 'follow', 'structural-identity', 'graph-step', 'local-space'];
@@ -184,4 +184,25 @@ test('typed provider failures stay private and no fallback provider is invoked',
   }
   const provider = { async open() { throw new Error('private storage details'); } };
   assert.deepEqual(await openView(provider, request, execution), { ok: false, code: 'unavailable' });
+});
+
+test('local prepared views pin ordinary scope and share one finite balance through close', async () => {
+  const { prepared, request } = directory();
+  assert.throws(() => openLocalView(prepared, { maxChecks: Infinity }), RangeError);
+  assert.deepEqual(await openLocalView(prepared, { maxChecks: 0 }), { ok: false, code: 'exhausted' });
+  const { view } = await openLocalView(prepared, { maxChecks: 32 });
+  const { view: other } = await openLocalView(prepared);
+  try {
+    assert.equal(view.assurance, 'ordinary');
+    assert.equal(view.sourcePin, request.sourcePin);
+    assert.equal(view.namespace.root, prepared.namespace.root);
+    assert.throws(() => {
+      for (let i = 0; i < 32; i++) void view.namespace.root;
+    }, { code: 'exhausted' });
+    assert.throws(() => view.namespace.root, { code: 'exhausted' });
+    assert.equal(other.namespace.root, prepared.namespace.root);
+  } finally {
+    await Promise.all([view.close(), other.close()]);
+  }
+  assert.throws(() => view.namespace.root, { code: 'unavailable' });
 });

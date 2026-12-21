@@ -3,7 +3,7 @@ import test from 'node:test';
 import { getQueryValueMetadata, getQueryObjectFieldMetadata } from '@altopelago/sansa/query-metadata';
 import { evaluateQuery, resolveAddress } from '@altopelago/sansa';
 import { createNamespace, openView } from '@altopelago/sansa/namespaces';
-import { resolveValues, queryValues, materializeResults, distinctBindings, countValues, sameBinding } from '@altopelago/sansa/semantic-values';
+import { resolveValues, queryValues, materializeResults, selectedBindings, distinctBindings, countValues, sameBinding } from '@altopelago/sansa/semantic-values';
 
 async function open(t, namespaceId = 'staff', snapshotId = '12', payload = value => ({ semanticType: 'string', value })) {
   const locations = new Map();
@@ -292,4 +292,41 @@ test('protected captures retain exact Query descriptors separately from plain ex
     assert.equal(getQueryValueMetadata(capture(value).read().records[0].selected).numericLexeme, value);
     assert.equal(capture('.name').read().records[0].selected.items[0].metadata.numericLexeme, value);
   }
+});
+
+test('selectedBindings keeps Query lineage and fresh positions across repetition and equal text', async t => {
+  const view = await open(t);
+  const rows = ok(queryValues(view, 'from $.people.* offset 2 select .name', {}, { complete: false }));
+  const chosen = selectedBindings(rows, [1, 0, 1]);
+  const groups = distinctBindings(chosen);
+  assert.equal(countValues(chosen).value, 3);
+  assert.equal(countValues(groups).value, 2);
+  assert.equal(groups.envelope.complete, false);
+  assert.deepEqual(groups.envelope.reasons, ['incomplete']);
+  assert.deepEqual(groups.envelope.operations, ['query', 'selectedBindings', 'distinctBindings']);
+  assert.notEqual(chosen.envelope.evaluation, rows.envelope.evaluation);
+  assert.deepEqual(groups.occurrences.map(item => item.origins.map(o => o.ordinal)), [[0, 2], [1]]);
+  assert.deepEqual(chosen.occurrences.map(item => item.origins[0].source.ordinal), [3, 2, 3]);
+  assert.equal(chosen.occurrences[0].origins[0].source, rows.occurrences[1].value.selected.occurrences[0].origins[0]);
+  assert.equal(countValues(selectedBindings(rows, [])).value, 0);
+  for (const bad of [-1, 0.5, 2]) assert.throws(() => selectedBindings(rows, [bad]), RangeError);
+  assert.throws(() => selectedBindings(rows, [0], { maxInputs: 1, maxResults: 1 }), { code: 'exhausted' });
+  assert.throws(() => selectedBindings(rows, [0, 0], { maxInputs: 2, maxResults: 1 }), { code: 'exhausted' });
+  assert.throws(() => selectedBindings(rows, Array(10_001).fill(0)), { code: 'exhausted' });
+  assert.throws(() => selectedBindings(ok(queryValues(view, 'from $.people.* select .missing')), [0]),
+    { code: 'incompatible' });
+  await view.close();
+  assert.throws(() => selectedBindings(rows, []), { code: 'unavailable' });
+});
+
+test('count reports logical admission on refusal and rejects invalid explicit limits', async t => {
+  const view = await open(t);
+  const rows = ok(resolveValues(view, '$.people.*'));
+  for (const maxInputs of [0, 1, 3]) {
+    assert.throws(() => countValues(rows, { maxInputs }),
+      { code: 'exhausted', used: maxInputs, refused: maxInputs + 1 });
+  }
+  assert.equal(countValues(rows, { maxInputs: 5 }).value, 4);
+  assert.throws(() => countValues(rows, {}), RangeError);
+  assert.throws(() => distinctBindings(rows, { maxInputs: 4 }), RangeError);
 });

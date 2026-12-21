@@ -4,7 +4,7 @@ The experimental `@altopelago/sansa/namespaces` entry point opens one read-only 
 
 ```js
 import { evaluateQuery } from '@altopelago/sansa';
-import { createNamespace, openView } from '@altopelago/sansa/namespaces';
+import { openLocalView } from '@altopelago/sansa/namespaces';
 
 const bob = Object.freeze({ address: '$.people[0]', index: 0 });
 const people = Object.freeze({ name: 'people', address: '$.people', children: Object.freeze([bob]) });
@@ -15,18 +15,13 @@ const selection = {
   definition: { id: 'directory', version: '1' },
   exposureRef: 'public', root: { kind: 'fresh' }, mounts: {}, profiles: {},
 };
-const provider = createNamespace({
+const opened = await openLocalView({
   scope: { namespaceId: 'directory', snapshotId: '12', selection },
   namespace: { root },
   capabilities: ['resolve', 'query'],
   location: binding => locations.get(binding),
 });
 
-// This example has no cancellation or shared provider work limit.
-const execution = { schedule: 'prepared', checkActive() {}, charge() {} };
-const opened = await openView(provider, {
-  selection, sourcePin: '12', required: ['resolve', 'query'], assurance: 'ordinary',
-}, execution);
 if (!opened.ok) throw new Error(opened.code);
 const { view } = opened;
 try {
@@ -37,6 +32,22 @@ try {
   await view.close();
 }
 ```
+
+## Local execution
+
+`openLocalView(prepared)` uses the same immutable input as `createNamespace`.
+It requests the supplied capabilities against the prepared snapshot, with
+ordinary assurance. No execution object, policy callback or service is required.
+For a smaller allowance pass a second argument such as `{ maxChecks: 500 }`.
+The default is 100,000 activity checks shared across acquisition and navigation
+until close. Depletion reports `exhausted` and leaves close available. Checks
+include repeated reads of known bindings. They bound access through this
+adapter. Query and Resolve limits still apply, and the application remains
+responsible for work inside its own callbacks.
+
+Use `openView(provider, request, execution)` for provider-specific accounting
+and capability negotiation. Custom providers never receive the local fallback.
+See the [standalone CTS runs](../conformance/standalone.md).
 
 ## Provider obligations
 
