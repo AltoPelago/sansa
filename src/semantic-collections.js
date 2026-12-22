@@ -11,3 +11,10 @@ export function collection(view, type, envelope, occurrences) {
   owners.set(result, view);
   return result;
 }
+
+export function bindingValue(view, binding) {
+  const { bindingId, canonicalAddress } = view.location(binding);
+  const { namespaceId, snapshotId } = view.scope;
+  const identity = Object.freeze({ namespaceId, snapshotId, bindingId });
+  return Object.freeze({ binding, identity, canonicalAddress });
+}

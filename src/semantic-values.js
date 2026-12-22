@@ -1,18 +1,11 @@
 // Opt-in, in-process semantic collections. No changes to Query v1 record shapes.
 import { evaluateQuery, resolveAddress } from './index.js';
 import { NamespaceFault } from './namespaces.js';
-import { collection, owner } from './semantic-collections.js';
+import { bindingValue, collection, owner } from './semantic-collections.js';
 import { QUERY_ORIGINS } from './query-origins.js';
 
 const freeze = Object.freeze;
 const scalarReaders = new WeakMap();
-
-function bindingValue(view, binding) {
-  const { bindingId, canonicalAddress } = view.location(binding);
-  const { namespaceId, snapshotId } = view.scope;
-  const identity = freeze({ namespaceId, snapshotId, bindingId });
-  return freeze({ binding, identity, canonicalAddress });
-}
 
 export function sameBinding(left, right) {
   const a = left.identity;

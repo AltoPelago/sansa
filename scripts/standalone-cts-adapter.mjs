@@ -12,16 +12,16 @@ function snapshot(people, capabilities, predicates) {
     locations.set(binding, { bindingId: String(locations.size), canonicalAddress: address });
     return binding;
   }
-  const rows = people.map(({ name }, index) => {
+  const rows = people.map(({ name, id }, index) => {
     const path = '$.people[' + index + ']';
     const field = add(path + '.name', { name: 'name', value: name, semanticType: 'string' });
-    return add(path, { index, children: Object.freeze([field]) });
+    return add(path, { index, id, children: Object.freeze([field]) });
   });
   const list = add('$.people', { name: 'people', children: Object.freeze(rows) });
   const children = [list];
   if (predicates) {
-    const edges = predicates.map(({ type, value }, index) =>
-      add('$.edges[' + index + ']', { index, semanticType: type, value }));
+    const edges = predicates.map(({ type, value, id }, index) =>
+      add('$.edges[' + index + ']', { index, id, semanticType: type, value }));
     children.push(add('$.edges', { name: 'edges', children: Object.freeze(edges) }));
   }
   const root = add('$', { children: Object.freeze(children) });
@@ -32,7 +32,8 @@ function snapshot(people, capabilities, predicates) {
         root: { kind: 'fresh' }, mounts: {}, profiles: { valueSemantics: 'aeon.value.default.v1' } },
     },
     capabilities, location: b => locations.get(b),
-    namespace: { root, value: b => b.value, semanticType: b => b.semanticType },
+    namespace: { root, value: b => b.value, semanticType: b => b.semanticType,
+      ...(capabilities.includes('structural-identity') ? { identity: b => b.id } : {}) },
   };
 }
 
@@ -135,6 +136,11 @@ const graphDomains = new Map([
 ]);
 
 export async function run(input) {
+  if (input.case === 'S1') {
+    assert.equal(input.operation, 'expand', 'Full S1 Path Query and Transform are not qualified');
+    assert(input.limit && Object.hasOwn(input.limit, 'maxResults'));
+    return expansionBudget(input);
+  }
   const graphCase = graphDomains.has(input.case);
   assert(graphCase || ['N0', 'V0'].includes(input.case), 'Unsupported standalone claim ' + input.case);
   const explicit = process.env.SANSA_LOCAL_EXPLICIT === '1';
@@ -221,4 +227,70 @@ function graphObservation(view, input, explicit, transformLimits) {
     return { ordinal, edge, orientation: step.orientation, end: value.end.canonicalAddress };
   });
   return { relationships, paths, complete: all.envelope.complete && result.envelope.complete };
+}
+
+function child(parent, id) {
+  assert(typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id));
+  return parent + '.\\' + id + '\\';
+}
+
+// Return actual traversal observations for prefix tests. This is not a
+// replacement for the full semantic S1 adapter result.
+export async function observeExpansion(input, explicit = false) {
+  const edges = input.edges.map(({ id }) => ({ id, ...input.predicate }));
+  const prepared = snapshot(input.people, ['resolve', 'structural-identity', 'graph-step'], edges);
+  const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
+  assert.equal(opened.ok, true, opened.code);
+  const { view } = opened;
+  try {
+    const starts = read(resolveValues(view, input.selector, explicit ? { maxIdentityInspections: 10_000 } : {}));
+    assert.equal(starts.occurrences.length, 1);
+    const assertions = input.edges.map(({ source, target, id }) => ({
+      source: child('$.people', source), target: child('$.people', target),
+      evidence: child('$.edges', id), predicate: input.predicate,
+    }));
+    const graph = createLocalGraph(view, {
+      id: 'people', version: 'S1', predicateTypes: ['symbol'], mapping: 'local-identity-v1', assertions,
+    }, explicit ? { maxRelationships: 10_000, maxIdentityInspections: 10_000 } : undefined);
+    const bounds = explicit ? { cyclePolicy: 'omit', maxStarts: 10_000, maxExamined: 100_000,
+      maxDepth: 32, maxVisitedNodes: 10_000, maxRetainedSteps: 100_000, maxFrontier: 10_000,
+      maxResults: 10_000 } : {};
+    const result = graph.expand(starts, { depth: input.depth, ...bounds, ...input.limit });
+    const paths = result.occurrences.map(({ value, origins }) => {
+      assert.equal(value.depth, value.steps.length);
+      assert.equal(origins[0].ordinal, 0);
+      assert(sameBinding(value.start, starts.occurrences[0].value));
+      let current = value.start;
+      const evidence = value.steps.map(step => {
+        assert(sameBinding(current, step.start) && sameBinding(step.start, step.relationship.source));
+        assert(sameBinding(step.end, step.relationship.target));
+        assert.equal(step.orientation, 'forward');
+        assert.deepEqual(step.predicate, input.predicate);
+        current = step.end;
+        return step.relationship.evidence;
+      });
+      assert(sameBinding(value.end, current));
+      return {
+        ids: evidence.map(item => view.namespace.identity(item.binding)),
+        evidence: evidence.map(item => item.canonicalAddress),
+        depth: value.depth, end: value.end.canonicalAddress,
+      };
+    });
+    return { start: starts.occurrences[0].value.canonicalAddress, paths,
+      snapshot: result.envelope.scope.snapshotId, complete: result.envelope.complete };
+  } finally {
+    await view.close();
+  }
+}
+
+async function expansionBudget(input) {
+  try {
+    const observed = await observeExpansion(input);
+    return { used: observed.paths.length, refused: null, complete: observed.complete,
+      result: observed.paths.map(path => path.ids) };
+  } catch (error) {
+    assert(error instanceof NamespaceFault && error.code === 'exhausted');
+    assert.deepEqual(Object.keys(error).sort(), ['code', 'name', 'refused', 'used']);
+    return { used: error.used, refused: error.refused, error: error.code };
+  }
 }
