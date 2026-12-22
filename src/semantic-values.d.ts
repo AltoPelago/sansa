@@ -39,7 +39,7 @@ export interface EvaluationEnvelope extends Coverage {
   readonly context?: BindingLocation
   readonly source: string
   readonly evaluation: symbol
-  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop' | 'expand' | 'relationshipQuery'
+  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop' | 'expand' | 'sequence' | 'relationshipQuery'
     | 'pathQuery' | 'extractPaths' | 'distinctPaths' | 'endpoints' | 'subgraph')[]
   readonly reasons: readonly string[]
   readonly valueProfile?: string

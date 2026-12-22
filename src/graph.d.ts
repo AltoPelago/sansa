@@ -95,7 +95,11 @@ export interface ExpansionLimits extends HopLimits {
   readonly maxRetainedSteps?: number
 }
 
-export interface StartPolicy {
+export interface CompletionPolicy {
+  readonly completion?: 'strict' | 'bounded'
+}
+
+export interface StartPolicy extends CompletionPolicy {
   readonly allowIncompleteStarts?: boolean
 }
 
@@ -114,6 +118,7 @@ export declare class GraphCycleError extends Error {
 }
 
 interface GraphEnvelope<B extends ViewBinding> extends EvaluationEnvelope {
+  readonly completion: 'strict' | 'bounded'
   readonly declaration?: Declaration
   readonly declarations: readonly Declaration[]
   readonly schemaVersion?: string
@@ -161,7 +166,7 @@ type GraphOutput<T, Single extends boolean> = Single extends true
   : T
 
 export interface LocalGraph<B extends ViewBinding, Single extends boolean = true> {
-  enumerate(options?: { maxResults?: number, maxExamined?: number, maxIndexLookups?: number, predicateType?: PredicateType }):
+  enumerate(options?: CompletionPolicy & { maxResults?: number, maxExamined?: number, maxIndexLookups?: number, predicateType?: PredicateType }):
     GraphOutput<RelationshipSet<B>, Single>
   oneHop(starts: BindingSet<B>, options?: HopLimits & StartPolicy): GraphOutput<PathSet<B, OneHopPath<B>>, Single>
   sequence(starts: BindingSet<B>, request: SequenceRequest): GraphOutput<SequencePathSet<B>, Single>

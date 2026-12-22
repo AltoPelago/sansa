@@ -5,7 +5,7 @@ import { resolveValues } from '@altopelago/sansa/semantic-values';
 
 export const predicate = { type: 'symbol', value: 'knows' };
 
-export async function contactView(t, { parallel = false, depths, names, omitName, query = true } = {}) {
+export async function contactView(t, { parallel = false, depths, names, omitName, query = true, maxChecks } = {}) {
   const links = [['Alice', 'Bob'], ['Alice', 'Carol'], ['Bob', 'Carol'],
     ['Bob', 'Dave'], ['Dave', 'Carol']];
   if (parallel) links.push(['Alice', 'Bob'], ['Alice', 'Alice']);
@@ -32,7 +32,7 @@ export async function contactView(t, { parallel = false, depths, names, omitName
     capabilities: ['resolve', 'graph-step', ...(query ? ['query'] : [])],
     namespace: { root: { address: '$', children: [...people, ...evidence] } },
     location: b => ({ bindingId: b.address, canonicalAddress: b.address }),
-  });
+  }, { maxChecks });
   t.after(() => view.close());
   return { view, assertions };
 }
