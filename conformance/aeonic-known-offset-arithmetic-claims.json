@@ -103,7 +103,7 @@
       "src/aeonic-temporal-known-offset-arithmetic.d.ts": "d36d46728497c0fd153ff07ab31b36713b3310b0a94c2f4d9a970ae959ddec90",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/aeonic-rational-json.js": "b10cc189de58f3616a3e37c26d54d646c55d02017598b4d91617c46aa6759572",
-      "src/index.js": "321e361421269e3d6bbf9316f6271aa0ccade4411b7fe48107033d6fd7e9c046",
+      "src/index.js": "b0262b608a07c8c945ef39752a583f00e075e277b7c9d3f2d94ac08f27b553b1",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "package.json": "cac42950603a861a987562dec95615459c1373c3a750ee15c3ab29ab12788643",
       "scripts/cts-aeonic-known-offset-arithmetic.mjs": "8124c6a77571086d200d6fda64d8e68f9ead839e135a6898354a63bb6aeba83a",
@@ -178,6 +178,13 @@
       {
         "date": "2026-12-20",
         "scope": "Share Query scalar lookup with opt-in semantic result capture. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "scope": "Compare Unicode code points without temporary scalar arrays in the shared default comparator. Existing Aeonic engines and retained reports are unchanged. No new qualification claim.",
         "files": [
           "src/index.js"
         ]

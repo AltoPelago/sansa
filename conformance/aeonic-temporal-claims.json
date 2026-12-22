@@ -74,7 +74,7 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "321e361421269e3d6bbf9316f6271aa0ccade4411b7fe48107033d6fd7e9c046",
+      "src/index.js": "b0262b608a07c8c945ef39752a583f00e075e277b7c9d3f2d94ac08f27b553b1",
       "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
       "src/aeonic-temporal-civil-date.js": "d71904f4f504db0e053efcb67578232a25c208575012fbdae26d4b6fc399ea8f",
       "src/aeonic-temporal-civil-date.d.ts": "1c096e141942653457d0b731afb472b7eaff361c467470720b143339cc27c3a3",
@@ -140,6 +140,13 @@
       {
         "date": "2026-12-20",
         "scope": "Share Query scalar lookup with opt-in semantic result capture. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "scope": "Compare Unicode code points without temporary scalar arrays in the shared default comparator. Existing Aeonic engines and retained reports are unchanged. No new qualification claim.",
         "files": [
           "src/index.js"
         ]

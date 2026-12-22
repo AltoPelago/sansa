@@ -12,7 +12,7 @@
     }
   ],
   "verification": {
-    "source_base_commit": "e5b2db6f290798f97e61b76c8494ab8618c8f4ad",
+    "source_base_commit": "ef5f12dc87e8b8b8396737a176bd91d0057b2614",
     "adapted_from": "AltoPelago/aeonic@6853344eea3d7dedd27f709dc60cda555189249e",
     "specification_commit": "889dab49e5d39a1c349349fb41980b25a73a02be",
     "cts_commit": "3b392053c11d546a09ab898c98882a62bdb3aad6",
