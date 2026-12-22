@@ -76,9 +76,37 @@ const result = countValues(paths);
 Here `result.value` counts paths from the supplied starts. Even if it is
 zero, `result.envelope.complete` remains false. The envelope preserves the
 upstream reasons through Path Query, extraction, endpoints, consolidation
-and counting. Complete inputs remain complete. The opt-in only admits a
-pre-existing gap. Execution limits and evaluation errors still fail the
-operation without a partial result.
+and counting. This opt-in only admits a pre-existing gap. It leaves local
+execution strict by default.
+
+## Bounded execution
+
+`enumerate`, `oneHop`, `expand` and `sequence` accept an explicit
+`completion: 'bounded'` option. The default is `'strict'`. The envelope
+records the chosen policy in `completion`. Check `complete` for actual
+coverage before drawing conclusions from a count or an empty collection.
+
+```js
+const subset = graph.expand(starts.value, {
+  depth: 2, completion: 'bounded', maxExamined: 1, allowIncompleteStarts: true,
+});
+const total = countValues(subset);
+if (!total.envelope.complete) console.log('Observed paths only', total.value);
+```
+
+On the first refused examination, index lookup, result, frontier entry,
+visited node or retained Step, bounded execution stops. It returns the
+ordered prefix already emitted with `status: 'completed'`, `complete: false`
+and the reason `limited` appended once after any upstream reasons.
+It never emits an intermediate sequence prefix or an unordered index
+buffer. A stop can therefore yield no results, or even all matches if
+the remaining work would only have rediscovered them. Using exactly the
+allowance without a refusal introduces no gap.
+
+Request admission (`maxStarts` and `maxDepth`), mapping validation, view
+checks and cycle errors remain strict. Query and Transform propagate gaps
+but still fail on their own limits or evaluation errors. This local policy
+covers ordinary views only and does not implement permission filtering.
 
 ## Optional schema constraints
 
@@ -139,7 +167,7 @@ lookup per bucket requested, including empty buckets, and one `maxExamined`
 unit per visited posting or scan row, including rediscoveries and misses.
 Allowances span all prefixes and hops. Rediscovery consumes no extra result,
 frontier or retained Step units. Only completed plans promise equivalent
-output. Exhaustion fails the operation without fallback or partial results.
+output. Neither completion policy switches plans on exhaustion.
 
 ## Typed predicates and Relationship Query
 
@@ -402,7 +430,7 @@ operations default to 10,000 emitted occurrences (`maxResults`). All three trave
 also permit 10,000 start occurrences (`maxStarts`) and 100,000 inspected
 prefix–relationship pairs (`maxExamined`), including misses. Supply finite
 nonnegative safe integers in the options argument of the relevant call.
-Local view checks apply throughout. Exhaustion throws without returning a
+Local view checks apply throughout. By default exhaustion throws without returning a
 partial collection. A result limit fault reports `used` and `refused`.
 
 Enumeration checks each candidate against its own `maxExamined` allowance
@@ -413,8 +441,8 @@ and 10,000 matching Result Records (`maxResults`) by default. Supply
 overrides alongside `equals`. A nonmatch still consumes input capacity.
 
 Expansion and exact sequences record requested depth separately from the execution ceiling.
-The following limits apply independently. Exceeding any of them fails
-the request without pruning a frontier or returning partial paths.
+The following limits apply independently. A frontier never loses entries
+silently. A refusal stops the operation under the selected completion policy.
 
 | Option | Default | Unit |
 |---|---:|---|

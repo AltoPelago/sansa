@@ -7,6 +7,9 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Allow local Graph enumeration and traversal to return explicitly bounded,
+  ordered results with incomplete coverage. Strict execution remains the default.
+
 - Add `graph.sequence` for exact directed declaration sequences. Only completed
   paths consume result units. Intermediate prefixes retain independent work limits.
 

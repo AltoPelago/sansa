@@ -277,3 +277,17 @@ with `SANSA_LOCAL_LOOKUP` set to `scan`, `index` or `scan-and-index` to vary
 the fallback. These runs reuse the same cases. The physical boundaries
 qualify only the specified local execution plans. No external provider or
 Semantic Orchestrator is needed.
+
+## Local G11 and G12 coverage
+
+The semantic controls distinguish two Carol paths from a complete zero
+and keep upstream admission independent of producer completion. The
+execution tests stop after P1, carry the incomplete zero through Query,
+extraction, endpoints and count, and compare strict and bounded stops
+under scan, index and frontier limits. These tests use ordinary local
+views. They add no shared CTS cases or permission-filtering claims.
+
+```console
+node --test test/standalone-bounded.test.js
+node --test test/standalone-bounded-budget.test.js
+```

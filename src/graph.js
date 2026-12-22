@@ -188,14 +188,14 @@ function prepareLookup(relationships, plan) {
   }
 
   // Share work allowances across the operation, never the discovery set.
-  return ({ maxExamined, maxIndexLookups }) => {
+  return ({ maxExamined, maxIndexLookups }, work) => {
     let examined = 0;
     let lookups = 0;
     return function* discover(source, predicateType) {
       const seen = plan === 'scan-and-index' ? new Set() : undefined;
       if (plan !== 'index') {
         for (let i = 0; i < relationships.length; i++) {
-          requireGraph(examined < maxExamined, 'exhausted');
+          work(examined < maxExamined);
           examined++;
           const row = relationships[i];
           if (source && !sameBinding(source, row.source)) continue;
@@ -205,14 +205,14 @@ function prepareLookup(relationships, plan) {
         }
       }
       if (plan === 'scan') return;
-      requireGraph(lookups < maxIndexLookups, 'exhausted');
+      work(lookups < maxIndexLookups);
       lookups++;
       const postings = source ? bySource.get(source.identity.bindingId)
         : predicateType === undefined ? all : byType.get(predicateType);
       if (!postings) return;
       const ordered = [];
       for (let i = 0; i < postings.length; i++) {
-        requireGraph(examined < maxExamined, 'exhausted');
+        work(examined < maxExamined);
         examined++;
         const ordinal = postings[i];
         if (!seen?.has(ordinal)) ordered.push(ordinal);
@@ -265,54 +265,89 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
       limits: freeze({ maxDeclarations, maxSchemaVersions, maxRelationships, maxIdentityInspections, ...limits }) };
   }
 
-  function enumerate({ maxResults = 10_000, maxExamined = 100_000, maxIndexLookups = 100_000, predicateType } = {}) {
+  // Only a refusal by this producer may finish a bounded evaluation early.
+  // A view fault (even 'exhausted') must escape unchanged.
+  function produce(type, envelope, options, run) {
+    const completion = Object.hasOwn(options, 'completion') ? options.completion : undefined;
+    requireGraph(completion === undefined || completion === 'strict' || completion === 'bounded', 'unsupported');
+    envelope.completion = completion ?? 'strict';
+    const items = [];
+    const stopped = Symbol();
+    function work(allowed) {
+      if (allowed) return;
+      if (completion === 'bounded') throw stopped;
+      throw new NamespaceFault('exhausted');
+    }
+    function admitResult() {
+      if (completion === 'bounded') work(items.length < envelope.limits.maxResults);
+      else admit(items.length, envelope.limits.maxResults);
+    }
+    try {
+      run(items, work, admitResult);
+    } catch (error) {
+      if (error !== stopped) throw error;
+      envelope.complete = false;
+      envelope.reasons = freeze([...new Set([...envelope.reasons, 'limited'])]);
+    }
+    return collection(view, type, envelope, items);
+  }
+
+  function enumerate(options = {}) {
+    const { maxResults = 10_000, maxExamined = 100_000, maxIndexLookups = 100_000, predicateType } = options;
     const envelope = begin('relationships', { maxResults: limit(maxResults),
       maxExamined: limit(maxExamined), maxIndexLookups: limit(maxIndexLookups) });
     if (predicateType !== undefined) {
       requireGraph(types.includes(predicateType), 'unsupported');
       envelope.predicateType = predicateType;
     }
-    const items = [];
-    const discover = lookup(envelope.limits);
-    for (const ordinal of discover(undefined, predicateType)) {
-      const value = relationships[ordinal];
-      admit(items.length, maxResults);
-      const origin = freeze({ evaluation: envelope.evaluation, ordinal });
-      items.push(freeze({ value, origins: freeze([origin]) }));
-    }
-    return collection(view, 'relationshipSet', envelope, items);
+    return produce('relationshipSet', envelope, options, (items, work, admitResult) => {
+      const discover = lookup(envelope.limits, work);
+      for (const ordinal of discover(undefined, predicateType)) {
+        admitResult();
+        const origin = freeze({ evaluation: envelope.evaluation, ordinal });
+        items.push(freeze({ value: relationships[ordinal], origins: freeze([origin]) }));
+      }
+    });
   }
 
   // Only one hop admits self-edges. Sequence and expansion check cycles
   // against each prefix, including the original start.
-  function traverse(starts, limits, allowIncompleteStarts = false, request) {
+  function traverse(starts, limits, options, request) {
+    const { allowIncompleteStarts = false } = options;
     requireGraph(owner(starts) === view && starts.type === 'bindingSet');
     requireGraph(typeof allowIncompleteStarts === 'boolean');
     requireGraph(starts.envelope.complete || allowIncompleteStarts);
     const sequence = request?.sequence;
     const envelope = begin(sequence ? 'sequence' : request ? 'expand' : 'oneHop', limits);
     if (sequence) envelope.sequence = sequence;
-    const { maxStarts, maxResults } = limits;
+    const { maxStarts } = limits;
     const depth = request ? request.depth : 1;
     requireGraph(starts.occurrences.length <= maxStarts, 'exhausted');
     if (request) {
-      requireGraph(depth <= limits.maxDepth && starts.occurrences.length <= limits.maxFrontier, 'exhausted');
+      requireGraph(depth <= limits.maxDepth, 'exhausted');
       envelope.depth = depth;
       envelope.cyclePolicy = request.cyclePolicy;
     }
-    for (const item of starts.occurrences) view.location(item.value.binding);
-    // Inherit an existing gap even for empty frontiers. Local failures stay strict.
+    // Inherit an existing gap even for empty frontiers.
     envelope.starts = starts;
     envelope.allowIncompleteStarts = allowIncompleteStarts;
     envelope.complete = starts.envelope.complete;
     envelope.reasons = starts.envelope.reasons;
     envelope.direction = 'outgoing';
+    return produce('pathSet', envelope, options, (paths, work, admitResult) =>
+      visit(envelope, request, paths, work, admitResult));
+  }
+
+  function visit(envelope, request, paths, work, admitResult) {
+    const { starts, limits, sequence } = envelope;
+    const depth = request?.depth ?? 1;
+    if (request) work(starts.occurrences.length <= limits.maxFrontier);
+    for (const item of starts.occurrences) view.location(item.value.binding);
     let frontier = starts.occurrences.map((item, ordinal) => ({
       start: item.value, end: item.value, steps: empty, ordinal,
     }));
     const reached = new Set();
-    const paths = [];
-    const discover = lookup(limits);
+    const discover = lookup(limits, work);
     let retained = 0;
     for (let hop = 1; hop <= depth && frontier.length; hop++) {
       const next = [];
@@ -332,14 +367,14 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
             }
             const id = end.identity.bindingId;
             if (!reached.has(id)) {
-              requireGraph(reached.size < limits.maxVisitedNodes, 'exhausted');
+              work(reached.size < limits.maxVisitedNodes);
               reached.add(id);
             }
-            requireGraph(hop <= limits.maxRetainedSteps - retained, 'exhausted');
-            if (hop < depth) requireGraph(next.length < limits.maxFrontier, 'exhausted');
+            work(hop <= limits.maxRetainedSteps - retained);
+            if (hop < depth) work(next.length < limits.maxFrontier);
             retained += hop;
           }
-          if (emit) admit(paths.length, maxResults);
+          if (emit) admitResult();
           const step = freeze({ type: 'step', start: prefix.end, end, relationship,
             orientation: 'forward', interpretation: 'asserted', predicate: relationship.predicate });
           const steps = freeze([...prefix.steps, step]);
@@ -353,7 +388,6 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
       }
       frontier = next;
     }
-    return collection(view, 'pathSet', envelope, paths);
   }
 
   function hopLimits({ maxStarts = 10_000, maxExamined = 100_000, maxIndexLookups = 100_000, maxResults = 10_000 }) {
@@ -362,7 +396,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
   }
 
   function oneHop(starts, options = {}) {
-    return traverse(starts, hopLimits(options), options.allowIncompleteStarts);
+    return traverse(starts, hopLimits(options), options);
   }
 
   function walk(starts, options, depth, indices) {
@@ -387,7 +421,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
       }
       request.sequence = freeze(route);
     }
-    return traverse(starts, limits, options.allowIncompleteStarts, request);
+    return traverse(starts, limits, options, request);
   }
 
   function expand(starts, options) {
