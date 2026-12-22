@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`ffb81239ae3a7aae539683a42d949f3f5781d738` and roadmap
+`0bf3c32f374aafff93e73cef7a8d36cb5232b47d` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -33,14 +33,14 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 The adapter prepares immutable local records and opens ordinary views with
 the capabilities required by each operation. Graph uses Resolve and
-graph-step. Path filters also use Query. S1, G25 and G27 resolve structural
+graph-step. Path filters also use Query. S1, G20, G25 and G27 resolve structural
 identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 33 cases from the pinned snapshot. The
+Each semantic run selects all 38 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 30 execution-budget cases
+supported Graph and Transform operations. The 36 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -75,7 +75,7 @@ same fixtures. It does not add semantic cases to the count.
 
 The supplemental S1 adapter runs those same three semantic inputs through
 both entry points. It compares all observations before returning the explicit
-provider output to the CTS oracle. Each limit mode still covers 33
+provider output to the CTS oracle. Each limit mode still covers 38
 unique semantic cases. The provider uses an ordinary prepared namespace,
 a pinned snapshot, a local check allowance and managed capture. The test
 host permits a typed read and disposes the handle before closing the view.
@@ -102,3 +102,16 @@ successful results. It never permits returning a truncated traversal.
 This selection excludes virtual and authorised views, durable retention
 and provider schedules beyond prepared snapshots. Unsupported cases fail if passed to the
 adapter. No full module or combined standalone qualification is implied.
+
+### Ordered G20 subgraphs
+
+Five semantic cases check traversal and Query order, post-sort selection,
+repetition and an incomplete empty result. Observe both ordered collections
+and every contributing visit. Confirm each origin refers to the supplied
+Path and source occurrence. Check the selection and coverage after counting
+each collection.
+
+Six execution cases apply `maxResults` only to the final subgraph. Measure
+successful output from both collections together and inspect the actual
+refused unit on failure. Seven units fail and eight suffice even when
+a path repeats. This track covers logical member charges only.
