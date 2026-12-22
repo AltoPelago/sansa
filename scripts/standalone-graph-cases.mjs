@@ -1,6 +1,6 @@
 // Graph handoff cases. Consume only the runner's input and live SANSA values.
 import assert from 'node:assert/strict';
-import { createLocalGraph, endpoints, extractPaths, projectPathDepths, queryPaths, queryRelationships, subgraph } from '@altopelago/sansa/graph';
+import { createLocalGraph, distinctPaths, endpoints, extractPaths, projectPathDepths, queryPaths, queryRelationships, subgraph } from '@altopelago/sansa/graph';
 import { getQueryObjectFieldMetadata } from '@altopelago/sansa/query-metadata';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 import { countValues, distinctBindings, queryValues, resolveValues, sameBinding, selectedBindings }
@@ -334,6 +334,91 @@ function orderedSubgraph(view, input, explicit) {
     relationships: members(output.relationships, relationshipId) };
 }
 
+function distinctRoutes(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  const limits = explicit ? transformLimits : undefined;
+  const groupLimits = explicit ? { ...limits, maxSteps: 100_000, maxContributors: 10_000 } : undefined;
+  const rows = read(queryValues(view, 'from $.people.* select .', {}, input.coverage));
+  const starts = selectedBindings(rows, input.repeat, limits);
+  const options = { ...(explicit && expansionLimits), allowIncompleteStarts: input.coverage?.complete === false };
+  const oneStep = item => {
+    assert.equal(item.value.steps.length, 1);
+    return evidence(item.value)[0];
+  };
+  if (input.operation === 'one-hop') {
+    return budget(input, 'one-hop', () => graph.oneHop(starts, { ...options, ...input.limit }), oneStep);
+  }
+  const traversal = input.query ? graph.expand(starts, { ...options, depth: input.depth })
+    : graph.oneHop(starts, options);
+  if (input.limit) {
+    return budget(input, 'distinct-paths',
+      () => distinctPaths(traversal, { ...groupLimits, ...input.limit }), oneStep);
+  }
+
+  const query = input.query && read(queryPaths(traversal, input.query, limits));
+  const supplied = query ? extractPaths(query, { ...limits, indices: input.indices }) : traversal;
+  const groups = distinctPaths(supplied, groupLimits);
+  const replay = distinctPaths(groups, groupLimits);
+  const bindings = endpoints(groups, limits);
+  const ends = distinctBindings(bindings, limits);
+  const counts = [supplied, groups, ends].map(set => countValues(set, limits));
+  const stages = [rows, starts, traversal, supplied, groups, replay, bindings, ends, ...counts];
+  if (query) stages.push(query);
+  for (const stage of stages) {
+    assert.equal(stage.envelope.complete, input.coverage.complete);
+    assert.deepEqual(stage.envelope.reasons, input.coverage.reasons);
+  }
+  assert.equal(replay.occurrences.length, groups.occurrences.length);
+  assert.equal(bindings.occurrences.length, groups.occurrences.length);
+  const retained = new Map();
+  const paths = groups.occurrences.map((group, i) => {
+    const { value, origins } = group;
+    assert.equal(value, origins[0].path);
+    assert.equal(replay.occurrences[i], group);
+    assert.equal(bindings.occurrences[i].origins, origins);
+    assert(sameBinding(bindings.occurrences[i].value, value.end));
+    const contributors = origins.map(origin => {
+      const position = origin.pathOrdinal;
+      assert(!retained.has(position));
+      retained.set(position, origin);
+      const original = supplied.occurrences[position];
+      assert.equal(origin.path, original.value);
+      assert.equal(origin.source, original.origins[0]);
+      assert.equal(origin.evaluation, traversal.envelope.evaluation);
+      assert.equal(origin.ordinal, origin.source.ordinal);
+      assert.equal(origin.contributors, starts.occurrences[origin.ordinal].origins);
+      assert(sameBinding(origin.path.start, starts.occurrences[origin.ordinal].value));
+      assert.equal(origin.path.steps.length, value.steps.length);
+      for (const [j, step] of origin.path.steps.entries()) {
+        assert.equal(step.relationship, value.steps[j].relationship);
+        assert.equal(step.orientation, 'forward');
+        assert.equal(step.interpretation, 'asserted');
+        assert.deepEqual(step.predicate, input.predicate);
+      }
+      if (query) {
+        const row = query.occurrences[input.indices[position]];
+        assert.equal(origin.queryOrigin, row.origins[0]);
+        assert.equal(origin.queryOrigin, origin.source.queryOrigin);
+        assert.equal(origin.path, traversal.occurrences[origin.queryOrigin.ordinal].value);
+      }
+      return { position, start: origin.ordinal, ...(query && { queryOrdinal: origin.queryOrigin.ordinal }) };
+    });
+    return { evidence: evidence(value), contributors };
+  });
+  assert.equal(retained.size, supplied.occurrences.length);
+  const [occurrences, distinct, reached] = counts.map(count => count.value);
+  const { complete, reasons } = ends.envelope;
+  return { complete, reasons, occurrences, distinct, reached, paths,
+    ends: ends.occurrences.map(({ value, origins }) => ({
+      end: value.canonicalAddress,
+      positions: origins.map(origin => {
+        assert.equal(origin, retained.get(origin.pathOrdinal));
+        assert(sameBinding(origin.path.end, value));
+        return origin.pathOrdinal;
+      }),
+    })) };
+}
+
 function provenance(view, input, explicit) {
   const graph = structural(view, input, explicit);
   const limits = explicit ? transformLimits : undefined;
@@ -450,6 +535,7 @@ export async function observeGraphCase(input, explicit) {
   try {
     if (independent) return assertions(opened.view, input, explicit);
     if (bindingOnly) return depthBinding(opened.view, input);
+    if (input.case === 'G9') return distinctRoutes(opened.view, input, explicit);
     if (input.case === 'G16') return projections(opened.view, input, explicit);
     if (input.case === 'G7') return projectDepth(opened.view, input, explicit);
     if (schema) return applicability(opened.view, input, explicit);
