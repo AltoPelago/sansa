@@ -7,6 +7,8 @@ export function generate() {
     ['schema', 'contract.schema'],
     ['authSchema', 'authority.schema'],
     ['defaults', 'resource-defaults'],
+    ['materialSchema', 'materialization-contract.schema'],
+    ['materialDefaults', 'materialization-resource-defaults'],
   ]) {
     const raw = readFileSync(new URL('../src/wtc/wtc-elapsed-' + file + '.json', import.meta.url), 'utf8');
     text += 'export const ' + key + ' = ' + JSON.stringify(JSON.parse(raw)) + ';\n';

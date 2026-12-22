@@ -209,11 +209,11 @@
       "test/wtc-binding.test.js": "6f27ae00cc79f817edfb017ac6aecbd36853e64d08affd1847ee049d3db1b68f",
       "test/wtc-playground.test.js": "7675b60132b2d9dbfbf57b90e93154c3fd951389625878e2e0fdc56d9c93a6a7",
       "test/wtc-target.test.js": "48d407e8e08054ccda617cdca36458014eeea3b4285d0a33c8497e2b30f45cf5",
-      "tools/playground/wtc-program.mjs": "dbae9c28dde00681c192d019572b08801c3aa1d7bbbb0c6bcfccafb7398b7d7d",
-      "tools/playground/wtc-worker.mjs": "455e712772e11c3de61e72189f06c294435368d69ec543c0b211334d5664ffff",
+      "tools/playground/wtc-program.mjs": "c9dbfaa4761b6ccc42ecb47ea4fb8e53ba3cc3f72ced5dac1fd40e828592b921",
+      "tools/playground/wtc-worker.mjs": "f3e998ab193dcc6c426f5168912253250f1c744ae51ddaad9c7f5848a04e28dd",
       "tools/playground/wtc.css": "b1d42caeff33c6eb30c585efd2b7befb810dab8ec0c82ebcbf95ee74edec87c6",
-      "tools/playground/wtc.html": "391247a6d7d59018fce8157a056e88752fae5d66421aa7811bf5ce2161e2dbd7",
-      "tools/playground/wtc.mjs": "6457afc7fe61b2b0904337c626652d942be680a64990928073dbef69c09cbb58"
+      "tools/playground/wtc.html": "43382cc14d55813a8a38e4bf0de27e3cec0bf02a86f220e534852d7f7b9c5939",
+      "tools/playground/wtc.mjs": "922c396c5deedb6c20d73e7244823e2557a2972c73da3604e94f5f7bca09f4b2"
     },
     "report_sha256": {
       "results/wtc-frozen-all.json": "84485139f521f5acc64077ab8a8aea26acd16a4d675241620a9da47989a04289",

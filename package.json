@@ -82,6 +82,10 @@
   "scripts": {
     "cts": "npm run cts:value-semantics && npm run cts:address && npm run cts:resolve && npm run cts:query",
     "cts:value-semantics": "node scripts/cts-value-semantics.mjs",
+    "cts:aeonic-wtc-elapsed-materialization": "python3 scripts/run-wtc-elapsed-materialization-cts.py",
+    "cts:aeonic-wtc-elapsed-materialization:next": "python3 scripts/run-wtc-elapsed-materialization-cts.py --next",
+    "cts:aeonic-wtc-elapsed-materialization:integration": "python3 scripts/run-wtc-elapsed-materialization-cts.py --integration",
+    "cts:aeonic-wtc-elapsed-materialization:integration:next": "python3 scripts/run-wtc-elapsed-materialization-cts.py --integration --next",
     "cts:aeonic-wtc-elapsed": "python3 scripts/run-wtc-elapsed-cts.py",
     "cts:aeonic-wtc-civil-day": "python3 scripts/run-wtc-civil-day-cts.py",
     "cts:aeonic-wtc-elapsed:next": "python3 scripts/run-wtc-elapsed-cts.py --next",

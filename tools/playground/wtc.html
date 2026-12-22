@@ -11,7 +11,7 @@
     <a class="skip-link" href="#workspace">Skip to WTC playground</a>
     <header class="site-header">
       <a class="brand" href="/tools/playground/">SANSA <span>Playground</span></a
-      ><span class="source-badge">Civil-day 0.1 · Elapsed 0.1 · Sun-dial 0.1</span
+      ><span class="source-badge">Civil-day 0.1 · Elapsed and exact output 0.1 · Sun-dial 0.1</span
       ><a class="repo-link" href="./arithmetic.html">← Value operations</a>
     </header>
     <main>
@@ -66,6 +66,7 @@
             <label for="operation"
               >Operation<select id="operation">
                 <option value="shiftElapsed">Shift by SI seconds</option>
+                <option value="materializeElapsed">Materialize elapsed instant</option>
                 <option value="differenceElapsed">Elapsed difference · left − right</option>
                 <option value="shiftCivilDay">Shift civil days</option>
                 <option value="resolve" selected>Assess claim</option>
@@ -73,6 +74,14 @@
                 <option value="export">Export assessment/value</option>
               </select></label
             >
+            <div id="instant-fields" hidden>
+              <label>Verified instant<select id="instant-from"></select></label>
+              <label>Output form<select id="instant-form">
+                <option value="local-wtc">Local clock with numeric offset</option>
+                <option value="utc-wtc">UTC clock with Z</option>
+              </select></label>
+              <p>Both forms keep the authored zone. Exact output never rounds. Continue from the instant to retain provenance and leap seconds.</p>
+            </div>
             <div id="elapsed-fields" hidden>
               <p>
                 Synthetic UTC mapping for 2024 only. June 30 gains a second and November 30 loses one. These
@@ -207,6 +216,10 @@
           <div class="panel-heading"><h2>Result</h2></div>
           <p id="status" role="status" aria-live="polite">No operation run.</p>
           <div id="results"></div>
+          <div id="instant-actions" hidden>
+            <button type="button" id="format-instant">Materialize this instant</button>
+            <button type="button" id="shift-instant">Shift this instant</button>
+          </div>
           <div id="shift-actions" hidden>
             <button type="button" id="shift-again">Shift again</button>
             <button type="button" id="assess-shift">Assess derived claim</button>

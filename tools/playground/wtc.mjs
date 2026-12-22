@@ -34,7 +34,7 @@ function elapsedSource() {
     const { assessment, target, outputPolicy, transformations, losses } = result;
     return { record: 'materialization.v1', assessment, target, outputPolicy, transformations, losses };
   }
-  return result.value;
+  return result.value?.instant ?? result.value;
 }
 function elapsedRequest(operation) {
   const shift = operation === 'shiftElapsed',
@@ -55,6 +55,21 @@ function elapsedRequest(operation) {
 function makeRequest() {
   const operation = $('operation').value,
     request = { binding: B, profile: P, operation, input: {} };
+  if (operation === 'materializeElapsed') {
+    const index = $('instant-from').value;
+    if (!index) return null;
+    const value = latest[Number(index)].result.value;
+    return {
+      binding: 'aeonic.operations.temporal.wtc-elapsed-materialization.v1',
+      operation,
+      input: { instant: value.instant ?? value },
+      policy: {
+        profile: 'aeon.wtc.elapsed-materialization.v1',
+        form: $('instant-form').value,
+        fractionScale: $('scale').value,
+      },
+    };
+  }
   if (operation.endsWith('Elapsed')) return elapsedRequest(operation);
   if (operation === 'shiftCivilDay')
     return {
@@ -114,6 +129,12 @@ function makeRequest() {
 function describe() {
   const op = $('operation').value;
   const first = elapsedSource() ? 'step ' + (Number($('elapsed-from').value) + 1) : $('claim').value;
+  if (op === 'materializeElapsed') {
+    const index = $('instant-from').value;
+    return index
+      ? `Format the instant from step ${Number(index) + 1} as ${$('instant-form').value} with fraction scale ${$('scale').value}.`
+      : 'Run a shift by SI seconds first to establish an instant.';
+  }
   if (op === 'shiftElapsed')
     return (
       'Shift ' +
@@ -140,11 +161,14 @@ function update() {
     action = $('gap-action').value;
   const shift = op === 'shiftCivilDay';
   const elapsed = op.endsWith('Elapsed');
-  $('elapsed-fields').hidden = !elapsed;
+  const format = op === 'materializeElapsed';
+  $('instant-fields').hidden = !format;
+  $('elapsed-fields').hidden = !elapsed || format;
+  $('run').disabled = busy || (format && !$('instant-from').value);
   $('duration-source').hidden = op !== 'shiftElapsed';
   $('duration-field').hidden = op !== 'shiftElapsed' || !!$('duration-from').value;
   $('right-field').hidden = op !== 'differenceElapsed';
-  $('claim-fields').hidden = elapsed ? !!elapsedSource() : !shift && op !== 'resolve';
+  $('claim-fields').hidden = elapsed ? format || !!elapsedSource() : !shift && op !== 'resolve';
   $('elapsed-choice-field').hidden =
     !elapsed ||
     ((!!elapsedSource() || $('claim').value.includes('Z&')) &&
@@ -156,14 +180,32 @@ function update() {
   $('export-fields').hidden = op !== 'export';
   $('null-fields').hidden = action !== 'null';
   $('scale-field').hidden = !(
+    format ||
     (op === 'materializeGap' && ['previousValid', 'nextValid'].includes(action)) ||
     (op === 'export' && $('export-mode').value === 'resolved-wtc')
   );
   $('description').textContent = describe();
-  $('request').value = JSON.stringify(makeRequest());
+  const request = makeRequest();
+  $('request').value = request ? JSON.stringify(request) : '';
   if (latest.length) $('status').textContent = 'Inputs changed · previous run shown.';
 }
 function sources(preferLatest = false) {
+  const instants = $('instant-from'),
+    selected = instants.value;
+  instants.replaceChildren();
+  latest.forEach(({ result }, i) => {
+    const value = result.value;
+    if (value?.current || value?.instant)
+      instants.append(
+        new Option('Step ' + (i + 1) + ' · ' + (value.literal?.text ?? value.current.local), String(i)),
+      );
+  });
+  if (selected) instants.value = selected;
+  // A failed format has no new instant. Retrying with another scale must
+  // still use the chosen step, even when newer instants are available.
+  const newest = latest.at(-1)?.result.value;
+  if (instants.selectedIndex < 0 || (preferLatest && (newest?.current || newest?.instant)))
+    instants.selectedIndex = instants.options.length - 1;
   for (const [id, title] of [
     ['elapsed-from', 'Enter a claim'],
     ['duration-from', 'Enter seconds'],
@@ -175,7 +217,8 @@ function sources(preferLatest = false) {
       let label;
       if (id === 'duration-from') {
         if (result.value?.number) label = seconds(result.value.number);
-      } else if (result.value?.current) label = result.value.current.local;
+      } else if (result.value?.instant) label = result.value.literal.text;
+      else if (result.value?.current) label = result.value.current.local;
       else if (result.outcome === 'assessment') label = result.assessment.claim.text;
       else if (['nextValid', 'previousValid'].includes(result.outputPolicy?.action))
         label = result.target.text;
@@ -203,6 +246,7 @@ function clear() {
   for (const box of document.querySelectorAll('input[name=loss]')) box.checked = false;
   program = [];
   latest = [];
+  $('instant-actions').hidden = true;
   $('shift-actions').hidden = true;
   $('operation').value = $('example').value.startsWith('shift') ? 'shiftCivilDay' : 'resolve';
   const sample = $('example').value;
@@ -226,6 +270,7 @@ function seconds({ coefficient, exponent }) {
 }
 function render(runs) {
   $('results').replaceChildren();
+  $('instant-actions').hidden = true;
   $('shift-actions').hidden = true;
   for (const run of runs) {
     const title = document.createElement('h3');
@@ -242,6 +287,7 @@ function render(runs) {
     const h = document.createElement('p');
     h.className = 'result-value';
     const current = value.value?.current;
+    $('instant-actions').hidden = !(current || value.value?.instant);
     if (current) {
       h.textContent =
         current.local +
@@ -249,7 +295,8 @@ function render(runs) {
         (current.leap === 'inserted' ? ' · inserted second after this clock second' : '') +
         ' · ' +
         current.zone;
-    } else if (value.value?.number) h.textContent = seconds(value.value.number);
+    } else if (value.value?.literal) h.textContent = value.value.literal.text;
+    else if (value.value?.number) h.textContent = seconds(value.value.number);
     else if (value.outcome === 'derived') {
       h.textContent = value.derivedClaim.text;
       $('shift-actions').hidden = false;
@@ -299,11 +346,14 @@ $('operation-form').addEventListener('submit', (event) => {
     shift || $('operation').value === 'resolve' || !$('source').value ? null : Number($('source').value);
   const elapsed = $('operation').value.endsWith('Elapsed');
   const index = $('elapsed-from').value;
-  const step = elapsed
-    ? { requestText, elapsed: true, source: index ? Number(index) : null }
-    : shift
-      ? { requestText, civilDay: true }
-      : { requestText, source };
+  const step =
+    $('operation').value === 'materializeElapsed'
+      ? { requestText, materializeElapsed: true, source: Number($('instant-from').value) }
+      : elapsed
+        ? { requestText, elapsed: true, source: index ? Number(index) : null }
+        : shift
+          ? { requestText, civilDay: true }
+          : { requestText, source };
   const next = [...program, step],
     text = JSON.stringify({ steps: next });
   if (new TextEncoder().encode(text).length > 262144) {
@@ -376,6 +426,15 @@ function useShift(operation) {
   $('status').textContent = 'Derived claim copied. Run to apply the selected operation.';
   $('run').focus();
 }
+function continueInstant(format) {
+  if (busy) return;
+  $('operation').value = format ? 'materializeElapsed' : 'shiftElapsed';
+  $(format ? 'instant-from' : 'elapsed-from').value = String(latest.length - 1);
+  update();
+  $(format ? 'instant-form' : 'run').focus();
+}
+$('format-instant').addEventListener('click', () => continueInstant(true));
+$('shift-instant').addEventListener('click', () => continueInstant(false));
 $('shift-again').addEventListener('click', () => useShift('shiftCivilDay'));
 $('assess-shift').addEventListener('click', () => useShift('resolve'));
 $('reset').addEventListener('click', clear);

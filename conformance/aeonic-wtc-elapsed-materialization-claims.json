@@ -1,0 +1,171 @@
+{
+  "claim_format": "aeonite.cts-claims.v1",
+  "cts_protocol": "cts.protocol.v1",
+  "implementation": "@altopelago/sansa JavaScript unreleased source",
+  "claims": [
+    {
+      "surface": "aeonic-temporal-wtc-elapsed-materialization",
+      "snapshot_id": "aeonic-temporal-wtc-elapsed-materialization-cts-v1-snapshot-0.1",
+      "status": "experimental",
+      "capability": "Aeonic.Operations.Temporal.WTC.ElapsedMaterialization",
+      "command": "npm run cts:aeonic-wtc-elapsed-materialization"
+    }
+  ],
+  "verification": {
+    "source_base_commit": "ef5f12dc87e8b8b8396737a176bd91d0057b2614",
+    "adapted_from": "AltoPelago/aeonic@6853344eea3d7dedd27f709dc60cda555189249e",
+    "specification_commit": "889dab49e5d39a1c349349fb41980b25a73a02be",
+    "cts_commit": "3b392053c11d546a09ab898c98882a62bdb3aad6",
+    "frozen": {
+      "lane": "aeonic-temporal-wtc-elapsed-materialization",
+      "binding": "aeonic.operations.temporal.wtc-elapsed-materialization.v1",
+      "profile": "aeon.wtc.elapsed-materialization.v1",
+      "capability": "Aeonic.Operations.Temporal.WTC.ElapsedMaterialization",
+      "target": "aeonic-temporal-wtc-elapsed-materialization-v1-snapshot-0.1",
+      "snapshot_id": "aeonic-temporal-wtc-elapsed-materialization-cts-v1-snapshot-0.1",
+      "conformance": {
+        "surface": "frozen-snapshot",
+        "stable": true
+      },
+      "specification_revision": "5ce4f18313575def26ebc8bfb629cf63fc082c07",
+      "resources": {
+        "source": {
+          "path": "resources/aeonic-operations/v1/snapshots/0.1/aeonic-temporal-wtc-elapsed-materialization-v1.aeon",
+          "sha256": "422a53342675bbc09f645fbdcf60e3319a2824f14be1071992fc241e269203f1"
+        },
+        "schema": {
+          "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-elapsed-materialization-contract.schema.json",
+          "sha256": "c25b3700d02fd1fd77234a7b1a39a0b16dbef218a9f170e85e97ebcb3e0a58ab"
+        },
+        "defaults": {
+          "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-elapsed-materialization-resource-defaults.json",
+          "sha256": "da9d60b8b19dc843e9b4586d35f2ac3ec0fac33057638d4e6017955f618c36b5"
+        },
+        "elapsed": {
+          "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-elapsed-contract.schema.json",
+          "sha256": "fe71a0badd84ce6c369b0e9ada6cb37ebea8f12f95d8c6b554d77ff272f878fa"
+        },
+        "elapsed_defaults": {
+          "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-elapsed-resource-defaults.json",
+          "sha256": "4d12ac00e2d904946381665bc8b3b5b42061c226090f2ccb7f7231ae3fce0cd1"
+        }
+      },
+      "spec_snapshot_id": "aeonic-temporal-wtc-elapsed-materialization-specs-v1-snapshot-0.1",
+      "controls": {
+        "path": "snapshots/0.1/controls.json",
+        "sha256": "a79b8b14636df793949858b1db95cfbabe791c0f26e022decf20210e7ead54f9"
+      },
+      "checker_sha256": {
+        "runners/run_aeonic_arithmetic.py": "4688056a3753d67dbaa03902d2b39e760b385153869a646cf75c6ae43bcfc5e2",
+        "runners/run_aeonic_rational_arithmetic.py": "e1c74ff3f46d6d6ff9bbefd81eee44d2eddd14a664b97cf62eb983e98d78de90",
+        "runners/wtc_elapsed_protocol.py": "5abfe3557009cbef2d1fe79b217a4cb9a3800416182bfeef86e13ebbee963531"
+      },
+      "manifest_sha256": "621a38bd997d6814e5a19c4a02aaac4b79dffa0f48c2e4a31c56794760843214",
+      "runner_sha256": "1eafd67994b2378e0dccae2ff6d84a4e76df1474bd686daa9554ea61d8aeb92a"
+    },
+    "next": {
+      "lane": "aeonic-temporal-wtc-elapsed-materialization",
+      "binding": "aeonic.operations.temporal.wtc-elapsed-materialization.v1",
+      "profile": "aeon.wtc.elapsed-materialization.v1",
+      "capability": "Aeonic.Operations.Temporal.WTC.ElapsedMaterialization",
+      "target": "aeonic-temporal-wtc-elapsed-materialization-v1-next",
+      "snapshot_id": "aeonic-temporal-wtc-elapsed-materialization-cts-v1-snapshot-0.2",
+      "conformance": {
+        "surface": "working-next",
+        "stable": false
+      },
+      "specification_revision": "5ce4f18313575def26ebc8bfb629cf63fc082c07",
+      "resources": {
+        "source": {
+          "path": "sources/aes/v1/aeonic-temporal-wtc-elapsed-materialization-v1.aeon",
+          "sha256": "fd0bc65c39cdb4da4ea1f77375f77f4b1d4c5dedd56b67c488e052f97c18438b"
+        },
+        "schema": {
+          "path": "resources/aeonic-operations/v1/wtc-elapsed-materialization-contract.schema.json",
+          "sha256": "fe676f865d198df9a75277be2516816b645370e28e40173a540bc787022d5ed1"
+        },
+        "defaults": {
+          "path": "resources/aeonic-operations/v1/wtc-elapsed-materialization-resource-defaults.json",
+          "sha256": "da9d60b8b19dc843e9b4586d35f2ac3ec0fac33057638d4e6017955f618c36b5"
+        },
+        "elapsed": {
+          "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-elapsed-contract.schema.json",
+          "sha256": "fe71a0badd84ce6c369b0e9ada6cb37ebea8f12f95d8c6b554d77ff272f878fa"
+        },
+        "elapsed_defaults": {
+          "path": "resources/aeonic-operations/v1/snapshots/0.1/wtc-elapsed-resource-defaults.json",
+          "sha256": "4d12ac00e2d904946381665bc8b3b5b42061c226090f2ccb7f7231ae3fce0cd1"
+        }
+      },
+      "manifest_sha256": "b22860ce46dc3a500d66b0d8893e61a13bebe93c3c37feeb702c427b4f063d31",
+      "runner_sha256": "1eafd67994b2378e0dccae2ff6d84a4e76df1474bd686daa9554ea61d8aeb92a"
+    },
+    "resource_limits": {
+      "operation": {
+        "rawInputBytes": 65536,
+        "logicalRequestBytes": 65536,
+        "depth": 32,
+        "nodes": 8192,
+        "textBytes": 65536,
+        "assessmentBytes": 65536,
+        "verificationWork": 4,
+        "verificationInputBytes": 65536,
+        "verificationInputBytesTotal": 262144,
+        "verificationResponseBytes": 65536,
+        "verificationResponseBytesTotal": 262144,
+        "resultBytes": 262144,
+        "rawOutputBytes": 262144,
+        "numericCharacters": 4096,
+        "coefficientDigits": 1024,
+        "exponentDigits": 7,
+        "exponentMagnitude": 1000000,
+        "fractionDigits": 256,
+        "literalCharacters": 65536
+      }
+    },
+    "implementation_files_sha256": {
+      ".github/workflows/aeonic-wtc-elapsed-materialization.yml": "9c091de95b316bc297570ca17294d01914d825bf4ef962009dedcadbabdf6e8d",
+      "docs/aeonic-temporal-wtc-elapsed.md": "542575a17121fa30aeb6f1e0145fb8385d23b610c18613a8bef299fc9b2f2815",
+      "package.json": "cac42950603a861a987562dec95615459c1373c3a750ee15c3ab29ab12788643",
+      "scripts/run-wtc-elapsed-cts.py": "9df3fe7bda11fa11a0f3ee7f858d735c9614e7d0e71dec54d3e8d8966892590c",
+      "scripts/run-wtc-elapsed-materialization-cts.py": "ce6ec4547d94e1bd65fb8bde3144d1551cb1bda3a335a1d46b7c5bb84fe25dc7",
+      "scripts/wtc-elapsed-cts.mjs": "5e6475b5dcba60a20250f4eba898adc20956bdfe698f8a3e7b7daa6febf72131",
+      "scripts/wtc-elapsed-materialization-cts.mjs": "59bc469ba90c49ed9a7c8a3d531c10116281ee20665ad195a7dc4abf84182d4c",
+      "scripts/wtc-elapsed-schemas.mjs": "da532fe979ac9b55ce8a17a551a576bd5d77e99def8a2ca74cb2dd64d4c393ff",
+      "src/aeonic-temporal-wtc-elapsed.d.ts": "487bce9ede414f8196a9ec5c427d78230d5b5ab6e149bfa498530d513fa212fb",
+      "src/aeonic-temporal-wtc-elapsed.js": "3976cbd290a98a1f2d6881a028aca1955980534825464041676aa1114bfcfaec",
+      "src/aeonic-temporal-wtc.js": "762045388b65265ac9b6ac608058e8d086d160c643027adbd857a7e91d9acbcb",
+      "src/wtc/civil-day.js": "e3886b63ff7f4cb8f520363c37b73b74a951b0c03719f75534577eaef4a4ad6d",
+      "src/wtc/demo-authority.json": "b59138db9ab45dab1e0d666fec85085c9a2a5b5242b363ecf9771f16d85ec017",
+      "src/wtc/demo-elapsed.json": "547be85b6f72b261628c36f4082857e22b5cca286b23efa8583e058134eb2466",
+      "src/wtc/elapsed-schemas.js": "fd192d3484fa04f6bd3a7b34bab59f1db0b6f4d61d0e72a213e69abb00dfbe50",
+      "src/wtc/elapsed.js": "7d97a53ee8b24674a7b31a003ff5a87c2453cb62dd4c5f4721ac4d6902828398",
+      "src/wtc/json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
+      "src/wtc/native.js": "bae3836ee7f3351acc2494cd3bc2e09f8de57ed2212ea823a0525f3198a48232",
+      "src/wtc/temporal-wtc.js": "299456ec1d31c6d158327953a7e3dec5d0b437dfd42a7aceaeffe9a07ff40c97",
+      "src/wtc/wtc-authority.js": "facfdd443015c3d8685a2bc0665aae8336b00709de16456508f1a2f6cc7db71b",
+      "src/wtc/wtc-data.js": "d5dd23fd2fdb6832dab7d6fbd55e19767701bff801afb6eecd998d4504351a78",
+      "src/wtc/wtc-elapsed-authority.schema.json": "5461978259cd6b6da7a87f1a166324199f67573c4fbd6ebd724dc9eb4d623ed9",
+      "src/wtc/wtc-elapsed-contract.schema.json": "fe71a0badd84ce6c369b0e9ada6cb37ebea8f12f95d8c6b554d77ff272f878fa",
+      "src/wtc/wtc-elapsed-materialization-contract.schema.json": "c25b3700d02fd1fd77234a7b1a39a0b16dbef218a9f170e85e97ebcb3e0a58ab",
+      "src/wtc/wtc-elapsed-materialization-resource-defaults.json": "da9d60b8b19dc843e9b4586d35f2ac3ec0fac33057638d4e6017955f618c36b5",
+      "src/wtc/wtc-elapsed-resource-defaults.json": "4d12ac00e2d904946381665bc8b3b5b42061c226090f2ccb7f7231ae3fce0cd1",
+      "src/wtc/wtc-schema.js": "852d5d1a06a3f464fa23c7d74f5e24a911fba33a44d4c8e93c4d2f1f3f7ebb3c",
+      "test/types/wtc-elapsed.mts": "350941d26502386a72e1fed491524ce99edceffc106c50b18f95ab166a9e347b",
+      "test/wtc-elapsed-materialization.test.js": "86dd5cb3532789f9c2793f6bfab402dfe436b7c06796fb593c1c8b6f346b0fff",
+      "test/wtc-elapsed-target.test.js": "0bf9fb165509cb4bb64ba26e2bfe9869485807c985aad1c97bd072a5ff60de06",
+      "test/wtc-elapsed.test.js": "982d3c9bcde5a4faa41901c099b6eacbd8330351c29d6350d8bf80fd906c1d4d",
+      "tools/playground/wtc-program.mjs": "c9dbfaa4761b6ccc42ecb47ea4fb8e53ba3cc3f72ced5dac1fd40e828592b921",
+      "tools/playground/wtc-worker.mjs": "f3e998ab193dcc6c426f5168912253250f1c744ae51ddaad9c7f5848a04e28dd",
+      "tools/playground/wtc.css": "b1d42caeff33c6eb30c585efd2b7befb810dab8ec0c82ebcbf95ee74edec87c6",
+      "tools/playground/wtc.html": "43382cc14d55813a8a38e4bf0de27e3cec0bf02a86f220e534852d7f7b9c5939",
+      "tools/playground/wtc.mjs": "922c396c5deedb6c20d73e7244823e2557a2972c73da3604e94f5f7bca09f4b2"
+    },
+    "report_sha256": {
+      "results/wtc-elapsed-materialization-next-0.2-integration.json": "69b18d3bd3cb0a6e946b70aa9dfb07fb7d73ce16883387947b1fc0d63fc82738",
+      "results/wtc-elapsed-materialization-next-0.2-standalone.json": "a02f3953e72aa48a81bd5ac127935201fb96aa3102f3907dba057476a77447b3",
+      "results/wtc-elapsed-materialization-snapshot-0.1-integration.json": "1ceaa524f04efbd7ee3e2af9be5cd9fb18f1e527ccdd1a05f555acffc92176f8",
+      "results/wtc-elapsed-materialization-snapshot-0.1-standalone.json": "64f71fb4d84d50ce8b01cf1c015c786f4a17ffcaac85e22654fecbf4c7aa26b9"
+    }
+  }
+}

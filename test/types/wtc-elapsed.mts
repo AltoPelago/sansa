@@ -34,3 +34,33 @@ ctx.shiftElapsed(a, 1);
 ctx.differenceElapsed(a, a, { source: {} });
 // @ts-expect-error No host-provided objects as handles.
 ctx.differenceElapsed(a, a, {}, { handles: { right: {} } });
+
+import {
+  createElapsedMaterializationContext,
+  MATERIALIZATION_PROFILE,
+} from '@altopelago/sansa/temporal-wtc-elapsed';
+const leap = ctx.shiftElapsed(a, { number: { category: 'finiteNumber', value: '1' } });
+if (leap.handle) {
+  const x = leap.result.value;
+  const { mappingAuthority, timezoneAuthority } = x.current;
+  const formatter = createElapsedMaterializationContext({
+    allow: [{ mappingAuthority, timezoneAuthority }],
+    trustStore: options.trustStore,
+    profile: MATERIALIZATION_PROFILE,
+  });
+  const output = formatter.materializeElapsed(
+    x,
+    { form: 'utc-wtc', fractionScale: 'minimal' },
+    { handles: { instant: leap.handle } },
+  );
+  if (output.handle) {
+    const text: string = output.result.value.literal.text;
+    ctx.differenceElapsed(output.result.value.instant, a, {}, { handles: { left: output.handle } });
+  }
+  // @ts-expect-error An exact scale is mandatory.
+  formatter.materializeElapsed(x, { form: 'local-wtc' });
+  // @ts-expect-error Scales are text up to nine digits.
+  formatter.materializeElapsed(x, { form: 'utc-wtc', fractionScale: '10' });
+  // @ts-expect-error A literal cannot replace the verified record.
+  formatter.materializeElapsed(a, { form: 'utc-wtc', fractionScale: '0' });
+}
