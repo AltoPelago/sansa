@@ -1,6 +1,6 @@
 // Experimental local graph. One ordinary view, one directed local declaration and
 // one assertion per evidence binding. No schema lookup or provider fallback.
-import { evaluateValueSemanticsOperation, parseAddress, resolveAddress } from './index.js';
+import { evaluateQuery, parseQuery, evaluateValueSemanticsOperation, parseAddress, resolveAddress } from './index.js';
 import { NamespaceFault } from './namespaces.js';
 import { resolveValues, sameBinding } from './semantic-values.js';
 import { bindingValue, collection, owner } from './semantic-collections.js';
@@ -273,4 +273,96 @@ export function queryRelationships(input, { equals, maxInputs = 10_000, maxResul
     queryLimits: freeze({ maxInputs, maxResults }), inputEvaluation: input.envelope.evaluation,
     operations: freeze([...input.envelope.operations, 'relationshipQuery']) };
   return { ok: true, value: collection(view, 'relationshipResultSet', envelope, items) };
+}
+
+// A separately versioned subset of Graph Query. Only the outer Path clauses
+// are new. Query v1 parses and evaluates the member comparison at each end.
+export const PATH_QUERY = 'sansa.graph.path-end-equality.v1';
+
+function compilePathFilter(source) {
+  requireGraph(typeof source === 'string' && source.length <= 4096, 'unsupported');
+  const match = /^\s*from\s+paths\s+where\s+end\.([A-Za-z_][A-Za-z0-9_]*)\s*==\s*("(?:[^"\\\r\n]|\\.)*")\s+order\s+by\s+depth\s+select\s+\.\s*$/.exec(source);
+  requireGraph(match, 'unsupported');
+  const parsed = parseQuery('from ? where .' + match[1] + ' == ' + match[2] + ' select .');
+  requireGraph(parsed.ok && parsed.query.where.ast.right?.kind === 'string', 'unsupported');
+  return parsed.query;
+}
+
+function pathInput(input, type, maxInputs, maxResults) {
+  const view = owner(input);
+  requireGraph(view && input.type === type);
+  requireGraph(input.occurrences.length <= limit(maxInputs), 'exhausted');
+  limit(maxResults);
+  view.location(view.namespace.root);
+  return view;
+}
+
+export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxResults = 10_000 } = {}) {
+  const view = pathInput(input, 'pathSet', maxInputs, maxResults);
+  requireGraph(view.capabilities.includes('query'), 'unsupported');
+  const query = compilePathFilter(source);
+  const size = input.occurrences.length;
+  // A supplied permutation defines the Query input positions. Copy and
+  // validate it before evaluating any endpoint, including on empty inputs.
+  const order = [];
+  if (inputOrder !== undefined) {
+    requireGraph(Array.isArray(inputOrder) && inputOrder.length === size);
+    const seen = new Set();
+    for (let i = 0; i < size; i++) {
+      const index = inputOrder[i];
+      requireGraph(Number.isSafeInteger(index) && index >= 0 && index < size && !seen.has(index));
+      seen.add(index);
+      order.push(index);
+    }
+    view.location(view.namespace.root);
+  }
+  const evaluation = Symbol('pathQuery');
+  const items = [];
+  for (let ordinal = 0; ordinal < size; ordinal++) {
+    const item = input.occurrences[order[ordinal] ?? ordinal];
+    const candidate = item.value;
+    const result = evaluateQuery(query, view.namespace, {
+      resolve: { contextualRoot: candidate.end.binding, maxBindings: 2 },
+      valueSemantics: input.envelope.valueProfile,
+    });
+    if (!result.ok) return { ok: false, errors: result.errors };
+    if (!result.results.length) continue;
+    admit(items.length, maxResults);
+    const origin = freeze({ evaluation, ordinal, source: item.origins[0] });
+    items.push(freeze({ value: freeze({ candidate, selected: candidate }), origins: freeze([origin]) }));
+  }
+  items.sort((a, b) => a.value.candidate.depth - b.value.candidate.depth ||
+    a.origins[0].ordinal - b.origins[0].ordinal);
+  view.location(view.namespace.root);
+  const envelope = { ...input.envelope, evaluation, query: PATH_QUERY, querySource: source,
+    inputEvaluation: input.envelope.evaluation, queryLimits: freeze({ maxInputs, maxResults }),
+    ...(inputOrder === undefined ? {} : { inputOrder: freeze(order) }),
+    operations: freeze([...input.envelope.operations, 'pathQuery']) };
+  return { ok: true, value: collection(view, 'pathResultSet', envelope, items) };
+}
+
+export function extractPaths(input, { maxInputs = 10_000, maxResults = 10_000 } = {}) {
+  const view = pathInput(input, 'pathResultSet', maxInputs, maxResults);
+  const items = [];
+  for (const item of input.occurrences) {
+    admit(items.length, maxResults);
+    const queryOrigin = item.origins[0];
+    const origin = freeze({ ...queryOrigin.source, queryOrigin });
+    items.push(freeze({ value: item.value.selected, origins: freeze([origin]) }));
+  }
+  return collection(view, 'pathSet', { ...input.envelope,
+    extractionLimits: freeze({ maxInputs, maxResults }),
+    operations: freeze([...input.envelope.operations, 'extractPaths']) }, items);
+}
+
+export function endpoints(input, { maxInputs = 10_000, maxResults = 10_000 } = {}) {
+  const view = pathInput(input, 'pathSet', maxInputs, maxResults);
+  const items = [];
+  for (const item of input.occurrences) {
+    admit(items.length, maxResults);
+    items.push(freeze({ value: item.value.end, origins: item.origins }));
+  }
+  return collection(view, 'bindingSet', { ...input.envelope,
+    endpointLimits: freeze({ maxInputs, maxResults }),
+    operations: freeze([...input.envelope.operations, 'endpoints']) }, items);
 }

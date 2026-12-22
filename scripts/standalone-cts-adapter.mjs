@@ -1,8 +1,8 @@
 // Trusted adapter for the experimental standalone CTS. No fixture or expected-output imports.
 import assert from 'node:assert/strict';
-import { createLocalGraph, queryRelationships } from '@altopelago/sansa/graph';
+import { createLocalGraph, queryRelationships, queryPaths, extractPaths, endpoints } from '@altopelago/sansa/graph';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
-import { resolveValues, queryValues, selectedBindings, distinctBindings, countValues, sameBinding }
+import { resolveValues, queryValues, detachLocalValues, selectedBindings, distinctBindings, countValues, sameBinding }
   from '@altopelago/sansa/semantic-values';
 
 function snapshot(people, capabilities, predicates) {
@@ -137,7 +137,8 @@ const graphDomains = new Map([
 
 export async function run(input) {
   if (input.case === 'S1') {
-    assert.equal(input.operation, 'expand', 'Full S1 Path Query and Transform are not qualified');
+    if (!input.limit) return observePaths(input, process.env.SANSA_LOCAL_EXPLICIT === '1');
+    assert.equal(input.operation, 'expand');
     assert(input.limit && Object.hasOwn(input.limit, 'maxResults'));
     return expansionBudget(input);
   }
@@ -237,8 +238,14 @@ function child(parent, id) {
 // Return actual traversal observations for prefix tests. This is not a
 // replacement for the full semantic S1 adapter result.
 export async function observeExpansion(input, explicit = false) {
+  return withExpansion(input, explicit);
+}
+
+async function withExpansion(input, explicit, visit) {
   const edges = input.edges.map(({ id }) => ({ id, ...input.predicate }));
-  const prepared = snapshot(input.people, ['resolve', 'structural-identity', 'graph-step'], edges);
+  const capabilities = ['resolve', 'structural-identity', 'graph-step'];
+  if (visit) capabilities.push('query');
+  const prepared = snapshot(input.people, capabilities, edges);
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert.equal(opened.ok, true, opened.code);
   const { view } = opened;
@@ -276,8 +283,9 @@ export async function observeExpansion(input, explicit = false) {
         depth: value.depth, end: value.end.canonicalAddress,
       };
     });
-    return { start: starts.occurrences[0].value.canonicalAddress, paths,
+    const observation = { start: starts.occurrences[0].value.canonicalAddress, paths,
       snapshot: result.envelope.scope.snapshotId, complete: result.envelope.complete };
+    return visit ? visit(view, result, observation) : observation;
   } finally {
     await view.close();
   }
@@ -293,4 +301,61 @@ async function expansionBudget(input) {
     assert.deepEqual(Object.keys(error).sort(), ['code', 'name', 'refused', 'used']);
     return { used: error.used, refused: error.refused, error: error.code };
   }
+}
+
+function projectPaths(input, explicit) {
+  const limits = explicit ? { maxInputs: 10_000, maxResults: 10_000 } : undefined;
+  return withExpansion(input, explicit, (view, paths, expanded) => {
+    const records = read(queryPaths(paths, input.query, { ...limits, inputOrder: input.queryOrder }));
+    const selected = extractPaths(records, limits);
+    const ends = endpoints(selected, limits);
+    const complete = [paths, records, selected, ends].every(set => set.envelope.complete);
+    const matches = ends.occurrences.map(({ value, origins }, i) => {
+      const record = records.occurrences[i];
+      const path = selected.occurrences[i].value;
+      const origin = record.origins[0];
+      assert.equal(path, record.value.selected);
+      assert.equal(path, record.value.candidate);
+      assert.equal(path, paths.occurrences[input.queryOrder?.[origin.ordinal] ?? origin.ordinal].value);
+      assert.equal(origins[0].queryOrigin, origin);
+      assert(sameBinding(value, path.end));
+      return { ordinal: origin.ordinal, depth: path.depth, end: value.canonicalAddress,
+        evidence: path.steps.map(step => step.relationship.evidence.canonicalAddress) };
+    });
+    const ids = expanded.paths.map(path => path.ids);
+    if (input.queryOrder) return { paths: ids, selected: matches, complete };
+
+    assert.equal(matches.length, 1);
+    const { ordinal, ...details } = matches[0];
+    const end = ends.occurrences[0].value;
+    const names = read(queryValues(view, 'from ? select .name', { resolve: { contextualRoot: end.binding } }));
+    assert(sameBinding(names.occurrences[0].value.candidate, end));
+    const copy = detachLocalValues(names, explicit ? { maxUnits: 10_000 } : undefined);
+    return { snapshot: expanded.snapshot, copy,
+      observed: { start: expanded.start, paths: ids, selected: [ordinal], ...details, complete } };
+  });
+}
+
+function detachedName(copy) {
+  assert.equal(copy.mode, 'values');
+  assert.equal(copy.records.length, 1);
+  const { selected } = copy.records[0];
+  assert.equal(selected.type, 'bindingSet');
+  assert.equal(selected.items.length, 1);
+  const [name] = selected.items;
+  assert(!Object.hasOwn(name, 'location'));
+  return { type: name.semanticType, value: name.value, complete: copy.envelope.complete };
+}
+
+async function observePaths(input, explicit) {
+  const before = await projectPaths(input, explicit);
+  if (input.queryOrder) return before;
+  const people = input.peopleOrder.map(i => ({ ...input.people[i] }));
+  if (input.rename) people.find(person => person.id === input.rename.id).name = input.rename.name;
+  const after = await projectPaths({ ...input, people, query: input.afterQuery ?? input.query,
+    edges: input.edgeOrder.map(i => input.edges[i]) }, explicit);
+  // Both views have closed. Read the original copy only after the second evaluation.
+  return { before: before.observed, after: after.observed,
+    distinctSnapshots: before.snapshot !== after.snapshot, detachedAfterClose: detachedName(before.copy),
+    ...(input.rename ? { reopened: detachedName(after.copy) } : {}) };
 }

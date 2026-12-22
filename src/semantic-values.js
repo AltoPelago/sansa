@@ -1,7 +1,7 @@
 // Opt-in, in-process semantic collections. No changes to Query v1 record shapes.
 import { evaluateQuery, resolveAddress } from './index.js';
 import { NamespaceFault } from './namespaces.js';
-import { bindingValue, collection, owner } from './semantic-collections.js';
+import { bindingValue, collection, localViews, owner } from './semantic-collections.js';
 import { QUERY_ORIGINS } from './query-origins.js';
 
 const freeze = Object.freeze;
@@ -259,7 +259,16 @@ function copyProjection(value, charge, depth = 0) {
   return freeze(detached);
 }
 
+export function detachLocalValues(input, { maxUnits = 10_000 } = {}) {
+  if (!localViews.has(owner(input))) throw new NamespaceFault('unsupported');
+  return captureResults(input, 'values', maxUnits, undefined, true);
+}
+
 export function materializeResults(input, { mode, authorize, maxUnits }) {
+  return managedCapture(captureResults(input, mode, maxUnits, authorize, false), authorize);
+}
+
+function captureResults(input, mode, maxUnits, authorize, local) {
   const view = owner(input);
   if (!view || input.type !== 'resultSet') throw new NamespaceFault('incompatible');
   if (mode !== 'bindings' && mode !== 'values') throw new NamespaceFault('unsupported');
@@ -269,7 +278,7 @@ export function materializeResults(input, { mode, authorize, maxUnits }) {
     remaining--;
   };
   const { envelope } = input;
-  permitCapture(authorize, envelope);
+  if (!local) permitCapture(authorize, envelope);
   rootLocation(view);
   const ns = view.namespace;
   const scalarInfo = scalarReaders.get(input);
@@ -310,6 +319,6 @@ export function materializeResults(input, { mode, authorize, maxUnits }) {
     }));
   }
   rootLocation(view);
-  permitCapture(authorize, envelope);
-  return managedCapture(freeze({ mode, envelope, records: freeze(records) }), authorize);
+  if (!local) permitCapture(authorize, envelope);
+  return freeze({ mode, envelope, records: freeze(records) });
 }

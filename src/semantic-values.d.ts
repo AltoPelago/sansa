@@ -39,7 +39,8 @@ export interface EvaluationEnvelope extends Coverage {
   readonly context?: BindingLocation
   readonly source: string
   readonly evaluation: symbol
-  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop' | 'expand' | 'relationshipQuery')[]
+  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop' | 'expand' | 'relationshipQuery'
+    | 'pathQuery' | 'extractPaths' | 'endpoints')[]
   readonly reasons: readonly string[]
   readonly valueProfile?: string
 }
@@ -86,7 +87,7 @@ export declare function distinctBindings<B extends ViewBinding>(
 
 export declare function countValues<B extends ViewBinding>(
   input: BindingSet<B> | ResultSet<B> | import('./graph.js').RelationshipSet<B> | import('./graph.js').PathSet<B>
-    | import('./graph.js').RelationshipResultSet<B>,
+    | import('./graph.js').RelationshipResultSet<B> | import('./graph.js').PathResultSet<B>,
   limits?: { maxInputs: number }
 ): { readonly type: 'count', readonly value: number, readonly envelope: EvaluationEnvelope }
 
@@ -136,3 +137,8 @@ export declare function materializeResults<B extends ViewBinding>(
     authorize: (action: CaptureAction, envelope: EvaluationEnvelope) => boolean
   }
 ): ManagedResults
+
+// Detached value-only copy of a Query result from openLocalView.
+export declare function detachLocalValues<B extends ViewBinding>(
+  input: ResultSet<B>, options?: { maxUnits?: number }
+): CapturedResults & { readonly mode: 'values' }

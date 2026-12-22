@@ -1,4 +1,5 @@
 // Experimental read-only provider boundary. Policy and source pins belong to the host.
+import { localViews } from './semantic-collections.js';
 import { parseAddress } from './index.js';
 
 const failures = new Set(['unsupported', 'incompatible', 'unavailable', 'denied',
@@ -237,5 +238,8 @@ export function openLocalView(prepared, { maxChecks = 100_000 } = {}) {
       maxChecks--;
     },
     charge() { throw new NamespaceFault('unsupported'); },
+  }).then(result => {
+    if (result.ok) localViews.add(result.view);
+    return result;
   });
 }

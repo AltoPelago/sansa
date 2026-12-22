@@ -15,7 +15,7 @@ runner="$CTS/runners/test_sansa_standalone.mjs"
 
 for explicit in 0 1; do
   SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=semantic \
-    SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text,g0-forward,g0-empty,g0-repeated-start,g0a-symbol,g0b-toggle,g0b-on,g0c-enumerate,g0c-mixed,g0c-value-filter \
+    SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text,g0-forward,g0-empty,g0-repeated-start,g0a-symbol,g0b-toggle,g0b-on,g0c-enumerate,g0c-mixed,g0c-value-filter,s1-local-reorder,s1-query-order,s1-detached-rename \
     node --test "$runner" || exit 1
 done
 
@@ -34,7 +34,7 @@ Query and graph-step (G0 and variants). All use
 the default AEON value profile. The runs use public package exports without
 SO, external execution, permission callbacks or storage. The explicit run
 supplies the same 100,000 local checks and 10,000 Transform limits as the
-defaults. For G0 it also supplies explicit Graph bounds. This repeats thirteen
+defaults. For G0 and S1 it also supplies explicit Graph bounds. This repeats sixteen
 semantic observations. The twenty budget observations run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -60,14 +60,16 @@ and returns original evidence indices after narrowing and equality. These
 six cases add no execution-budget CTS claims. The additional typed budget
 checks in `test/standalone-graph.test.js` are implementation tests only.
 
-S1 uses Resolve, structural identity and graph-step on ordinary local data.
-The five S1 execution-budget cases check admission of nonempty prefixes,
-including spare capacity and an empty evidence list. The separate expansion
-script checks only traversal observations from the three S1 semantic fixtures.
-It checks breadth-first evidence IDs, depths, endpoint and evidence addresses
-and fresh views after reorder. It does not qualify the subsequent Path Query,
-Transform or detached capture. Those semantic cases remain excluded from the
-full adapter run. An attempt to run them through the adapter fails explicitly.
+S1 resolves structural identities on ordinary local data and expands paths.
+The three semantic cases run Path Query, extract the selected paths and
+project endpoints. They check input order, fresh addresses after reorder
+and the original detached name after close, including a later rename.
+The separate expansion script isolates traversal observations from these
+same fixtures. It does not add semantic cases to the count.
+
+The five S1 execution-budget cases measure admission of nonempty prefixes,
+including spare capacity and an empty evidence list. Query, endpoint and
+copy limits are covered separately by local implementation tests.
 
 This selection excludes virtual and authorised views, managed
 retention and provider schedules. Unsupported cases fail if passed to the

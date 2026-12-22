@@ -72,3 +72,17 @@ Supply a trusted synchronous `authorize(action, envelope)` that checks current a
 The current representation supports primitive binding payloads, scalar results and plain projected data with dense arrays and enumerable string keys. It rejects unsupported container bindings and accessor fields. It cannot reproduce native reference behaviour or navigate uncaptured children. Keep input data immutable. A unit covers one result record, one selected binding or one projected data node. The copier limits container nesting to 64 levels. These bounds do not limit string bytes, property enumeration or provider callback work. Exceeding the allowance throws `exhausted` without returning a partial handle.
 
 Durable storage, cross-view combinations, Graph values and SO policy integration remain outside this implementation.
+
+## Detached local values
+
+For a Query result from `openLocalView`, call `detachLocalValues(resultSet,
+{ maxUnits: 10000 })` while the view is live. The default is 10,000 units
+under the same copying rules as managed capture. This returns frozen records,
+typed values and an evaluation envelope with coverage and provenance. The
+copy remains readable after close and provides no live bindings or replay.
+Only use local views for data that may be copied freely.
+
+Views opened through `openView`, including ordinary prepared providers,
+still require managed capture. To save an endpoint field, run ordinary
+Query on that binding and detach its result. Path Result Records themselves
+are outside the local copier's supported inputs.

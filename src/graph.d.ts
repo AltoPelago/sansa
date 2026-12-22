@@ -149,3 +149,46 @@ export interface RelationshipResultSet<B extends ViewBinding>
 export declare function queryRelationships<B extends ViewBinding>(
   input: RelationshipSet<B>, request: { equals: GraphPredicate, maxInputs?: number, maxResults?: number }
 ): { ok: true, value: RelationshipResultSet<B> } | { ok: false, error: 'incompatible-comparison' }
+
+export declare const PATH_QUERY: 'sansa.graph.path-end-equality.v1'
+
+export interface PathLimits {
+  readonly maxInputs?: number
+  readonly maxResults?: number
+}
+
+export interface PathRecord<B extends ViewBinding> {
+  readonly candidate: Path<B>
+  readonly selected: Path<B>
+}
+
+export interface PathResultSet<B extends ViewBinding> extends Collection<'pathResultSet', PathRecord<B>> {
+  readonly envelope: PathSet<B>['envelope'] & {
+    readonly query: typeof PATH_QUERY
+    readonly querySource: string
+    readonly inputEvaluation: symbol
+    readonly inputOrder?: readonly number[]
+    readonly queryLimits: Required<PathLimits>
+  }
+}
+
+export interface ExtractedPathSet<B extends ViewBinding> extends PathSet<B> {
+  readonly envelope: PathResultSet<B>['envelope'] & { readonly extractionLimits: Required<PathLimits> }
+  readonly occurrences: readonly {
+    readonly value: Path<B>
+    readonly origins: readonly [Origin & { readonly contributors: readonly Origin[], readonly queryOrigin: Origin }]
+  }[]
+}
+
+export declare function queryPaths<B extends ViewBinding>(
+  input: PathSet<B>, source: string, options?: PathLimits & { readonly inputOrder?: readonly number[] }
+): { ok: true, value: PathResultSet<B> }
+  | { ok: false, errors: readonly import('./index.js').SansaQueryEvaluateDiagnostic[] }
+
+export declare function extractPaths<B extends ViewBinding>(
+  input: PathResultSet<B>, options?: PathLimits
+): ExtractedPathSet<B>
+
+export declare function endpoints<B extends ViewBinding>(
+  input: PathSet<B>, options?: PathLimits
+): BindingSet<B>
