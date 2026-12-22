@@ -105,7 +105,7 @@
       "manifest_sha256": "02118e19c5c50f22a11ff47dccbe816722012e28fa21b42f553569fdcd752c11"
     },
     "implementation_files_sha256": {
-      "package.json": "cac42950603a861a987562dec95615459c1373c3a750ee15c3ab29ab12788643",
+      "package.json": "d2e8caf1f085a364f9e6925dc1c95235faba480bdead0adcd09c47f9cdbbcda5",
       "src/aeonic-temporal-wtc-civil-day.js": "abc6411b567914aec0a69b674ee460d6e42cdfe1277393bf4ed103dc13a7a344",
       "src/aeonic-temporal-wtc-civil-day.d.ts": "2de0de22b586ac037f8932f017130dd5b4936a2bd6d2b935610efde55cb6e310",
       "src/wtc/civil-day.js": "e3886b63ff7f4cb8f520363c37b73b74a951b0c03719f75534577eaef4a4ad6d",

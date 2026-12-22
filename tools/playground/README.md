@@ -237,3 +237,10 @@ an exact fraction scale. A scale of 1 cannot represent the example’s .25
 fraction. Retry with 4 to see .2500. **Shift this instant** continues from
 the verified record, including its leap position. Handles stay inside the
 worker during replay. The demo uses synthetic 2024 authorities.
+
+## Strings
+
+Open [Strings](strings.html) from the local playground. Choose an operation,
+inspect individual Unicode scalars and run the composer or raw JSON in a
+dedicated worker. Select a scalar to set the charAt index. See the
+[string API](../../docs/aeonic-string.md) for exact numerical index bundles.
