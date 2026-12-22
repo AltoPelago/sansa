@@ -357,8 +357,20 @@ export function queryRelationships(input, { equals, maxInputs = 10_000, maxResul
 export const PATH_QUERY = 'sansa.graph.path-end-equality.v1';
 export const PATH_ORDER_QUERY = 'sansa.graph.path-depth-order.v1';
 
+export const PATH_DEPTH_PROJECTION = 'sansa.graph.path-depth-projection.v1';
+
+function compileDepthProjection(source) {
+  // Only the Path clauses and computed depth belong to Graph. Query v1
+  // resolves the endpoint fields, including missing and multivalued scalars.
+  const match = /^\s*from\s+paths\s+where\s+end\.depth\s*>\s*(0|[1-9][0-9]*)\s+order\s+by\s+depth\s+select\s*\{\s*location\s*=\s*end\.name\s+oceanDepth\s*=\s*end\.depth\s+depth\s*=\s*depth\s*\}\s*$/.exec(source);
+  requireGraph(match && Number.isSafeInteger(Number(match[1])), 'unsupported');
+  const filter = parseQuery('from ? where .depth > ' + match[1] + ' select .');
+  const projection = parseQuery('from ? select { location = .name oceanDepth = .depth }');
+  requireGraph(filter.ok && projection.ok, 'unsupported');
+  return { id: PATH_DEPTH_PROJECTION, filter: filter.query, projection: projection.query };
+}
+
 function compilePathQuery(source) {
-  requireGraph(typeof source === 'string' && source.length <= 4096, 'unsupported');
   const ordered = /^\s*from\s+paths\s+order\s+by\s+depth(?:\s+(asc|desc))?\s+select\s+\.\s*$/.exec(source);
   if (ordered) return { id: PATH_ORDER_QUERY, descending: ordered[1] === 'desc' };
   const match = /^\s*from\s+paths\s+where\s+end\.([A-Za-z_][A-Za-z0-9_]*)\s*==\s*("(?:[^"\\\r\n]|\\.)*")\s+order\s+by\s+depth\s+select\s+\.\s*$/.exec(source);
@@ -377,10 +389,25 @@ function pathInput(input, type, maxInputs, maxResults) {
   return view;
 }
 
-export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxResults = 10_000 } = {}) {
+export function queryPaths(input, source, options = {}) {
+  return runPathQuery(input, source, compilePathQuery, options);
+}
+
+export function projectPathDepths(input, source, options = {}) {
+  return runPathQuery(input, source, compileDepthProjection, options);
+}
+
+function runPathQuery(input, source, compile, { inputOrder, maxInputs = 10_000, maxResults = 10_000 } = {}) {
   const view = pathInput(input, 'pathSet', maxInputs, maxResults);
   requireGraph(view.capabilities.includes('query'), 'unsupported');
-  const query = compilePathQuery(source);
+  requireGraph(typeof source === 'string' && source.length <= 4096, 'unsupported');
+  const query = compile(source);
+  function evaluateAtEnd(expression, candidate) {
+    return evaluateQuery(expression, view.namespace, {
+      resolve: { contextualRoot: candidate.end.binding, maxBindings: 2 },
+      valueSemantics: input.envelope.valueProfile,
+    });
+  }
   const size = input.occurrences.length;
   // A supplied permutation defines the Query input positions. Copy and
   // validate it before evaluating any endpoint, including on empty inputs.
@@ -402,10 +429,7 @@ export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxR
     const item = input.occurrences[order[ordinal] ?? ordinal];
     const candidate = item.value;
     if (query.filter) {
-      const result = evaluateQuery(query.filter, view.namespace, {
-        resolve: { contextualRoot: candidate.end.binding, maxBindings: 2 },
-        valueSemantics: input.envelope.valueProfile,
-      });
+      const result = evaluateAtEnd(query.filter, candidate);
       if (!result.ok) return { ok: false, errors: result.errors };
       if (!result.results.length) continue;
     }
@@ -417,13 +441,27 @@ export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxR
   items.sort((a, b) => direction * (a.value.candidate.depth - b.value.candidate.depth) ||
     a.origins[0].ordinal - b.origins[0].ordinal);
   view.location(view.namespace.root);
+  if (query.projection) {
+    // Project only admitted rows, in final order. Keep the Path as candidate
+    // and expose no partial result if a later scalar read fails.
+    for (const [i, row] of items.entries()) {
+      const { candidate } = row.value;
+      const result = evaluateAtEnd(query.projection, candidate);
+      if (!result.ok) return { ok: false, errors: result.errors };
+      const { location, oceanDepth } = result.results[0].value.value;
+      const selected = freeze({ type: 'object', value: freeze({ location, oceanDepth, depth: candidate.depth }) });
+      items[i] = freeze({ value: freeze({ candidate, selected }), origins: row.origins });
+    }
+    view.location(view.namespace.root);
+  }
   // Extracted paths can carry a permutation for an earlier, larger input.
   const { inputOrder: previousOrder, indices, ...upstream } = input.envelope;
   const envelope = { ...upstream, inputEnvelope: input.envelope, evaluation, query: query.id, querySource: source,
     inputEvaluation: input.envelope.evaluation, queryLimits: freeze({ maxInputs, maxResults }),
     ...(inputOrder === undefined ? {} : { inputOrder: freeze(order) }),
     operations: freeze([...input.envelope.operations, 'pathQuery']) };
-  return { ok: true, value: collection(view, 'pathResultSet', envelope, items) };
+  const type = query.projection ? 'pathProjectionSet' : 'pathResultSet';
+  return { ok: true, value: collection(view, type, envelope, items) };
 }
 
 export function extractPaths(input, { indices, maxInputs = 10_000, maxResults = 10_000 } = {}) {

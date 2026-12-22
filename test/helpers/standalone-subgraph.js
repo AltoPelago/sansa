@@ -5,7 +5,7 @@ import { resolveValues } from '@altopelago/sansa/semantic-values';
 
 export const predicate = { type: 'symbol', value: 'knows' };
 
-export async function example(t, { coverage, parallel = false } = {}) {
+export async function example(t, { coverage, parallel = false, depths, omitName, query = true } = {}) {
   const links = [['Alice', 'Bob'], ['Alice', 'Carol'], ['Bob', 'Carol'],
     ['Bob', 'Dave'], ['Dave', 'Carol']];
   if (parallel) links.push(['Alice', 'Bob'], ['Alice', 'Alice']);
@@ -14,7 +14,12 @@ export async function example(t, { coverage, parallel = false } = {}) {
   }));
   const people = ['Alice', 'Bob', 'Carol', 'Dave'].map(name => ({
     name, address: '$.' + name, children: [
-      { name: 'name', address: '$.' + name + '.name', semanticType: 'string', value: name },
+      ...(name === omitName ? [] : [
+        { name: 'name', address: '$.' + name + '.name', semanticType: 'string', value: name },
+      ]),
+      ...(depths?.[name] === undefined ? [] : [
+        { name: 'depth', address: '$.' + name + '.depth', semanticType: 'number', value: depths[name] },
+      ]),
     ],
   }));
   const evidence = assertions.map(({ evidence }) => ({ address: evidence, name: evidence.slice(2) }));
@@ -23,7 +28,7 @@ export async function example(t, { coverage, parallel = false } = {}) {
       definition: { id: 'contacts', version: '1' }, exposureRef: 'ordinary',
       profiles: {}, mounts: {}, root: { kind: 'fresh' },
     } },
-    capabilities: ['resolve', 'query', 'graph-step'],
+    capabilities: ['resolve', 'graph-step', ...(query ? ['query'] : [])],
     namespace: { root: { address: '$', children: [...people, ...evidence] } },
     location: b => ({ bindingId: b.address, canonicalAddress: b.address }),
   });

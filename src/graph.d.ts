@@ -208,6 +208,25 @@ export interface PathResultSet<B extends ViewBinding> extends Collection<'pathRe
   }
 }
 
+export declare const PATH_DEPTH_PROJECTION: 'sansa.graph.path-depth-projection.v1'
+
+export interface PathDepthRecord<B extends ViewBinding> {
+  readonly candidate: Path<B>
+  readonly selected: {
+    readonly type: 'object'
+    readonly value: { readonly location: unknown, readonly oceanDepth: unknown, readonly depth: number }
+  }
+}
+
+export interface PathProjectionSet<B extends ViewBinding> extends Collection<'pathProjectionSet', PathDepthRecord<B>> {
+  readonly envelope: Omit<PathResultSet<B>['envelope'], 'query'> & { readonly query: typeof PATH_DEPTH_PROJECTION }
+}
+
+export declare function projectPathDepths<B extends ViewBinding>(
+  input: PathSet<B>, source: string, options?: PathLimits & { inputOrder?: readonly number[] }
+): { ok: true, value: PathProjectionSet<B> }
+  | { ok: false, errors: readonly import('./index.js').SansaQueryEvaluateDiagnostic[] }
+
 export interface ExtractedPathSet<B extends ViewBinding> extends PathSet<B> {
   readonly envelope: PathResultSet<B>['envelope'] & {
     readonly extractionLimits: Required<PathLimits>
