@@ -1,5 +1,7 @@
 # Conformance Claims
 
+[Experimental StringOperations](aeonic-string-claims.json) covers the Node API. Run `npm run cts:aeonic-string` for frozen 0.1 and `npm run cts:aeonic-string:next` separately for working 0.2. See [verification](../docs/aeonic-string.md#verification).
+
 `aeonic-comparison-claims.json` separately records the unreleased JavaScript
 Aeonic comparison baseline against frozen snapshot 0.1. Run
 `npm run cts:aeonic-comparison` and validate its claim with

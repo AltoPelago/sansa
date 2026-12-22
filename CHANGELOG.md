@@ -10,6 +10,8 @@ versions may still include breaking changes when the SANSA specifications move.
 - Add experimental Graph `distinctPaths` for repeated starts, with ordered
   provenance, endpoint extraction, counting and independent limits.
 
+- Add the experimental `@altopelago/sansa/string` API and local Unicode string playground.
+
 - Add experimental named-zone elapsed shifts and differences with a synchronous
   JavaScript API, TypeScript declarations and synthetic WTC playground examples.
 

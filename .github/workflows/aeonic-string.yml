@@ -1,0 +1,51 @@
+name: String operations
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot-0-1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    env:
+      AEONITE_CTS_ROOT: ${{ github.workspace }}/string-cts/cts
+      AEONITE_SPECS_ROOT: ${{ github.workspace }}/string-specs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-cts
+          ref: cfe21d72dcc3582bda3de14a92b77359d525662d
+          path: string-cts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-specs
+          ref: 29dfe6444c4db43d671560db6189fd5a9a37b7a9
+          path: string-specs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install shared runner dependencies
+        run: python3 -m pip install -r string-cts/runners/requirements-aeonic-operations.txt
+      - run: node scripts/validate-cts-claims.mjs --claims conformance/aeonic-string-claims.json
+      - run: node --test test/string*.test.js
+      - run: npx --yes --package typescript@5.9.3 tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext test/types/string.mts
+      - name: Check frozen resources and reproduce both reports
+        run: |
+          for file in src/string/*.json; do
+            cmp "$file" "string-specs/resources/aeonic-operations/v1/snapshots/0.1/$(basename "$file")"
+          done
+          npm run --silent cts:aeonic-string > frozen.json
+          cmp conformance/results/string-snapshot-0.1.json frozen.json
+          npm run --silent cts:aeonic-string:next > working.json
+          cmp conformance/results/string-next-0.2.json working.json

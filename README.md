@@ -88,6 +88,8 @@ clocks** in the value operations playground. Explicit profile/clock selectors
 control stepping and materialization; no date or timezone is supplied.
 
 
+Use the [string API](docs/aeonic-string.md) at `@altopelago/sansa/string` for scalar length, indexing, slicing, concatenation, literal search and trimming. Choose **Strings** in the local playground.
+
 Use [exact elapsed output](docs/aeonic-temporal-wtc-elapsed.md#exact-elapsed-output) to format a verified instant as local or UTC-anchored WTC.
 
 The [elapsed API](docs/aeonic-temporal-wtc-elapsed.md) shifts a resolved instant
