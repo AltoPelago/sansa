@@ -7,6 +7,9 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add `graph.sequence` for exact directed declaration sequences. Only completed
+  paths consume result units. Intermediate prefixes retain independent work limits.
+
 - Add opt-in local Graph index and combined scan/index plans. Charge repeated
   physical reads separately while retaining one result per matching assertion within
   an enumeration or path prefix.
