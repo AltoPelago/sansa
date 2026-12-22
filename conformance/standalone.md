@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`038ac3ec93ff85f6fe833f28fc284e2ecced559b` and roadmap
+`ae1a78da9ef1fbc685570cfc3a37b97ab1c6a09f` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -35,15 +35,15 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 The adapter prepares immutable local records and opens ordinary views with
 the capabilities required by each operation. Graph uses Resolve and
-graph-step. Path filters also use Query. S1, G3, G7 Path projections, G9, G16, G18, G20,
+graph-step. Path filters also use Query. S1, G1, G3, G7 Path projections, G9, G16, G18, G20,
 G25 and G27 resolve structural
 identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 65 cases from the pinned snapshot. The
+Each semantic run selects all 80 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 155 execution-budget cases
+supported Graph and Transform operations. The 229 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -277,6 +277,36 @@ with `SANSA_LOCAL_LOOKUP` set to `scan`, `index` or `scan-and-index` to vary
 the fallback. These runs reuse the same cases. The physical boundaries
 qualify only the specified local execution plans. No external provider or
 Semantic Orchestrator is needed.
+
+### G1 exact declaration sequences in snapshot 0.10
+
+Fifteen semantic cases exercise five workloads under scan, index and
+combined lookup. Use the fixture plan directly. Resolve the selected starts
+in order and retain the original Query selection for each occurrence.
+
+The adapter calls `expand` for P1–P4 and `sequence` for exact routes. It
+checks declaration positions and Step references against a separate live
+enumeration with ample limits. It reads the entire Path Set, extracts
+endpoints, consolidates reached bindings, builds the subgraph and queries
+Carol matches. The result includes ordered contributor positions and counts.
+The split declaration cases share a name and version. Reversing the route
+changes the result from P3 to a complete empty set.
+
+The 74 execution cases each limit traversal alone. Of these, 27 check
+result admission and 47 check work limits. Only completed sequences use
+result units. Each admitted prefix consumes retained Step work. Source
+matches rejected by the declaration selector still consume examinations.
+Start limits apply before consolidating repeated Alice occurrences.
+For work exhaustion the adapter requires a strict fault without partial
+results or logical result counters. The separate enumeration, Query and
+Transform operations never supply the measured traversal result.
+
+The native G1 tests can also be run independently.
+
+```sh
+node --test test/standalone-sequence.test.js
+node --test test/standalone-sequence-budget.test.js
+```
 
 ## Local G11 and G12 coverage
 

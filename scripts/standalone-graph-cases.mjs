@@ -53,7 +53,9 @@ function lookupBudget(input, operation, evaluate, project) {
   assert(input.lookupPlan);
   const [unit] = Object.keys(input.limit);
   assert.deepEqual(Object.keys(input.limit), [unit]);
-  assert(['maxExamined', 'maxIndexLookups'].includes(unit));
+  const units = ['maxExamined', 'maxIndexLookups'];
+  if (input.case === 'G1') units.push('maxStarts', 'maxDepth', 'maxFrontier', 'maxVisitedNodes', 'maxRetainedSteps');
+  assert(units.includes(unit));
   let output;
   try {
     output = evaluate();
@@ -74,7 +76,11 @@ function structural(view, input, explicit) {
   }));
   const declaration = { id: 'people', version: '1', mapping: 'local-identity-v1',
     predicateTypes: input.predicateTypes ?? ['symbol'], assertions };
-  const plan = input.declarationIds ? input.declarationIds.map(id => ({ ...declaration, id })) : declaration;
+  let plan = input.declarationIds ? input.declarationIds.map(id => ({ ...declaration, id })) : declaration;
+  if (input.case === 'G1' && input.declarations) {
+    const byId = new Map(input.edges.map((edge, i) => [edge.id, assertions[i]]));
+    plan = input.declarations.map(ids => ({ ...declaration, assertions: ids.map(id => byId.get(id)) }));
+  }
   // Explicit CTS plans take precedence over the optional local matrix.
   const fallback = ['G3', 'G9', 'G18'].includes(input.case) ? process.env.SANSA_LOCAL_LOOKUP : undefined;
   const lookupPlan = Object.hasOwn(input, 'lookupPlan') ? input.lookupPlan : fallback;
@@ -361,10 +367,7 @@ function orderedSubgraph(view, input, explicit) {
     relationships: members(output.relationships, relationshipId) };
 }
 
-function distinctRoutes(view, input, explicit) {
-  const graph = structural(view, input, explicit);
-  const limits = explicit ? transformLimits : undefined;
-  const groupLimits = explicit ? { ...limits, maxSteps: 100_000, maxContributors: 10_000 } : undefined;
+function selectedStarts(view, input, limits) {
   const rows = read(queryValues(view, 'from $.people.* select .', {}, input.coverage));
   const starts = selectedBindings(rows, input.repeat, limits);
   assert.equal(starts.occurrences.length, input.repeat.length);
@@ -381,6 +384,111 @@ function distinctRoutes(view, input, explicit) {
     assert.equal(origin.ordinal, ordinal);
     assert.equal(origin.source, selected.origins[0]);
   }
+  return { rows, starts };
+}
+
+function contactRoutes(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  const limits = explicit ? transformLimits : undefined;
+  const { starts } = selectedStarts(view, input, limits);
+  const { declarationIndices, depth } = input;
+  const operation = declarationIndices ? 'sequence' : 'expand';
+  const options = { ...(explicit && expansionLimits), ...input.limit };
+  const execute = () => declarationIndices
+    ? graph.sequence(starts, { ...options, declarationIndices })
+    : graph.expand(starts, { ...options, depth });
+
+  // Enumerate separately with ample limits so declaration and Relationship
+  // identities can be checked without applying the traversal allowance twice.
+  const all = graph.enumerate(explicit ? expansionLimits : undefined);
+  const declarations = all.envelope.declarations;
+  const evidenceById = new Map(input.edges.map(edge => [edge.id, edge]));
+  const relationships = new Set(all.occurrences.map(item => item.value));
+  const route = ({ value, origins }) => {
+    assert.equal(origins.length, 1);
+    const [origin] = origins;
+    const start = starts.occurrences[origin.ordinal];
+    assert.equal(origin.contributors, start.origins);
+    assert.equal(value.start, start.value);
+    assert.equal(value.depth, value.steps.length);
+    let previous = value.start;
+    const steps = value.steps.map(step => {
+      const r = step.relationship;
+      assert(relationships.has(r));
+      assert.equal(step.start, previous);
+      assert(sameBinding(r.source, step.start));
+      assert.equal(step.end, r.target);
+      assert.equal(step.orientation, 'forward');
+      assert.equal(step.interpretation, 'asserted');
+      assert.deepEqual(step.predicate, input.predicate);
+      assert.deepEqual(r.predicate, input.predicate);
+      const id = r.evidence.binding.id;
+      const edge = evidenceById.get(id);
+      assert.equal(r.source.binding.id, edge.source);
+      assert.equal(r.target.binding.id, edge.target);
+      previous = step.end;
+      return [declarations.indexOf(r.declaration), id];
+    });
+    assert.equal(value.end, previous);
+    return [origin.ordinal, steps];
+  };
+  if (input.limit) return lookupBudget(input, operation, execute, route);
+
+  const paths = execute();
+  const { envelope } = paths;
+  assert.equal(envelope.starts, starts);
+  assert.deepEqual(envelope.operations, [operation]);
+  assert.equal(envelope.depth, declarationIndices?.length ?? depth);
+  assert.equal(envelope.declarations, declarations);
+  assert.deepEqual(envelope.sequence?.map(d => declarations.indexOf(d)), declarationIndices);
+  const indices = new Map(paths.occurrences.map((o, i) => [o.value, i]));
+  assert.equal(indices.size, paths.occurrences.length);
+  for (const item of paths.occurrences) assert.equal(item.origins[0].evaluation, envelope.evaluation);
+  const ends = endpoints(paths, limits);
+  const reached = distinctBindings(ends, limits);
+  const { nodes, relationships: members } = subgraph(paths, explicit
+    ? { ...limits, maxContributors: 210_000 } : undefined);
+  const carol = read(queryPaths(paths, 'from paths where end.name == "Carol" order by depth select .', limits));
+  const counts = {};
+  for (const [key, set] of Object.entries({ paths, ends, reached, nodes, relationships: members, carol })) {
+    const count = countValues(set, limits);
+    for (const stage of [set, count]) {
+      assert.equal(stage.envelope.complete, true);
+      assert.deepEqual(stage.envelope.reasons, []);
+    }
+    assert.equal(count.value, set.occurrences.length);
+    counts[key] = count.value;
+  }
+  counts.steps = paths.occurrences.reduce((sum, item) => sum + item.value.steps.length, 0);
+  function contributor(origin) {
+    const i = indices.get(origin.path);
+    assert.equal(origin.source, paths.occurrences[i].origins[0]);
+    return i;
+  }
+  return {
+    complete: envelope.complete, paths: paths.occurrences.map(route), counts,
+    ends: ends.occurrences.map(o => o.value.binding.id),
+    reached: reached.occurrences.map(o => [o.value.binding.id, o.origins.map(contributor)]),
+    nodes: nodes.occurrences.map(o => o.value.binding.id),
+    relationships: members.occurrences.map(o => [o.value.evidence.binding.id, o.origins.map(origin => {
+      const i = contributor(origin);
+      assert.equal(origin.pathOrdinal, i);
+      assert.equal(origin.path.steps[origin.position - 1].relationship, o.value);
+      return i;
+    })]),
+    carol: carol.occurrences.map(({ value, origins }) => {
+      assert.equal(value.selected, value.candidate);
+      assert.equal(value.candidate, paths.occurrences[origins[0].ordinal].value);
+      return origins[0].ordinal;
+    }),
+  };
+}
+
+function distinctRoutes(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  const limits = explicit ? transformLimits : undefined;
+  const groupLimits = explicit ? { ...limits, maxSteps: 100_000, maxContributors: 10_000 } : undefined;
+  const { rows, starts } = selectedStarts(view, input, limits);
   const options = { ...(explicit && expansionLimits), allowIncompleteStarts: input.coverage?.complete === false };
   const oneStep = item => {
     assert.equal(item.value.steps.length, 1);
@@ -583,6 +691,7 @@ export async function observeGraphCase(input, explicit) {
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert(opened.ok);
   try {
+    if (input.case === 'G1') return contactRoutes(opened.view, input, explicit);
     if (independent) return assertions(opened.view, input, explicit);
     if (bindingOnly) return depthBinding(opened.view, input);
     if (input.case === 'G9') return distinctRoutes(opened.view, input, explicit);
