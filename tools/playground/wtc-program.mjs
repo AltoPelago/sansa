@@ -1,4 +1,4 @@
-import { provisionElapsed, canonical } from '../../src/wtc/elapsed.js';
+import { provisionMaterialization, provisionElapsed, canonical } from '../../src/wtc/elapsed.js';
 import { createWtcTrustStore } from '../../src/wtc/wtc-authority.js';
 import { shiftCivilDayText } from '../../src/wtc/civil-day.js';
 import { createWtcContext } from '../../src/wtc/temporal-wtc.js';
@@ -10,6 +10,11 @@ export async function demoAuthority(bytes) {
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   });
 }
+const mappingPin = {
+  authority: 'demo:synthetic',
+  release: '1',
+  sha256: '51531c0dffb541c6980109a418fc0203c52daf38d010464e0eca5d3d6ce6bf6d',
+};
 const DIGEST = 'b59138db9ab45dab1e0d666fec85085c9a2a5b5242b363ecf9771f16d85ec017';
 /** The browser can reference actual earlier state; it cannot supply trust or receipts. */
 function parseProgram(text) {
@@ -60,7 +65,7 @@ export function runWtcPlaygroundProgram(text, authority) {
 
 function execute(program, authority, mapping) {
   const trustStore = createWtcTrustStore();
-  let context, elapsed;
+  let context, elapsed, formatter;
   const actual = [],
     steps = [];
   for (const step of program.steps) {
@@ -68,9 +73,13 @@ function execute(program, authority, mapping) {
       !step ||
       Array.isArray(step) ||
       typeof step !== 'object' ||
-      Object.keys(step).some((k) => !['requestText', 'source', 'civilDay', 'elapsed'].includes(k)) ||
+      Object.keys(step).some(
+        (k) => !['requestText', 'source', 'civilDay', 'elapsed', 'materializeElapsed'].includes(k),
+      ) ||
       (Object.hasOwn(step, 'civilDay') && step.civilDay !== true) ||
       (Object.hasOwn(step, 'elapsed') && (step.elapsed !== true || step.civilDay)) ||
+      (Object.hasOwn(step, 'materializeElapsed') &&
+        (step.materializeElapsed !== true || step.civilDay || step.elapsed)) ||
       typeof step.requestText !== 'string'
     )
       throw new TypeError('Invalid playground operation');
@@ -80,6 +89,28 @@ function execute(program, authority, mapping) {
       steps.push({ result: shiftCivilDayText(step.requestText) });
       continue;
     }
+    if (step.materializeElapsed) {
+      const previous = Number.isInteger(step.source) && actual[step.source];
+      if (!previous?.handle) throw new TypeError('Select an earlier elapsed instant');
+      formatter ??= provisionMaterialization({
+        trustStore,
+        allow: JSON.stringify([
+          {
+            mappingAuthority: {
+              ...mappingPin,
+              profile: 'aeon.utc-tai.v1',
+              version: '1',
+              epoch: '1970-01-01T00:00:00 TAI',
+            },
+            timezoneAuthority: authority.pin,
+          },
+        ]),
+      });
+      const out = formatter.evaluateText(step.requestText, { handles: { instant: previous.handle } });
+      actual.push(out);
+      steps.push({ result: out.result });
+      continue;
+    }
     if (step.elapsed) {
       if (!mapping) throw new TypeError('Elapsed operations require a verified mapping');
       elapsed ??= provisionElapsed(
@@ -87,11 +118,7 @@ function execute(program, authority, mapping) {
           authority,
           trustStore,
           mapping: mapping.raw,
-          pin: {
-            authority: 'demo:synthetic',
-            release: '1',
-            sha256: '51531c0dffb541c6980109a418fc0203c52daf38d010464e0eca5d3d6ce6bf6d',
-          },
+          pin: mappingPin,
         },
         mapping.digest,
       );

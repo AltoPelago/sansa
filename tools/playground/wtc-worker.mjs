@@ -16,6 +16,6 @@ self.onmessage = async ({ data }) => {
     );
     self.postMessage({ status: 'completed', runtime: 'javascript', result });
   } catch (error) {
-    self.postMessage({ status: 'error', error: error.message });
+    self.postMessage({ status: 'error', runtime: 'javascript', error: error.message });
   }
 };

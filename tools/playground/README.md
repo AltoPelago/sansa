@@ -228,3 +228,12 @@ markers and original offset. Saving only a literal drops that metadata.
 The browser worker calls the portable text API. Native graph admission and
 logical API limits are separate from the playground's transport, worker and
 preview allowances. See [API and verification details](../../docs/aeonic-temporal-known-offset-materialization.md).
+
+### Exact elapsed output
+
+In the WTC playground choose **Into an inserted second**, run the shift,
+then choose **Materialize this instant**. Select the local or UTC clock and
+an exact fraction scale. A scale of 1 cannot represent the example’s .25
+fraction. Retry with 4 to see .2500. **Shift this instant** continues from
+the verified record, including its leap position. Handles stay inside the
+worker during replay. The demo uses synthetic 2024 authorities.

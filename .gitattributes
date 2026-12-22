@@ -15,3 +15,4 @@ docs/aeonic-temporal-wtc-civil-day.md text eol=lf
 test/types/wtc-elapsed.mts text eol=lf
 docs/aeonic-temporal-wtc-elapsed.md text eol=lf
 .github/workflows/aeonic-wtc-elapsed.yml text eol=lf
+.github/workflows/aeonic-wtc-elapsed-materialization.yml text eol=lf
