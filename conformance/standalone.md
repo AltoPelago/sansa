@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`6a9ab5b531b47da745d6a420bc46253d564dbaa8` and roadmap
+`038ac3ec93ff85f6fe833f28fc284e2ecced559b` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -23,8 +23,10 @@ for explicit in 0 1; do
     node --test "$runner" || exit 1
 done
 
-SANSA_STANDALONE_TRACK=execution-budget \
-  node --test "$runner" || exit 1
+for explicit in 0 1; do
+  SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=execution-budget \
+    node --test "$runner" || exit 1
+done
 
 CTS="$CTS" node scripts/check-standalone-expansion.mjs
 ```
@@ -39,9 +41,9 @@ identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 56 cases from the pinned snapshot. The
+Each semantic run selects all 65 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 95 execution-budget cases
+supported Graph and Transform operations. The 155 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -185,7 +187,7 @@ An additional local scan control visits R3 after R1 and requires two
 examinations for one result.
 
 Local lookup tests below also exercise repeated physical discovery.
-Shared G18 fixtures continue to specify logical budgets only.
+Snapshot 0.9 adds separate physical controls alongside these logical limits.
 
 ```console
 node --test test/standalone-assertions.test.js
@@ -254,8 +256,24 @@ extend via R3. The budget suite independently checks exact physical boundaries.
 | G18 one start | 1 | 1 | 1 | 2 | 1 |
 | G9 two starts | 2 | 2 | 2 | 4 | 2 |
 
-The adapter honors `SANSA_LOCAL_LOOKUP` for G3, G9 and G18 only. Repeat
-the pinned runner commands above with this environment variable set to
-`scan`, `index` or `scan-and-index`. The shared expectations remain fixed.
-These additional runs reuse the same cases. No external provider or
+### Shared lookup controls in snapshot 0.9
+
+Nine semantic cases run the same three workloads under scan, index and
+combined discovery. G9 retains both Alice starts and verifies each incoming
+prefix through Bob to Carol. G18 preserves enumeration ordinals for R6
+and R1 and verifies that the same Relationships appear in the Paths.
+
+The separate execution-budget suite adds six logical overlap controls
+and 54 physical controls. Each physical request supplies one allowance,
+`maxExamined` or `maxIndexLookups`. The adapter calls enumeration or one hop
+and checks the requested allowance on successful results. It returns the
+observed completeness and ordered evidence IDs. A physical refusal must
+be a strict exhaustion fault with no result or logical counters. Logical
+refusals still require accepted and refused units.
+
+The shared `lookupPlan` takes precedence over the optional environment
+setting. For G3, G9 and G18 cases without a plan, repeat the runner commands
+with `SANSA_LOCAL_LOOKUP` set to `scan`, `index` or `scan-and-index` to vary
+the fallback. These runs reuse the same cases. The physical boundaries
+qualify only the specified local execution plans. No external provider or
 Semantic Orchestrator is needed.
