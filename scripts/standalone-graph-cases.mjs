@@ -10,7 +10,7 @@ import { child, openProvider, read, snapshot } from './standalone-prepared.mjs';
 const graphLimits = { maxDeclarations: 10_000, maxSchemaVersions: 10_000,
   maxRelationships: 10_000, maxIdentityInspections: 10_000 };
 const expansionLimits = { maxDepth: 32, maxFrontier: 10_000, maxVisitedNodes: 10_000,
-  maxRetainedSteps: 100_000, maxStarts: 10_000, maxExamined: 100_000, maxResults: 10_000 };
+  maxRetainedSteps: 100_000, maxStarts: 10_000, maxExamined: 100_000, maxIndexLookups: 100_000, maxResults: 10_000 };
 const transformLimits = { maxInputs: 10_000, maxResults: 10_000 };
 
 function refusal(action) {
@@ -53,7 +53,9 @@ function structural(view, input, explicit) {
   const declaration = { id: 'people', version: '1', mapping: 'local-identity-v1',
     predicateTypes: input.predicateTypes ?? ['symbol'], assertions };
   const plan = input.declarationIds ? input.declarationIds.map(id => ({ ...declaration, id })) : declaration;
-  return createLocalGraph(view, plan, explicit ? graphLimits : undefined);
+  // Vary execution independently of the shared logical fixture inputs.
+  const lookupPlan = ['G3', 'G9', 'G18'].includes(input.case) ? process.env.SANSA_LOCAL_LOOKUP : undefined;
+  return createLocalGraph(view, plan, { ...(explicit && graphLimits), lookupPlan });
 }
 
 const evidence = path => path.steps.map(step => step.relationship.evidence.binding.id);
@@ -475,7 +477,7 @@ function provenance(view, input, explicit) {
 
 function assertions(view, input, explicit) {
   const graph = structural(view, input, explicit);
-  const scan = explicit ? { maxExamined: 100_000, maxResults: 10_000 } : {};
+  const scan = explicit ? { maxExamined: 100_000, maxIndexLookups: 100_000, maxResults: 10_000 } : {};
   const hop = explicit ? { ...scan, maxStarts: 10_000 } : {};
   const id = item => item.value.evidence.binding.id;
   if (input.operation === 'enumerate') {

@@ -168,11 +168,66 @@ function appendRelationships(relationships, { declaration, assertions, size }, l
   }
 }
 
-export function createLocalGraph(view, input, { schemaVersion: requested,
+// One prepared ordinal identifies one assertion, including its declaration.
+// Build postings in reverse order so physical order never defines result order.
+function prepareLookup(relationships, plan) {
+  const bySource = new Map();
+  const byType = new Map();
+  const all = [];
+  function add(map, key, ordinal) {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(ordinal);
+  }
+  if (plan !== 'scan') {
+    for (let i = relationships.length - 1; i >= 0; i--) {
+      const row = relationships[i];
+      all.push(i);
+      add(bySource, row.source.identity.bindingId, i);
+      add(byType, row.predicate.type, i);
+    }
+  }
+
+  // Share work allowances across the operation, never the discovery set.
+  return ({ maxExamined, maxIndexLookups }) => {
+    let examined = 0;
+    let lookups = 0;
+    return function* discover(source, predicateType) {
+      const seen = plan === 'scan-and-index' ? new Set() : undefined;
+      if (plan !== 'index') {
+        for (let i = 0; i < relationships.length; i++) {
+          requireGraph(examined < maxExamined, 'exhausted');
+          examined++;
+          const row = relationships[i];
+          if (source && !sameBinding(source, row.source)) continue;
+          if (predicateType !== undefined && row.predicate.type !== predicateType) continue;
+          seen?.add(i);
+          yield i;
+        }
+      }
+      if (plan === 'scan') return;
+      requireGraph(lookups < maxIndexLookups, 'exhausted');
+      lookups++;
+      const postings = source ? bySource.get(source.identity.bindingId)
+        : predicateType === undefined ? all : byType.get(predicateType);
+      if (!postings) return;
+      const ordered = [];
+      for (let i = 0; i < postings.length; i++) {
+        requireGraph(examined < maxExamined, 'exhausted');
+        examined++;
+        const ordinal = postings[i];
+        if (!seen?.has(ordinal)) ordered.push(ordinal);
+      }
+      while (ordered.length) yield ordered.pop();
+    };
+  };
+}
+
+export function createLocalGraph(view, input, { schemaVersion: requested, lookupPlan = 'scan',
   maxDeclarations = 10_000, maxSchemaVersions = 10_000,
   maxRelationships = 10_000, maxIdentityInspections = 10_000 } = {}) {
   requireGraph(view.assurance === 'ordinary' && view.scope.selection.root.kind === 'fresh' &&
     view.capabilities.includes('resolve') && view.capabilities.includes('graph-step'), 'unsupported');
+  requireGraph(['scan', 'index', 'scan-and-index'].includes(lookupPlan), 'unsupported');
   const profiles = view.scope.selection.profiles;
   requireGraph(profiles.valueSemantics === undefined || profiles.valueSemantics === profile, 'unsupported');
   requireGraph(requested === undefined || (typeof requested === 'string' && requested.length), 'invalid-mapping');
@@ -198,6 +253,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
     appendRelationships(relationships, mapping,
       mapping.declaration.mapping === 'local-identity-v1' ? structural : canonical);
   }
+  const lookup = prepareLookup(relationships, lookupPlan);
   const population = freeze(relationships.map(r => r.evidence.identity));
   const single = declarations.length === 1 ? declarations[0] : undefined;
   function begin(operation, limits) {
@@ -209,17 +265,17 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
       limits: freeze({ maxDeclarations, maxSchemaVersions, maxRelationships, maxIdentityInspections, ...limits }) };
   }
 
-  function enumerate({ maxResults = 10_000, maxExamined = 100_000, predicateType } = {}) {
-    const envelope = begin('relationships', { maxResults: limit(maxResults), maxExamined: limit(maxExamined) });
+  function enumerate({ maxResults = 10_000, maxExamined = 100_000, maxIndexLookups = 100_000, predicateType } = {}) {
+    const envelope = begin('relationships', { maxResults: limit(maxResults),
+      maxExamined: limit(maxExamined), maxIndexLookups: limit(maxIndexLookups) });
     if (predicateType !== undefined) {
       requireGraph(types.includes(predicateType), 'unsupported');
       envelope.predicateType = predicateType;
     }
     const items = [];
-    for (let ordinal = 0; ordinal < relationships.length; ordinal++) {
-      requireGraph(ordinal < maxExamined, 'exhausted');
+    const discover = lookup(envelope.limits);
+    for (const ordinal of discover(undefined, predicateType)) {
       const value = relationships[ordinal];
-      if (predicateType !== undefined && value.predicate.type !== predicateType) continue;
       admit(items.length, maxResults);
       const origin = freeze({ evaluation: envelope.evaluation, ordinal });
       items.push(freeze({ value, origins: freeze([origin]) }));
@@ -234,7 +290,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
     requireGraph(typeof allowIncompleteStarts === 'boolean');
     requireGraph(starts.envelope.complete || allowIncompleteStarts);
     const envelope = begin(expansion ? 'expand' : 'oneHop', limits);
-    const { maxStarts, maxExamined, maxResults } = limits;
+    const { maxStarts, maxResults } = limits;
     const depth = expansion ? expansion.depth : 1;
     requireGraph(starts.occurrences.length <= maxStarts, 'exhausted');
     if (expansion) {
@@ -254,17 +310,14 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
     }));
     const reached = new Set();
     const paths = [];
-    let examined = 0;
+    const discover = lookup(limits);
     let retained = 0;
     for (let hop = 1; hop <= depth && frontier.length; hop++) {
       const next = [];
       for (const prefix of frontier) {
         const { start, ordinal } = prefix;
-        for (let i = 0; i < relationships.length; i++) {
-          requireGraph(examined < maxExamined, 'exhausted');
-          examined++;
+        for (const i of discover(prefix.end)) {
           const relationship = relationships[i];
-          if (!sameBinding(prefix.end, relationship.source)) continue;
           const end = relationship.target;
           if (expansion) {
             if (sameBinding(start, end) || prefix.steps.some(step => sameBinding(step.end, end))) {
@@ -296,8 +349,9 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
     return collection(view, 'pathSet', envelope, paths);
   }
 
-  function hopLimits({ maxStarts = 10_000, maxExamined = 100_000, maxResults = 10_000 }) {
-    return { maxStarts: limit(maxStarts), maxExamined: limit(maxExamined), maxResults: limit(maxResults) };
+  function hopLimits({ maxStarts = 10_000, maxExamined = 100_000, maxIndexLookups = 100_000, maxResults = 10_000 }) {
+    return { maxStarts: limit(maxStarts), maxExamined: limit(maxExamined),
+      maxIndexLookups: limit(maxIndexLookups), maxResults: limit(maxResults) };
   }
 
   function oneHop(starts, options = {}) {

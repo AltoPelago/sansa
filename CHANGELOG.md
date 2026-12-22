@@ -7,6 +7,10 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add opt-in local Graph index and combined scan/index plans. Charge repeated
+  physical reads separately while retaining one result per matching assertion within
+  an enumeration or path prefix.
+
 - Add experimental Graph `distinctPaths` for repeated starts, with ordered
   provenance, endpoint extraction, counting and independent limits.
 

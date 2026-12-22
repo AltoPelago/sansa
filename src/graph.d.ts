@@ -29,6 +29,7 @@ export interface LocalDeclaration {
 }
 
 export interface LocalGraphOptions {
+  readonly lookupPlan?: 'scan' | 'index' | 'scan-and-index'
   readonly schemaVersion?: string
   readonly maxDeclarations?: number
   readonly maxSchemaVersions?: number
@@ -83,6 +84,7 @@ export interface OneHopPath<B extends ViewBinding> extends Path<B> {
 export interface HopLimits {
   readonly maxStarts?: number
   readonly maxExamined?: number
+  readonly maxIndexLookups?: number
   readonly maxResults?: number
 }
 
@@ -113,12 +115,12 @@ interface GraphEnvelope<B extends ViewBinding> extends EvaluationEnvelope {
   readonly predicateTypes: readonly PredicateType[]
   readonly valueProfile: 'aeon.value.default.v1'
   readonly population: readonly BindingValue<B>['identity'][]
-  readonly limits: Required<Omit<LocalGraphOptions, 'schemaVersion'>> & { readonly maxResults: number }
+  readonly limits: Required<Omit<LocalGraphOptions, 'schemaVersion' | 'lookupPlan'>> & { readonly maxResults: number }
 }
 
 export interface RelationshipSet<B extends ViewBinding> extends Collection<'relationshipSet', Relationship<B>> {
   readonly envelope: GraphEnvelope<B> & { readonly predicateType?: PredicateType,
-    readonly limits: { readonly maxExamined: number }
+    readonly limits: { readonly maxExamined: number, readonly maxIndexLookups: number }
   }
 }
 
@@ -148,7 +150,7 @@ type GraphOutput<T, Single extends boolean> = Single extends true
   : T
 
 export interface LocalGraph<B extends ViewBinding, Single extends boolean = true> {
-  enumerate(options?: { maxResults?: number, maxExamined?: number, predicateType?: PredicateType }):
+  enumerate(options?: { maxResults?: number, maxExamined?: number, maxIndexLookups?: number, predicateType?: PredicateType }):
     GraphOutput<RelationshipSet<B>, Single>
   oneHop(starts: BindingSet<B>, options?: HopLimits & StartPolicy): GraphOutput<PathSet<B, OneHopPath<B>>, Single>
   expand(starts: BindingSet<B>, request: ExpansionRequest): GraphOutput<ExpandedPathSet<B>, Single>
