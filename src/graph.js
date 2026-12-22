@@ -1,5 +1,5 @@
-// Experimental local graph. One ordinary view, one directed local declaration and
-// one assertion per evidence binding. No schema lookup or provider fallback.
+// Experimental local graph. One ordinary view, ordered directed declarations and
+// one assertion per evidence binding per declaration. No schema lookup or provider fallback.
 import { evaluateQuery, parseQuery, evaluateValueSemanticsOperation, parseAddress, resolveAddress } from './index.js';
 import { NamespaceFault } from './namespaces.js';
 import { resolveValues, sameBinding } from './semantic-values.js';
@@ -90,16 +90,49 @@ function predicateValue(predicate, types) {
   return freeze({ type, value });
 }
 
-export function createLocalGraph(view, { id, version, assertions, predicateTypes = ['string'],
-  mapping = 'local-address-v1' },
-  { maxRelationships = 10_000, maxIdentityInspections = 10_000 } = {}) {
-  requireGraph(view.assurance === 'ordinary' && view.scope.selection.root.kind === 'fresh' &&
-    view.capabilities.includes('resolve') &&
-    view.capabilities.includes('graph-step'), 'unsupported');
-  requireGraph(typeof id === 'string' && id.length && typeof version === 'string' && version.length &&
-    Array.isArray(assertions), 'invalid-mapping');
-  const pinned = view.scope.selection.profiles.valueSemantics;
-  requireGraph(pinned === undefined || pinned === profile, 'unsupported');
+// Pin applicability for the entire request before touching any assertions.
+function applicableDeclarations(input, schemaVersion, maxDeclarations, maxSchemaVersions) {
+  const list = Array.isArray(input) ? input : [input];
+  const size = list.length;
+  requireGraph(size > 0, 'invalid-mapping');
+  requireGraph(size <= limit(maxDeclarations), 'exhausted');
+  let remaining = limit(maxSchemaVersions);
+  const plans = [];
+  const seen = new Set();
+  for (let i = 0; i < size; i++) {
+    const spec = list[i];
+    requireGraph(spec && typeof spec === 'object' && !Array.isArray(spec), 'invalid-mapping');
+    requireGraph(!seen.has(spec), 'invalid-mapping');
+    seen.add(spec);
+    const { id, version } = spec;
+    requireGraph(typeof id === 'string' && id.length && typeof version === 'string' && version.length,
+      'invalid-mapping');
+    let schemaVersions;
+    if ('schemaVersions' in spec) {
+      const values = spec.schemaVersions;
+      requireGraph(Array.isArray(values), 'invalid-mapping');
+      const count = values.length;
+      requireGraph(count > 0, 'invalid-mapping');
+      requireGraph(count <= remaining, 'exhausted');
+      remaining -= count;
+      const allowed = new Set();
+      for (let j = 0; j < count; j++) {
+        requireGraph(Object.hasOwn(values, j), 'invalid-mapping');
+        const value = values[j];
+        requireGraph(typeof value === 'string' && value.length && !allowed.has(value), 'invalid-mapping');
+        allowed.add(value);
+      }
+      requireGraph(allowed.has(schemaVersion), 'unsupported');
+      schemaVersions = freeze([...allowed]);
+    }
+    plans.push({ spec, id, version, schemaVersions });
+  }
+  return plans;
+}
+
+function prepareMapping({ spec, id, version, schemaVersions }, remaining) {
+  const { mapping = 'local-address-v1', predicateTypes = ['string'], assertions } = spec;
+  requireGraph(mapping === 'local-address-v1' || mapping === 'local-identity-v1', 'unsupported');
   requireGraph(Array.isArray(predicateTypes), 'unsupported');
   const domainCount = predicateTypes.length;
   requireGraph(domainCount > 0 && domainCount <= domains.length, 'unsupported');
@@ -109,21 +142,21 @@ export function createLocalGraph(view, { id, version, assertions, predicateTypes
     requireGraph(domains.includes(type) && !types.includes(type), 'unsupported');
     types.push(type);
   }
+  requireGraph(Array.isArray(assertions), 'invalid-mapping');
   const size = assertions.length;
-  requireGraph(size <= limit(maxRelationships), 'exhausted');
-  requireGraph(mapping === 'local-address-v1' || mapping === 'local-identity-v1', 'unsupported');
-  limit(maxIdentityInspections);
-  const lookup = mapping === 'local-identity-v1'
-    ? identityLookup(view, maxIdentityInspections) : address => bind(view, address);
-  const root = bind(view, '$');
+  requireGraph(size <= remaining, 'exhausted');
   const declaration = freeze({ id, version, mapping,
+    ...(schemaVersions ? { schemaVersions } : {}),
     semantics: types.length === 1 && types[0] === 'string' ? 'directed-string-v1' : 'directed-typed-v1',
     predicateTypes: freeze(types), valueProfile: profile });
+  return { declaration, assertions, size };
+}
+
+function appendRelationships(relationships, { declaration, assertions, size }, lookup) {
   const seen = new Set();
-  const relationships = [];
   for (let i = 0; i < size; i++) {
     const row = assertions[i];
-    const predicate = predicateValue(row?.predicate, types);
+    const predicate = predicateValue(row?.predicate, declaration.predicateTypes);
     const selectors = freeze({ evidence: row.evidence, source: row.source, target: row.target });
     const evidence = lookup(selectors.evidence);
     requireGraph(!seen.has(evidence.identity.bindingId), 'invalid-mapping');
@@ -133,11 +166,47 @@ export function createLocalGraph(view, { id, version, assertions, predicateTypes
     relationships.push(freeze({ type: 'relationship', declaration, selectors, source, target, evidence,
       predicate, occurrenceKey: empty }));
   }
+}
+
+export function createLocalGraph(view, input, { schemaVersion: requested,
+  maxDeclarations = 10_000, maxSchemaVersions = 10_000,
+  maxRelationships = 10_000, maxIdentityInspections = 10_000 } = {}) {
+  requireGraph(view.assurance === 'ordinary' && view.scope.selection.root.kind === 'fresh' &&
+    view.capabilities.includes('resolve') && view.capabilities.includes('graph-step'), 'unsupported');
+  const profiles = view.scope.selection.profiles;
+  requireGraph(profiles.valueSemantics === undefined || profiles.valueSemantics === profile, 'unsupported');
+  requireGraph(requested === undefined || (typeof requested === 'string' && requested.length), 'invalid-mapping');
+  const pinned = Object.hasOwn(profiles, 'schemaVersion') ? profiles.schemaVersion : undefined;
+  requireGraph(pinned === undefined || requested === undefined || pinned === requested, 'incompatible');
+  const schemaVersion = pinned ?? requested;
+  const plans = applicableDeclarations(input, schemaVersion, maxDeclarations, maxSchemaVersions);
+  let remaining = limit(maxRelationships);
+  limit(maxIdentityInspections);
+  const mappings = plans.map(plan => {
+    const mapping = prepareMapping(plan, remaining);
+    remaining -= mapping.size;
+    return mapping;
+  });
+  const declarations = freeze(mappings.map(m => m.declaration));
+  const types = freeze([...new Set(declarations.flatMap(d => d.predicateTypes))]);
+  const structural = declarations.some(d => d.mapping === 'local-identity-v1')
+    ? identityLookup(view, maxIdentityInspections) : undefined;
+  const canonical = address => bind(view, address);
+  const root = bind(view, '$');
+  const relationships = [];
+  for (const mapping of mappings) {
+    appendRelationships(relationships, mapping,
+      mapping.declaration.mapping === 'local-identity-v1' ? structural : canonical);
+  }
   const population = freeze(relationships.map(r => r.evidence.identity));
+  const single = declarations.length === 1 ? declarations[0] : undefined;
   function begin(operation, limits) {
-    return { scope: view.scope, root: view.location(root.binding), source: id, declaration, valueProfile: profile,
+    return { scope: view.scope, root: view.location(root.binding), source: single?.id ?? 'local-graph',
+      declarations, ...(single ? { declaration: single } : {}), predicateTypes: types,
+      ...(schemaVersion === undefined ? {} : { schemaVersion }), valueProfile: profile,
       evaluation: Symbol(operation), operations: freeze([operation]), status: 'completed',
-      complete: true, reasons: empty, population, limits: freeze({ maxRelationships, maxIdentityInspections, ...limits }) };
+      complete: true, reasons: empty, population,
+      limits: freeze({ maxDeclarations, maxSchemaVersions, maxRelationships, maxIdentityInspections, ...limits }) };
   }
 
   function enumerate({ maxResults = 10_000, maxExamined = 100_000, predicateType } = {}) {
@@ -250,7 +319,7 @@ export function queryRelationships(input, { equals, maxInputs = 10_000, maxResul
   const view = owner(input);
   requireGraph(view && input.type === 'relationshipSet');
   requireGraph(view.capabilities.includes('query'), 'unsupported');
-  const literal = predicateValue(equals, input.envelope.declaration.predicateTypes);
+  const literal = predicateValue(equals, input.envelope.predicateTypes);
   requireGraph(input.occurrences.length <= limit(maxInputs), 'exhausted');
   limit(maxResults);
   const root = view.namespace.root;

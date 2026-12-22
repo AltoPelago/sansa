@@ -44,7 +44,7 @@ The default mapping requires each address to identify exactly one binding at tha
 The mapping supplies the asserted predicate. The caller must change the
 declaration version when its meaning or mapping changes. Each evidence
 binding supplies one assertion under this declaration with an empty
-occurrence key. Reusing the evidence fails. Parallel assertions with different
+occurrence key. Reusing the evidence within that declaration fails. Parallel assertions with different
 evidence survive even when the source, predicate and target agree.
 
 Enumeration returns a Relationship Set in declaration order. One hop accepts
@@ -55,6 +55,38 @@ contributors, including repeated starts. Self-loops are admitted. The
 envelope records the original starts or evidence population, declaration,
 scope, evaluation and limits. Closing the view stops further operations.
 These in-process values retain live bindings and provide no export guarantee.
+
+## Optional schema constraints
+
+An unrestricted declaration works without a schema version. To restrict
+one, supply `schemaVersions` as a nonempty array of distinct nonempty strings.
+Versions compare exactly. The declaration's own `version`, namespace
+definition version and snapshot ID never supply a schema version.
+
+```js
+const graph = createLocalGraph(view, [
+  friends,
+  { ...contacts, schemaVersions: ['2'] },
+], { schemaVersion: '2' });
+```
+
+Here `friends` and `contacts` are local declarations. An application can
+also pin `selection.profiles.schemaVersion` when opening either kind of
+ordinary view. If both selections exist, they must agree (`incompatible`).
+A constrained declaration with a missing or unmatched version fails with
+`unsupported`. An invalid constraint fails with `invalid-mapping`. Construction
+checks the entire list for applicability before reading assertion arrays,
+even when the caller intends to supply no starts.
+
+Supply a single declaration or a nonempty ordered array. Each distinct local
+declaration object defines a separate interpretation for this graph. Repeating
+the same object is invalid. Two declarations may interpret one evidence binding.
+Enumeration and traversal scan declarations in request order and assertions
+in their declared order. A Path can cross declarations. Each Relationship
+retains its own declaration. Result envelopes carry the ordered `declarations`,
+the selected `schemaVersion` when present and the singular `declaration` only
+for a single declaration. Use `declarations` on general collection types.
+The raw traversal APIs retain their existing schema requirements.
 
 ## Typed predicates and Relationship Query
 
@@ -182,7 +214,10 @@ All three operations require a live owning view.
 ## Limits
 
 Construction resolves the mapping once, independently of requests. It
-admits at most 10,000 assertions by default (`maxRelationships`). Enumeration and traversal
+admits up to 10,000 declarations (`maxDeclarations`), 10,000 total schema
+version entries (`maxSchemaVersions`) and 10,000 total assertions
+(`maxRelationships`) by default. All declarations share the structural
+selector cache and identity inspection allowance. Enumeration and traversal
 operations default to 10,000 emitted occurrences (`maxResults`). One hop and expansion
 also permit 10,000 start occurrences (`maxStarts`) and 100,000 inspected
 prefix–relationship pairs (`maxExamined`), including misses. Supply finite
