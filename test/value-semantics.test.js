@@ -478,3 +478,15 @@ test('evaluates minimum structural and reference-form equality', () => {
   assert.equal(referenceKinds.ok, true);
   assert.equal(referenceKinds.value, false);
 });
+
+test('default ordering walks Unicode scalars through supplementary prefixes and lone surrogates', () => {
+  const values = ['', 'a', 'é', '\ud800', '\udfff', '\ue000', '𐀀', '𐀀a', '𐀀𐀀', '😀'];
+  for (const [i, a] of values.entries()) {
+    for (const [j, b] of values.entries()) {
+      const input = { left: { category: 'string', value: a }, right: { category: 'string', value: b } };
+      assert.equal(evaluateValueSemanticsOperation('equal', input).value, i === j);
+      assert.equal(evaluateValueSemanticsOperation('compare', input).relation,
+        i < j ? 'less' : i === j ? 'equal' : 'greater');
+    }
+  }
+});

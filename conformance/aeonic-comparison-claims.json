@@ -19,7 +19,7 @@
     "report": "results/aeonic-comparison-snapshot-0.1.json",
     "report_normalization": "cwd is recorded as .; other shared-runner fields are retained",
     "implementation_files_sha256": {
-      "src/index.js": "321e361421269e3d6bbf9316f6271aa0ccade4411b7fe48107033d6fd7e9c046",
+      "src/index.js": "b0262b608a07c8c945ef39752a583f00e075e277b7c9d3f2d94ac08f27b553b1",
       "src/aeonic-comparison.js": "4eb31b7f452b248c4ee189d99e880b73fe20c88ded2d77872f528a9331ae60db",
       "src/aeonic-exact-number.js": "aa81a848394e9bb1d55f8aa03d858e9376ea8783599a857683f3b26a93af7b13",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
@@ -65,6 +65,13 @@
       {
         "date": "2026-12-20",
         "scope": "Share Query scalar lookup with opt-in semantic result capture. Existing Aeonic engines and retained qualification reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "scope": "Compare Unicode code points without temporary scalar arrays in the shared default comparator. Existing Aeonic engines and retained reports are unchanged. No new qualification claim.",
         "files": [
           "src/index.js"
         ]

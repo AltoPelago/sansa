@@ -1,6 +1,6 @@
 // Trusted adapter for the experimental standalone CTS. No fixture or expected-output imports.
 import assert from 'node:assert/strict';
-import { createLocalGraph } from '@altopelago/sansa/graph';
+import { createLocalGraph, queryRelationships } from '@altopelago/sansa/graph';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 import { resolveValues, queryValues, selectedBindings, distinctBindings, countValues, sameBinding }
   from '@altopelago/sansa/semantic-values';
@@ -130,17 +130,22 @@ function projection(view, set, input, limits) {
     complete: [set, total, repeated, groups].every(item => item.envelope.complete) };
 }
 
+const graphDomains = new Map([
+  ['G0', ['string']], ['G0a', ['symbol']], ['G0b', ['toggle']], ['G0c', ['string', 'symbol']],
+]);
+
 export async function run(input) {
-  assert(['N0', 'V0', 'G0'].includes(input.case), 'Unsupported standalone claim ' + input.case);
+  const graphCase = graphDomains.has(input.case);
+  assert(graphCase || ['N0', 'V0'].includes(input.case), 'Unsupported standalone claim ' + input.case);
   const explicit = process.env.SANSA_LOCAL_EXPLICIT === '1';
   const transformLimits = explicit ? { maxInputs: 10_000, maxResults: 10_000 } : undefined;
   const capabilities = { N0: ['resolve'], V0: ['query'], G0: ['resolve', 'query', 'graph-step'] };
-  const prepared = snapshot(input.people, capabilities[input.case], input.predicates);
+  const prepared = snapshot(input.people, capabilities[graphCase ? 'G0' : input.case], input.predicates);
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert.equal(opened.ok, true, opened.code);
   const { view } = opened;
   try {
-    if (input.case === 'G0') return graphObservation(view, input, explicit, transformLimits);
+    if (graphCase) return graphObservation(view, input, explicit, transformLimits);
     if (input.case === 'N0') return input.limit ? enumerate(view, input) : await namespace(view, input);
     const set = read(queryValues(view, input.query));
     if (input.limit) return count(set, input);
@@ -152,11 +157,12 @@ export async function run(input) {
 
 function graphObservation(view, input, explicit, transformLimits) {
   const people = read(queryValues(view, 'from $.people.* select .'));
-  const starts = selectedBindings(people, input.starts, transformLimits);
+  const starts = input.case === 'G0c' ? undefined : selectedBindings(people, input.starts, transformLimits);
   const assertions = input.predicates.map((predicate, i) => ({
     source: '$.people[0]', target: '$.people[1]', predicate, evidence: '$.edges[' + i + ']',
   }));
-  const graph = createLocalGraph(view, { id: 'people', version: '1', assertions },
+  const graph = createLocalGraph(view, { id: 'people', version: input.case, assertions,
+    predicateTypes: graphDomains.get(input.case) },
     explicit ? { maxRelationships: 10_000 } : undefined);
   const budget = explicit ? { maxResults: 10_000, maxStarts: 10_000, maxExamined: 100_000 } : undefined;
   if (input.limit) {
@@ -172,7 +178,7 @@ function graphObservation(view, input, explicit, transformLimits) {
     }
   }
 
-  const all = graph.enumerate(explicit ? { maxResults: 10_000 } : undefined);
+  const all = graph.enumerate(explicit ? { maxResults: 10_000, maxExamined: 100_000 } : undefined);
   const relationships = all.occurrences.map(({ value }, i) => {
     assert(sameBinding(value.source, people.occurrences[0].value.candidate));
     assert(sameBinding(value.target, people.occurrences[1].value.candidate));
@@ -181,6 +187,23 @@ function graphObservation(view, input, explicit, transformLimits) {
     assert.equal(view.namespace.semanticType(value.evidence.binding), value.predicate.type);
     return value.predicate;
   });
+  if (input.case === 'G0c') {
+    if (!input.equals) return { relationships, complete: all.envelope.complete };
+    const request = { equals: input.equals, ...transformLimits };
+    const unrestricted = queryRelationships(all, request);
+    assert.equal(unrestricted.ok, false);
+    assert.deepEqual(Object.keys(unrestricted).sort(), ['error', 'ok']);
+    const subset = graph.enumerate({ predicateType: input.equals.type, ...(explicit ? { maxResults: 10_000, maxExamined: 100_000 } : {}) });
+    const matches = queryRelationships(subset, request);
+    assert(matches.ok && matches.value.envelope.complete && all.envelope.complete);
+    const narrowed = matches.value.occurrences.map(({ value, origins }) => {
+      assert.equal(value.candidate, value.selected);
+      const index = origins[0].source.ordinal;
+      assert.equal(all.occurrences[index].value, value.selected);
+      return index;
+    });
+    return { relationships, unrestricted: { error: unrestricted.error }, narrowed };
+  }
   const result = graph.oneHop(starts, budget);
   const paths = result.occurrences.map(({ value, origins }) => {
     const ordinal = origins[0].ordinal;
