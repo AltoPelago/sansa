@@ -256,6 +256,10 @@ export function deepestFirst(paths) {
 `extractPaths(result.value, { indices: [1, 3, 0] })` uses zero-based
 positions **after sorting**. Indices may repeat. Each selection keeps its
 original Path, Query input ordinal and traversal start origin.
+The extraction envelope keeps a frozen copy of explicit `indices`,
+including an empty selection. Omission selects every record. Path and
+Relationship Queries keep the preceding scope in `inputEnvelope` so that
+earlier filters, permutations and selections survive even a zero count.
 
 The result has two live collections. For each path in supplied order,
 visit its start, then each Step's Relationship and destination.

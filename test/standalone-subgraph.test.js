@@ -84,3 +84,41 @@ test('empty and populated subgraphs retain upstream gaps and live ownership', as
   assert.throws(() => countValues(empty.nodes), { code: 'unavailable' });
   assert.throws(() => queryRelationships(empty.relationships, { equals: predicate }), { code: 'unavailable' });
 });
+
+test('indexed extraction keeps a frozen selection through complete and empty counts', async t => {
+  const { paths } = await example(t);
+  const records = queryPaths(paths, ascending).value;
+  const scope = indices => countValues(subgraph(extractPaths(records, { indices })).relationships).envelope;
+  const selection = [1, 0, 1];
+  const saved = scope(selection);
+  selection[0] = 0;
+  assert.deepEqual(saved.indices, [1, 0, 1]);
+  assert(Object.isFrozen(saved.indices));
+  assert.notDeepEqual(scope([0]), scope([1]));
+  assert.deepEqual(scope([]).indices, []);
+  assert.equal(scope(undefined).indices, undefined);
+});
+
+test('later queries retain prior scope without advertising old options as current', async t => {
+  const { paths } = await example(t);
+  const filter = 'from paths where end.name == "Eve" order by depth select .';
+  const inputOrder = [3, 2, 1, 0];
+  const records = queryPaths(paths, filter, { inputOrder, maxResults: 6 }).value;
+  const selected = extractPaths(records, { indices: [] });
+  const again = queryPaths(selected, ascending).value;
+  assert.equal(again.envelope.inputEnvelope, selected.envelope);
+  assert.equal(again.envelope.indices, undefined);
+  assert.equal(again.envelope.inputOrder, undefined);
+  const graph = subgraph(selected);
+  const matches = queryRelationships(graph.relationships, { equals: predicate }).value;
+  const count = countValues(matches);
+  assert.equal(count.value, 0);
+  assert.equal(count.envelope.querySource, undefined);
+  assert.equal(count.envelope.inputOrder, undefined);
+  const prior = count.envelope.inputEnvelope;
+  assert.equal(prior, graph.envelope);
+  assert.equal(prior.querySource, filter);
+  assert.deepEqual(prior.inputOrder, inputOrder);
+  assert.deepEqual(prior.indices, []);
+  assert.equal(prior.queryLimits.maxResults, 6);
+});

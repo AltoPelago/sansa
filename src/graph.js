@@ -345,8 +345,8 @@ export function queryRelationships(input, { equals, maxInputs = 10_000, maxResul
     items.push(freeze({ value: freeze({ candidate, selected: candidate }), origins: freeze([origin]) }));
   }
   // A subgraph may have been projected from a reordered Path Query.
-  const { inputOrder, querySource, ...upstream } = input.envelope;
-  const envelope = { ...upstream, evaluation, query: RELATIONSHIP_QUERY, equals: literal,
+  const { inputOrder, querySource, indices, ...upstream } = input.envelope;
+  const envelope = { ...upstream, inputEnvelope: input.envelope, evaluation, query: RELATIONSHIP_QUERY, equals: literal,
     queryLimits: freeze({ maxInputs, maxResults }), inputEvaluation: input.envelope.evaluation,
     operations: freeze([...input.envelope.operations, 'relationshipQuery']) };
   return { ok: true, value: collection(view, 'relationshipResultSet', envelope, items) };
@@ -418,8 +418,8 @@ export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxR
     a.origins[0].ordinal - b.origins[0].ordinal);
   view.location(view.namespace.root);
   // Extracted paths can carry a permutation for an earlier, larger input.
-  const { inputOrder: previousOrder, ...upstream } = input.envelope;
-  const envelope = { ...upstream, evaluation, query: query.id, querySource: source,
+  const { inputOrder: previousOrder, indices, ...upstream } = input.envelope;
+  const envelope = { ...upstream, inputEnvelope: input.envelope, evaluation, query: query.id, querySource: source,
     inputEvaluation: input.envelope.evaluation, queryLimits: freeze({ maxInputs, maxResults }),
     ...(inputOrder === undefined ? {} : { inputOrder: freeze(order) }),
     operations: freeze([...input.envelope.operations, 'pathQuery']) };
@@ -432,10 +432,12 @@ export function extractPaths(input, { indices, maxInputs = 10_000, maxResults = 
   const size = indices === undefined ? input.occurrences.length : indices.length;
   // An index list can be larger than the input. Refuse before reading entries.
   if (size > maxResults) admit(maxResults, maxResults);
+  const selection = [];
   const items = [];
   for (let ordinal = 0; ordinal < size; ordinal++) {
     const index = indices === undefined ? ordinal : indices[ordinal];
     requireGraph(Number.isSafeInteger(index) && index >= 0 && index < input.occurrences.length);
+    if (indices !== undefined) selection.push(index);
     const item = input.occurrences[index];
     const queryOrigin = item.origins[0];
     const origin = freeze({ ...queryOrigin.source, queryOrigin });
@@ -443,6 +445,7 @@ export function extractPaths(input, { indices, maxInputs = 10_000, maxResults = 
   }
   if (indices !== undefined) view.location(view.namespace.root);
   return collection(view, 'pathSet', { ...input.envelope,
+    ...(indices === undefined ? {} : { indices: freeze(selection) }),
     extractionLimits: freeze({ maxInputs, maxResults }),
     operations: freeze([...input.envelope.operations, 'extractPaths']) }, items);
 }

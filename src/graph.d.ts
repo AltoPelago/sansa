@@ -172,6 +172,7 @@ export interface RelationshipRecord<B extends ViewBinding> {
 export interface RelationshipResultSet<B extends ViewBinding>
   extends Collection<'relationshipResultSet', RelationshipRecord<B>, Origin & { readonly contributors: readonly Origin[] }> {
   readonly envelope: RelationshipSet<B>['envelope'] & {
+    readonly inputEnvelope: RelationshipSet<B>['envelope'] | SubgraphEnvelope<B>
     readonly query: typeof RELATIONSHIP_QUERY
     readonly equals: GraphPredicate
     readonly inputEvaluation: symbol
@@ -198,6 +199,7 @@ export interface PathRecord<B extends ViewBinding> {
 
 export interface PathResultSet<B extends ViewBinding> extends Collection<'pathResultSet', PathRecord<B>> {
   readonly envelope: PathSet<B>['envelope'] & {
+    readonly inputEnvelope: PathSet<B>['envelope']
     readonly query: typeof PATH_QUERY | typeof PATH_ORDER_QUERY
     readonly querySource: string
     readonly inputEvaluation: symbol
@@ -207,7 +209,10 @@ export interface PathResultSet<B extends ViewBinding> extends Collection<'pathRe
 }
 
 export interface ExtractedPathSet<B extends ViewBinding> extends PathSet<B> {
-  readonly envelope: PathResultSet<B>['envelope'] & { readonly extractionLimits: Required<PathLimits> }
+  readonly envelope: PathResultSet<B>['envelope'] & {
+    readonly extractionLimits: Required<PathLimits>
+    readonly indices?: readonly number[]
+  }
   readonly occurrences: readonly {
     readonly value: Path<B>
     readonly origins: readonly [Origin & { readonly contributors: readonly Origin[], readonly queryOrigin: Origin }]
@@ -252,7 +257,7 @@ export interface SubgraphOrigin<B extends ViewBinding> extends Origin {
   readonly queryOrigin?: Origin
 }
 
-type SubgraphEnvelope<B extends ViewBinding> = PathSet<B>['envelope'] & {
+type SubgraphEnvelope<B extends ViewBinding> = (PathSet<B>['envelope'] | ExtractedPathSet<B>['envelope']) & {
   readonly subgraphLimits: Required<SubgraphLimits>
 }
 
