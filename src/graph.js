@@ -341,10 +341,12 @@ export function queryRelationships(input, { equals, maxInputs = 10_000, maxResul
     if (!result.ok) return { ok: false, error: 'incompatible-comparison' };
     if (!result.value) continue;
     admit(items.length, maxResults);
-    const origin = freeze({ evaluation, ordinal, source: item.origins[0] });
+    const origin = freeze({ evaluation, ordinal, source: item.origins[0], contributors: item.origins });
     items.push(freeze({ value: freeze({ candidate, selected: candidate }), origins: freeze([origin]) }));
   }
-  const envelope = { ...input.envelope, evaluation, query: RELATIONSHIP_QUERY, equals: literal,
+  // A subgraph may have been projected from a reordered Path Query.
+  const { inputOrder, querySource, indices, ...upstream } = input.envelope;
+  const envelope = { ...upstream, inputEnvelope: input.envelope, evaluation, query: RELATIONSHIP_QUERY, equals: literal,
     queryLimits: freeze({ maxInputs, maxResults }), inputEvaluation: input.envelope.evaluation,
     operations: freeze([...input.envelope.operations, 'relationshipQuery']) };
   return { ok: true, value: collection(view, 'relationshipResultSet', envelope, items) };
@@ -353,14 +355,17 @@ export function queryRelationships(input, { equals, maxInputs = 10_000, maxResul
 // A separately versioned subset of Graph Query. Only the outer Path clauses
 // are new. Query v1 parses and evaluates the member comparison at each end.
 export const PATH_QUERY = 'sansa.graph.path-end-equality.v1';
+export const PATH_ORDER_QUERY = 'sansa.graph.path-depth-order.v1';
 
-function compilePathFilter(source) {
+function compilePathQuery(source) {
   requireGraph(typeof source === 'string' && source.length <= 4096, 'unsupported');
+  const ordered = /^\s*from\s+paths\s+order\s+by\s+depth(?:\s+(asc|desc))?\s+select\s+\.\s*$/.exec(source);
+  if (ordered) return { id: PATH_ORDER_QUERY, descending: ordered[1] === 'desc' };
   const match = /^\s*from\s+paths\s+where\s+end\.([A-Za-z_][A-Za-z0-9_]*)\s*==\s*("(?:[^"\\\r\n]|\\.)*")\s+order\s+by\s+depth\s+select\s+\.\s*$/.exec(source);
   requireGraph(match, 'unsupported');
   const parsed = parseQuery('from ? where .' + match[1] + ' == ' + match[2] + ' select .');
   requireGraph(parsed.ok && parsed.query.where.ast.right?.kind === 'string', 'unsupported');
-  return parsed.query;
+  return { id: PATH_QUERY, filter: parsed.query, descending: false };
 }
 
 function pathInput(input, type, maxInputs, maxResults) {
@@ -375,7 +380,7 @@ function pathInput(input, type, maxInputs, maxResults) {
 export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxResults = 10_000 } = {}) {
   const view = pathInput(input, 'pathSet', maxInputs, maxResults);
   requireGraph(view.capabilities.includes('query'), 'unsupported');
-  const query = compilePathFilter(source);
+  const query = compilePathQuery(source);
   const size = input.occurrences.length;
   // A supplied permutation defines the Query input positions. Copy and
   // validate it before evaluating any endpoint, including on empty inputs.
@@ -396,38 +401,51 @@ export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxR
   for (let ordinal = 0; ordinal < size; ordinal++) {
     const item = input.occurrences[order[ordinal] ?? ordinal];
     const candidate = item.value;
-    const result = evaluateQuery(query, view.namespace, {
-      resolve: { contextualRoot: candidate.end.binding, maxBindings: 2 },
-      valueSemantics: input.envelope.valueProfile,
-    });
-    if (!result.ok) return { ok: false, errors: result.errors };
-    if (!result.results.length) continue;
+    if (query.filter) {
+      const result = evaluateQuery(query.filter, view.namespace, {
+        resolve: { contextualRoot: candidate.end.binding, maxBindings: 2 },
+        valueSemantics: input.envelope.valueProfile,
+      });
+      if (!result.ok) return { ok: false, errors: result.errors };
+      if (!result.results.length) continue;
+    }
     admit(items.length, maxResults);
     const origin = freeze({ evaluation, ordinal, source: item.origins[0] });
     items.push(freeze({ value: freeze({ candidate, selected: candidate }), origins: freeze([origin]) }));
   }
-  items.sort((a, b) => a.value.candidate.depth - b.value.candidate.depth ||
+  const direction = query.descending ? -1 : 1;
+  items.sort((a, b) => direction * (a.value.candidate.depth - b.value.candidate.depth) ||
     a.origins[0].ordinal - b.origins[0].ordinal);
   view.location(view.namespace.root);
   // Extracted paths can carry a permutation for an earlier, larger input.
-  const { inputOrder: previousOrder, ...upstream } = input.envelope;
-  const envelope = { ...upstream, evaluation, query: PATH_QUERY, querySource: source,
+  const { inputOrder: previousOrder, indices, ...upstream } = input.envelope;
+  const envelope = { ...upstream, inputEnvelope: input.envelope, evaluation, query: query.id, querySource: source,
     inputEvaluation: input.envelope.evaluation, queryLimits: freeze({ maxInputs, maxResults }),
     ...(inputOrder === undefined ? {} : { inputOrder: freeze(order) }),
     operations: freeze([...input.envelope.operations, 'pathQuery']) };
   return { ok: true, value: collection(view, 'pathResultSet', envelope, items) };
 }
 
-export function extractPaths(input, { maxInputs = 10_000, maxResults = 10_000 } = {}) {
+export function extractPaths(input, { indices, maxInputs = 10_000, maxResults = 10_000 } = {}) {
   const view = pathInput(input, 'pathResultSet', maxInputs, maxResults);
+  requireGraph(indices === undefined || Array.isArray(indices));
+  const size = indices === undefined ? input.occurrences.length : indices.length;
+  // An index list can be larger than the input. Refuse before reading entries.
+  if (size > maxResults) admit(maxResults, maxResults);
+  const selection = [];
   const items = [];
-  for (const item of input.occurrences) {
-    admit(items.length, maxResults);
+  for (let ordinal = 0; ordinal < size; ordinal++) {
+    const index = indices === undefined ? ordinal : indices[ordinal];
+    requireGraph(Number.isSafeInteger(index) && index >= 0 && index < input.occurrences.length);
+    if (indices !== undefined) selection.push(index);
+    const item = input.occurrences[index];
     const queryOrigin = item.origins[0];
     const origin = freeze({ ...queryOrigin.source, queryOrigin });
     items.push(freeze({ value: item.value.selected, origins: freeze([origin]) }));
   }
+  if (indices !== undefined) view.location(view.namespace.root);
   return collection(view, 'pathSet', { ...input.envelope,
+    ...(indices === undefined ? {} : { indices: freeze(selection) }),
     extractionLimits: freeze({ maxInputs, maxResults }),
     operations: freeze([...input.envelope.operations, 'extractPaths']) }, items);
 }
@@ -444,4 +462,46 @@ export function endpoints(input, { maxInputs = 10_000, maxResults = 10_000 } = {
   return collection(view, 'bindingSet', { ...input.envelope,
     endpointLimits: freeze({ maxInputs, maxResults }),
     operations: freeze([...input.envelope.operations, 'endpoints']) }, items);
+}
+
+export function subgraph(input, { maxInputs = 10_000, maxResults = 10_000,
+  maxContributors = 210_000 } = {}) {
+  const view = pathInput(input, 'pathSet', maxInputs, maxResults);
+  limit(maxContributors);
+  const nodes = new Map();
+  const relationships = new Map();
+  let contributions = 0;
+
+  function visit(groups, key, value, item, pathOrdinal, position) {
+    requireGraph(contributions < maxContributors, 'exhausted');
+    contributions++;
+    let member = groups.get(key);
+    if (!member) {
+      admit(nodes.size + relationships.size, maxResults);
+      member = { value, origins: [] };
+      groups.set(key, member);
+    }
+    const source = item.origins[0];
+    member.origins.push(freeze({ ...source, source, path: item.value, pathOrdinal, position }));
+  }
+
+  for (const [ordinal, item] of input.occurrences.entries()) {
+    const { start, steps } = item.value;
+    visit(nodes, start.identity.bindingId, start, item, ordinal, 0);
+    for (const [index, step] of steps.entries()) {
+      // Compilation allocates one Relationship per declaration and evidence
+      // binding. Every Step in this Path Set references that exact object.
+      visit(relationships, step.relationship, step.relationship, item, ordinal, index + 1);
+      visit(nodes, step.end.identity.bindingId, step.end, item, ordinal, index + 1);
+    }
+  }
+  const envelope = freeze({ ...input.envelope,
+    operations: freeze([...input.envelope.operations, 'subgraph']),
+    subgraphLimits: freeze({ maxInputs, maxResults, maxContributors }) });
+  function members(type, groups) {
+    return collection(view, type, envelope, Array.from(groups.values(), ({ value, origins }) =>
+      freeze({ value, origins: freeze(origins) })));
+  }
+  return freeze({ type: 'subgraph', envelope, nodes: members('bindingSet', nodes),
+    relationships: members('relationshipSet', relationships) });
 }

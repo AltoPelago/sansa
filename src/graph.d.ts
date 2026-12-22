@@ -170,8 +170,9 @@ export interface RelationshipRecord<B extends ViewBinding> {
 }
 
 export interface RelationshipResultSet<B extends ViewBinding>
-  extends Collection<'relationshipResultSet', RelationshipRecord<B>> {
+  extends Collection<'relationshipResultSet', RelationshipRecord<B>, Origin & { readonly contributors: readonly Origin[] }> {
   readonly envelope: RelationshipSet<B>['envelope'] & {
+    readonly inputEnvelope: RelationshipSet<B>['envelope'] | SubgraphEnvelope<B>
     readonly query: typeof RELATIONSHIP_QUERY
     readonly equals: GraphPredicate
     readonly inputEvaluation: symbol
@@ -183,6 +184,7 @@ export declare function queryRelationships<B extends ViewBinding>(
   input: RelationshipSet<B>, request: { equals: GraphPredicate, maxInputs?: number, maxResults?: number }
 ): { ok: true, value: RelationshipResultSet<B> } | { ok: false, error: 'incompatible-comparison' }
 
+export declare const PATH_ORDER_QUERY: 'sansa.graph.path-depth-order.v1'
 export declare const PATH_QUERY: 'sansa.graph.path-end-equality.v1'
 
 export interface PathLimits {
@@ -197,7 +199,8 @@ export interface PathRecord<B extends ViewBinding> {
 
 export interface PathResultSet<B extends ViewBinding> extends Collection<'pathResultSet', PathRecord<B>> {
   readonly envelope: PathSet<B>['envelope'] & {
-    readonly query: typeof PATH_QUERY
+    readonly inputEnvelope: PathSet<B>['envelope']
+    readonly query: typeof PATH_QUERY | typeof PATH_ORDER_QUERY
     readonly querySource: string
     readonly inputEvaluation: symbol
     readonly inputOrder?: readonly number[]
@@ -206,7 +209,10 @@ export interface PathResultSet<B extends ViewBinding> extends Collection<'pathRe
 }
 
 export interface ExtractedPathSet<B extends ViewBinding> extends PathSet<B> {
-  readonly envelope: PathResultSet<B>['envelope'] & { readonly extractionLimits: Required<PathLimits> }
+  readonly envelope: PathResultSet<B>['envelope'] & {
+    readonly extractionLimits: Required<PathLimits>
+    readonly indices?: readonly number[]
+  }
   readonly occurrences: readonly {
     readonly value: Path<B>
     readonly origins: readonly [Origin & { readonly contributors: readonly Origin[], readonly queryOrigin: Origin }]
@@ -219,7 +225,7 @@ export declare function queryPaths<B extends ViewBinding>(
   | { ok: false, errors: readonly import('./index.js').SansaQueryEvaluateDiagnostic[] }
 
 export declare function extractPaths<B extends ViewBinding>(
-  input: PathResultSet<B>, options?: PathLimits
+  input: PathResultSet<B>, options?: PathLimits & { readonly indices?: readonly number[] }
 ): ExtractedPathSet<B>
 
 export interface EndpointSet<B extends ViewBinding> extends BindingSet<B> {
@@ -237,3 +243,33 @@ export interface EndpointSet<B extends ViewBinding> extends BindingSet<B> {
 export declare function endpoints<B extends ViewBinding>(
   input: PathSet<B>, options?: PathLimits
 ): EndpointSet<B>
+
+export interface SubgraphLimits extends PathLimits {
+  readonly maxContributors?: number
+}
+
+export interface SubgraphOrigin<B extends ViewBinding> extends Origin {
+  readonly source: Origin
+  readonly path: Path<B>
+  readonly pathOrdinal: number
+  readonly position: number
+  readonly contributors: readonly Origin[]
+  readonly queryOrigin?: Origin
+}
+
+type SubgraphEnvelope<B extends ViewBinding> = (PathSet<B>['envelope'] | ExtractedPathSet<B>['envelope']) & {
+  readonly subgraphLimits: Required<SubgraphLimits>
+}
+
+export interface Subgraph<B extends ViewBinding> {
+  readonly type: 'subgraph'
+  readonly envelope: SubgraphEnvelope<B>
+  readonly nodes: BindingSet<B, SubgraphOrigin<B>> & { readonly envelope: SubgraphEnvelope<B> }
+  readonly relationships: Collection<'relationshipSet', Relationship<B>, SubgraphOrigin<B>> & {
+    readonly envelope: SubgraphEnvelope<B>
+  }
+}
+
+export declare function subgraph<B extends ViewBinding>(
+  input: PathSet<B>, options?: SubgraphLimits
+): Subgraph<B>
