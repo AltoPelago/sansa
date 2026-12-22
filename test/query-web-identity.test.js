@@ -45,15 +45,15 @@ for (const limit of [-1, 0.5, null, Number.MAX_SAFE_INTEGER + 1]) {
   });
 }
 
-test('workbench native identity projection keeps NodeHead/binding IDs distinct', async t => {
+test('workbench native identity projection keeps node and direct child IDs distinct', async t => {
   if (!await available(t)) return;
-  const input = "view\\v\\:node=<tag\\h\\:node(\\text\\:string=\"hello\")>";
-  const result = await aeon("from $.\\v\\.\\h\\ select .\\text\\", {source: input});
+  const input = "<view\\v\\:node(\\text\\:string=\"hello\")>";
+  const result = await aeon("from $.\\v\\ select .\\text\\", {source: input});
   assert.equal(result.ok, true, JSON.stringify(result.errors));
-  assert.equal(result.text, '$.view[0][0] = "hello"');
-  assert.equal(result.results[0].binding.representationKind, 'NodeHead');
-  assert.equal(result.results[0].binding.identity, 'h');
-  const miss = await aeon("from $.\\h\\ select .", {source: input});
+  assert.equal(result.text, '$.view[0] = "hello"');
+  assert.equal(result.results[0].binding.representationKind, 'NodeLiteral');
+  assert.equal(result.results[0].binding.identity, 'v');
+  const miss = await aeon("from $.\\text\\ select .", {source: input});
   assert.equal(miss.ok, true, JSON.stringify(miss.errors));
   assert.equal(miss.count, 0);
 });

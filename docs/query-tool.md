@@ -40,8 +40,8 @@ and scalar values through `value` or `scalar`.
 `.telex.aes` fixtures are parsed and validated with an optional AEON AES
 runtime, then adapted directly from the complete portable event stream. The
 adapter preserves record order, flat attribute spaces, structural occurrence
-identity, datatype components, and the published 0.15.0 adapter’s `NodeLiteral` → `NodeHead` →
-content hierarchy. Partial streams are rejected because this tool has no
+identity, datatype components and intrinsic node tags. With AEON 0.21.0,
+`<page("hello")>` has its tag on `$.page` and its child at `$.page[0]`. Partial streams are rejected because this tool has no
 external namespace state with which to complete them.
 
 `.film.aes` fixtures are decoded from bytes by the same optional AES runtime
@@ -65,6 +65,16 @@ AEON TypeScript build path.
 Telex fixture support follows the same optional-integration model. Install
 `@altopelago/aeon-aes`, set `SANSA_AEON_AES_MODULE`, or use the sibling AES
 TypeScript build in the aeon-family development workspace.
+
+To reproduce the Node 24 integration checks from a SANSA checkout, install
+the isolated providers after the normal development dependencies. The script
+checks the inventory fixture against Core output and requires zero skipped tests.
+
+```bash
+npm ci --ignore-scripts
+npm ci --prefix .github/aeon-integration --ignore-scripts
+bash .github/aeon-integration/test.sh
+```
 
 The CLI can also mount JSON params at `$.<"params">` using `--params` or
 `--params-file`. Params may be supplied as a full fixture binding with
@@ -136,6 +146,12 @@ local-space editor mounted at `$.<"params">`, a Normal/Validation policy toggle,
 a Transform extension toggle, a value-semantics profile selector, optional
 budget limit inputs, plus Telex and JSON fixture modes for testing portable and
 host-shaped resolver input directly.
+
+When the Mutate workbench writes AEON, a named node uses its tag as the
+member name. Creating `$.types.badge` with `:node, <badge("new")>` produces
+`<badge:node("new")>` inside `types`. A structured request can omit the tag
+to use the member name. The workbench rejects a conflicting tag during
+target validation, before applying any operation. Indexed siblings can repeat tags.
 
 In text mode, failed parses and evaluations render compact diagnostic lines
 with phase and candidate context when available. JSON mode exposes the full

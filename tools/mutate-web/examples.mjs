@@ -430,11 +430,11 @@ export const mutateExamples = [
           parent: '$.types',
           name: 'badgeWorkbench',
           datatype: 'node',
-          value: { tag: 'badge', children: ['new', 3] },
+          value: { tag: 'badgeWorkbench', children: ['new', 3] },
         },
       },
       instruction: {
-        request: 'create $.types.badgeWorkbench with :node, <badge("new", 3)>',
+        request: 'create $.types.badgeWorkbench with :node, <badgeWorkbench("new", 3)>',
       },
     },
   },

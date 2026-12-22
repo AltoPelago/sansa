@@ -1,0 +1,8 @@
+{
+  "name": "sansa-aeon-integration",
+  "private": true,
+  "dependencies": {
+    "@altopelago/aeon-aes": "0.21.0",
+    "@altopelago/aeon-core": "0.21.0"
+  }
+}

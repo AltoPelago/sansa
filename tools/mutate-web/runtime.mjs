@@ -111,7 +111,7 @@ export async function runMutationForWorkbench({
     };
   }
 
-  const targetResult = enforceTargetSurfaceForWorkbench(planResult.plan, targetProfile.id);
+  const targetResult = enforceTargetSurfaceForWorkbench(planResult.plan, targetProfile.id, normalizedSourceKind);
   if (!targetResult.ok) {
     return {
       ok: false,
@@ -230,8 +230,29 @@ export function enforceMutationPolicyForWorkbench(plan, namespace, policySource)
   return { ok: true, diagnostics: [] };
 }
 
-function enforceTargetSurfaceForWorkbench(plan, targetFormat) {
-  return validateMutationPlanTarget(plan, targetFormat ?? 'aeon');
+function enforceTargetSurfaceForWorkbench(plan, targetFormat, sourceKind) {
+  const result = validateMutationPlanTarget(plan, targetFormat);
+  if (!result.ok || sourceKind !== 'aeon') return result;
+
+  // Named AEON nodes use their tag as their key. Check the whole plan
+  // before invoking any write hook, including for atomic batches.
+  for (const [operationIndex, operation] of plan.operations.entries()) {
+    if (operation.op !== 'create' && operation.op !== 'replace') continue;
+    if (representationKindFromHints(operation) !== 'node') continue;
+    const name = operation.op === 'create' ? operation.name : operation.target.binding.name;
+    const tag = operation.value?.tag;
+    if (name !== undefined && tag !== undefined && name !== tag) {
+      return { ok: false, errors: [{
+        code: 'SANSA_MUTATE_TARGET_UNSUPPORTED_VALUE',
+        message: 'A named node tag must match its member name',
+        phase: 'target',
+        operationIndex,
+        targetFormat,
+        valuePath: `operations[${operationIndex}].value.tag`,
+      }] };
+    }
+  }
+  return result;
 }
 
 function describeMutationTargetProfile(targetFormat) {
@@ -1075,7 +1096,7 @@ function assignNodeBinding(binding, value, hints, address) {
     : { children: Array.isArray(value) ? value : [] };
   binding.semanticType = hints.datatype ?? 'node';
   binding.representationKind = 'node';
-  binding.nodeTag = validNodeTag(node.tag) ? node.tag : 'node';
+  binding.nodeTag = node.tag ?? binding.name ?? 'node';
   const children = Array.isArray(node.children) ? node.children : [];
   binding.children = children.map((entry, childIndex) => bindingFromJsonValue(entry, {
     index: childIndex,
@@ -1108,6 +1129,7 @@ function replaceBindingContents(target, replacement) {
     parent: target.parent,
     handle: target[HANDLE_PROPERTY],
     attributeSpace: target.attributeSpace,
+    structuralId: target.structuralId,
   };
   for (const key of Object.keys(target)) delete target[key];
   Object.assign(target, replacement, {
@@ -1116,6 +1138,7 @@ function replaceBindingContents(target, replacement) {
     address: preserved.address,
     parent: preserved.parent,
     attributeSpace: replacement.attributeSpace ?? preserved.attributeSpace,
+    structuralId: preserved.structuralId,
   });
   Object.defineProperty(target, HANDLE_PROPERTY, {
     value: preserved.handle,
@@ -1313,21 +1336,27 @@ function renderBindingTree(root) {
   return (root.children ?? []).flatMap((child) => renderNamedBinding(child, 0)).join('\n');
 }
 
+function renderIdentity(binding) {
+  return binding.structuralId == null ? '' : `\\${binding.structuralId}\\`;
+}
+
 function renderNamedBinding(binding, depth) {
   const indent = '  '.repeat(depth);
+  if (binding.representationKind === 'node') return renderNode(binding, depth);
   const label = binding.name === undefined ? renderAnonymousPrefix(binding) : renderBindingName(binding.name);
   const datatype = renderDatatype(binding);
-  const head = `${indent}${label}${renderInlineAttributes(binding)}:${datatype} = `;
+  const head = `${indent}${label}${renderIdentity(binding)}${renderInlineAttributes(binding)}:${datatype} = `;
   return renderBindingAssignment(binding, depth, head);
 }
 
 function renderAnonymousBinding(binding, depth) {
+  if (binding.representationKind === 'node') return renderNode(binding, depth);
   const indent = '  '.repeat(depth);
-  const datatype = renderDatatype(binding);
-  const attributes = renderInlineAttributes(binding);
-  const head = attributes
-    ? `${indent}${attributes}:${datatype} = `
-    : `${indent}`;
+  // An identity needs an assignment, but it must not force a JS-derived
+  // datatype on a reference or an untyped container.
+  const metadata = renderIdentity(binding) + renderInlineAttributes(binding);
+  const type = binding.semanticType == null ? '' : `:${binding.semanticType}`;
+  const head = metadata ? `${indent}${metadata}${type} = ` : indent;
   return renderBindingAssignment(binding, depth, head);
 }
 
@@ -1359,19 +1388,22 @@ function renderContainerAssignment(binding, depth, head) {
       `${indent})`,
     ];
   }
-  if (kind === 'node') {
-    const tag = validNodeTag(binding.nodeTag) ? binding.nodeTag : 'node';
-    if ((binding.children ?? []).length === 0) return [`${head}<${tag}>`];
-    return [
-      `${head}<${tag}(`,
-      ...(binding.children ?? []).flatMap((child) => renderAnonymousBinding(child, depth + 1)),
-      `${indent})>`,
-    ];
-  }
   return [
     `${head}{`,
     ...(binding.children ?? []).flatMap((child) => renderNamedBinding(child, depth + 1)),
     `${indent}}`,
+  ];
+}
+
+function renderNode(binding, depth) {
+  const indent = '  '.repeat(depth);
+  const tag = renderBindingName(binding.nodeTag ?? binding.name ?? 'node');
+  const head = `${indent}<${tag}${renderIdentity(binding)}${renderInlineAttributes(binding)}:${binding.semanticType ?? 'node'}`;
+  if (!binding.children?.length) return [`${head}>`];
+  return [
+    `${head}(`,
+    ...binding.children.flatMap((child) => renderAnonymousBinding(child, depth + 1)),
+    `${indent})>`,
   ];
 }
 
@@ -1399,7 +1431,7 @@ function validNodeTag(value) {
 }
 
 function renderAttributeBinding(binding) {
-  return `${renderBindingName(binding.name)}:${renderDatatype(binding)} = ${renderScalarValue(binding)}`;
+  return `${renderBindingName(binding.name)}${renderIdentity(binding)}:${renderDatatype(binding)} = ${renderScalarValue(binding)}`;
 }
 
 function renderScalarValue(binding) {

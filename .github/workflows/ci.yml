@@ -82,6 +82,13 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Test optional AEON 0.21.0 integrations
+        if: matrix.node-version == 24
+        shell: bash
+        run: |
+          npm ci --prefix .github/aeon-integration --ignore-scripts --no-audit --no-fund
+          bash .github/aeon-integration/test.sh
+
       - name: CTS claim validation
         run: npm run validate:cts-claims
 
