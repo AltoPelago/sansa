@@ -69,7 +69,7 @@ async function entries(local, prepared, input, explicit) {
       paths: paths.occurrences.map(p => evidence(p.value)),
       ends: ends.occurrences.map(e => e.value.canonicalAddress),
       complete: [paths, hits, selected, ends].every(set => set.envelope.complete),
-      empty: { type: empty.type, count: countValues(empty).value, complete: empty.envelope.complete },
+      empty: { type: empty.type, count: countValues(empty, limits).value, complete: empty.envelope.complete },
     } };
   }
   try {
