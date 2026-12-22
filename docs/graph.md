@@ -133,6 +133,42 @@ applies to the current prefix including its starting binding. The default
 without returning a partial set. Even depth one applies this policy.
 Use `oneHop` to include self-edges.
 
+## Path Query and endpoints
+
+Use a live Path Set from a view with Query capability.
+
+```js
+import { queryPaths, extractPaths, endpoints } from '@altopelago/sansa/graph';
+
+function matchingEnds(paths) {
+  const result = queryPaths(paths,
+    'from paths where end.name == "Carol" order by depth select .');
+  if (!result.ok) return result;
+  return { ok: true, value: endpoints(extractPaths(result.value)) };
+}
+```
+
+`PATH_QUERY` identifies this single clause pattern. Supply one ASCII identifier
+after `end.` and a double-quoted string literal. The adapter accepts at most
+4,096 UTF-16 code units. Unsupported syntax throws `unsupported` even for an
+empty input. Ordinary Query evaluates the comparison at each endpoint under
+the input value profile. An evaluation error returns Query errors without
+partial records. Bare `depth` orders by hop count. A field called `end.depth`
+belongs to the dataset.
+
+An optional `inputOrder` supplies a full permutation of zero-based occurrence
+indices. Each Query defaults to its immediate input order, even if an
+earlier Query specified a permutation. Ties preserve this input order. Each Result Record retains the
+original Path as both candidate and selection. Its origin ordinal identifies
+the position in the supplied order. `extractPaths` keeps that origin alongside
+the start lineage. `endpoints` yields one binding per Path in order, including
+repeated endpoints. Each endpoint origin retains its original Path in
+`path`, including the ordered steps. Apply `distinctBindings` explicitly to consolidate them.
+
+Each operation independently accepts `maxInputs` and `maxResults`, both
+defaulting to 10,000 occurrences. A failed limit throws `exhausted`.
+All three operations require a live owning view.
+
 ## Limits
 
 Construction resolves the mapping once, independently of requests. It
@@ -166,5 +202,5 @@ For the example, two emitted prefixes require three retained Step references
 and four examined prefix–relationship pairs.
 
 See [standalone qualification](../conformance/standalone.md) for the exact
-scope. General Graph Query, Graph Transform, additional types, reverse traversal,
+scope. Additional Graph Query and Transform operations, additional types, reverse traversal,
 exact hop sequences and cross-view retention remain outside this slice.

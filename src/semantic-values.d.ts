@@ -22,9 +22,9 @@ export interface Origin {
   readonly source?: Origin
 }
 
-export interface Occurrence<T> {
+export interface Occurrence<T, O extends Origin = Origin> {
   readonly value: T
-  readonly origins: readonly Origin[]
+  readonly origins: readonly O[]
 }
 
 export interface Coverage {
@@ -39,18 +39,19 @@ export interface EvaluationEnvelope extends Coverage {
   readonly context?: BindingLocation
   readonly source: string
   readonly evaluation: symbol
-  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop' | 'expand' | 'relationshipQuery')[]
+  readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop' | 'expand' | 'relationshipQuery'
+    | 'pathQuery' | 'extractPaths' | 'endpoints')[]
   readonly reasons: readonly string[]
   readonly valueProfile?: string
 }
 
-export interface Collection<K extends string, T> {
+export interface Collection<K extends string, T, O extends Origin = Origin> {
   readonly type: K
   readonly envelope: EvaluationEnvelope
-  readonly occurrences: readonly Occurrence<T>[]
+  readonly occurrences: readonly Occurrence<T, O>[]
 }
 
-export type BindingSet<B extends ViewBinding> = Collection<'bindingSet', BindingValue<B>>
+export type BindingSet<B extends ViewBinding, O extends Origin = Origin> = Collection<'bindingSet', BindingValue<B>, O>
 export type ResultSet<B extends ViewBinding> = Collection<'resultSet', ResultRecord<B>>
 
 export interface ResultRecord<B extends ViewBinding> {
@@ -80,13 +81,13 @@ export declare function selectedBindings<B extends ViewBinding>(
   input: ResultSet<B>, indices: readonly number[], limits?: { maxInputs: number, maxResults: number }
 ): BindingSet<B>
 
-export declare function distinctBindings<B extends ViewBinding>(
-  input: BindingSet<B>, limits?: { maxInputs: number, maxResults: number }
-): BindingSet<B>
+export declare function distinctBindings<B extends ViewBinding, O extends Origin = Origin>(
+  input: BindingSet<B, O>, limits?: { maxInputs: number, maxResults: number }
+): BindingSet<B, O>
 
 export declare function countValues<B extends ViewBinding>(
   input: BindingSet<B> | ResultSet<B> | import('./graph.js').RelationshipSet<B> | import('./graph.js').PathSet<B>
-    | import('./graph.js').RelationshipResultSet<B>,
+    | import('./graph.js').RelationshipResultSet<B> | import('./graph.js').PathResultSet<B>,
   limits?: { maxInputs: number }
 ): { readonly type: 'count', readonly value: number, readonly envelope: EvaluationEnvelope }
 
@@ -136,3 +137,8 @@ export declare function materializeResults<B extends ViewBinding>(
     authorize: (action: CaptureAction, envelope: EvaluationEnvelope) => boolean
   }
 ): ManagedResults
+
+// Detached value-only copy of a Query result from openLocalView.
+export declare function detachLocalValues<B extends ViewBinding>(
+  input: ResultSet<B>, options?: { maxUnits?: number }
+): CapturedResults & { readonly mode: 'values' }
