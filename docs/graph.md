@@ -157,11 +157,13 @@ partial records. Bare `depth` orders by hop count. A field called `end.depth`
 belongs to the dataset.
 
 An optional `inputOrder` supplies a full permutation of zero-based occurrence
-indices. Ties preserve this input order. Each Result Record retains the
+indices. Each Query defaults to its immediate input order, even if an
+earlier Query specified a permutation. Ties preserve this input order. Each Result Record retains the
 original Path as both candidate and selection. Its origin ordinal identifies
 the position in the supplied order. `extractPaths` keeps that origin alongside
 the start lineage. `endpoints` yields one binding per Path in order, including
-repeated endpoints. Apply `distinctBindings` explicitly to consolidate them.
+repeated endpoints. Each endpoint origin retains its original Path in
+`path`, including the ordered steps. Apply `distinctBindings` explicitly to consolidate them.
 
 Each operation independently accepts `maxInputs` and `maxResults`, both
 defaulting to 10,000 occurrences. A failed limit throws `exhausted`.

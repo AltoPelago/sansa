@@ -334,7 +334,9 @@ export function queryPaths(input, source, { inputOrder, maxInputs = 10_000, maxR
   items.sort((a, b) => a.value.candidate.depth - b.value.candidate.depth ||
     a.origins[0].ordinal - b.origins[0].ordinal);
   view.location(view.namespace.root);
-  const envelope = { ...input.envelope, evaluation, query: PATH_QUERY, querySource: source,
+  // Extracted paths can carry a permutation for an earlier, larger input.
+  const { inputOrder: previousOrder, ...upstream } = input.envelope;
+  const envelope = { ...upstream, evaluation, query: PATH_QUERY, querySource: source,
     inputEvaluation: input.envelope.evaluation, queryLimits: freeze({ maxInputs, maxResults }),
     ...(inputOrder === undefined ? {} : { inputOrder: freeze(order) }),
     operations: freeze([...input.envelope.operations, 'pathQuery']) };
@@ -360,7 +362,9 @@ export function endpoints(input, { maxInputs = 10_000, maxResults = 10_000 } = {
   const items = [];
   for (const item of input.occurrences) {
     admit(items.length, maxResults);
-    items.push(freeze({ value: item.value.end, origins: item.origins }));
+    // Several paths from the same start can end at the same binding.
+    const origin = freeze({ ...item.origins[0], source: item.origins[0], path: item.value });
+    items.push(freeze({ value: item.value.end, origins: freeze([origin]) }));
   }
   return collection(view, 'bindingSet', { ...input.envelope,
     endpointLimits: freeze({ maxInputs, maxResults }),

@@ -113,3 +113,41 @@ test('detached local names survive close without carrying a binding or a replay 
   assert(result);
   assert.throws(() => detachLocalValues(result), { code: 'unsupported' });
 });
+
+test('each Query describes its own input order after filtering and extraction', async t => {
+  const { paths } = await fixture(t);
+  for (const literal of ['1', '2', 'missing']) {
+    const filter = source.replace('name', 'depth').replace('Carol', literal);
+    const first = queryPaths(paths, filter, { inputOrder: [2, 1, 0] }).value;
+    const input = extractPaths(first);
+    const implicit = queryPaths(input, source).value;
+    assert.equal(implicit.envelope.inputEvaluation, first.envelope.evaluation);
+    assert(!Object.hasOwn(implicit.envelope, 'inputOrder'));
+    const order = input.occurrences.map((_, i) => i).reverse();
+    const explicit = queryPaths(input, source, { inputOrder: order }).value;
+    assert.deepEqual(explicit.envelope.inputOrder, order);
+    for (const result of [implicit, explicit]) {
+      for (const { value, origins: [origin] } of result.occurrences) {
+        const index = result.envelope.inputOrder?.[origin.ordinal] ?? origin.ordinal;
+        assert.equal(value.candidate, input.occurrences[index].value);
+        assert.equal(origin.source.queryOrigin, first.occurrences[index].origins[0]);
+      }
+    }
+  }
+});
+
+test('distinct endpoints retain the original paths from the same start', async t => {
+  const { paths } = await fixture(t);
+  const selected = extractPaths(queryPaths(paths, source).value);
+  for (const input of [paths, selected]) {
+    const ends = distinctBindings(endpoints(input));
+    const group = ends.occurrences.find(o => o.value.binding.name === 'c');
+    assert.deepEqual(group.origins.map(o => o.path?.depth), [1, 2]);
+    for (const [i, origin] of group.origins.entries()) {
+      assert.equal(origin.path, paths.occurrences[i + 1].value);
+      assert.equal(origin.source, input.occurrences[i + 1].origins[0]);
+      assert.equal(origin.ordinal, 0);
+      assert(Object.isFrozen(origin));
+    }
+  }
+});

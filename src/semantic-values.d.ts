@@ -22,9 +22,9 @@ export interface Origin {
   readonly source?: Origin
 }
 
-export interface Occurrence<T> {
+export interface Occurrence<T, O extends Origin = Origin> {
   readonly value: T
-  readonly origins: readonly Origin[]
+  readonly origins: readonly O[]
 }
 
 export interface Coverage {
@@ -45,13 +45,13 @@ export interface EvaluationEnvelope extends Coverage {
   readonly valueProfile?: string
 }
 
-export interface Collection<K extends string, T> {
+export interface Collection<K extends string, T, O extends Origin = Origin> {
   readonly type: K
   readonly envelope: EvaluationEnvelope
-  readonly occurrences: readonly Occurrence<T>[]
+  readonly occurrences: readonly Occurrence<T, O>[]
 }
 
-export type BindingSet<B extends ViewBinding> = Collection<'bindingSet', BindingValue<B>>
+export type BindingSet<B extends ViewBinding, O extends Origin = Origin> = Collection<'bindingSet', BindingValue<B>, O>
 export type ResultSet<B extends ViewBinding> = Collection<'resultSet', ResultRecord<B>>
 
 export interface ResultRecord<B extends ViewBinding> {
@@ -81,9 +81,9 @@ export declare function selectedBindings<B extends ViewBinding>(
   input: ResultSet<B>, indices: readonly number[], limits?: { maxInputs: number, maxResults: number }
 ): BindingSet<B>
 
-export declare function distinctBindings<B extends ViewBinding>(
-  input: BindingSet<B>, limits?: { maxInputs: number, maxResults: number }
-): BindingSet<B>
+export declare function distinctBindings<B extends ViewBinding, O extends Origin = Origin>(
+  input: BindingSet<B, O>, limits?: { maxInputs: number, maxResults: number }
+): BindingSet<B, O>
 
 export declare function countValues<B extends ViewBinding>(
   input: BindingSet<B> | ResultSet<B> | import('./graph.js').RelationshipSet<B> | import('./graph.js').PathSet<B>

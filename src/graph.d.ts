@@ -189,6 +189,18 @@ export declare function extractPaths<B extends ViewBinding>(
   input: PathResultSet<B>, options?: PathLimits
 ): ExtractedPathSet<B>
 
+export interface EndpointSet<B extends ViewBinding> extends BindingSet<B> {
+  readonly occurrences: readonly {
+    readonly value: BindingValue<B>
+    readonly origins: readonly [Origin & {
+      readonly source: Origin
+      readonly path: Path<B>
+      readonly contributors: readonly Origin[]
+      readonly queryOrigin?: Origin
+    }]
+  }[]
+}
+
 export declare function endpoints<B extends ViewBinding>(
   input: PathSet<B>, options?: PathLimits
-): BindingSet<B>
+): EndpointSet<B>
