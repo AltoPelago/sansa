@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`3d49186605ff033144fd78eb0a8a6109f4053ca9` and roadmap
+`7ca2e609791e195dbf8db9a7ee828c92f1f2662c` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -33,14 +33,15 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 The adapter prepares immutable local records and opens ordinary views with
 the capabilities required by each operation. Graph uses Resolve and
-graph-step. Path filters also use Query. S1, G7 Path projections, G16, G20, G25 and G27 resolve structural
+graph-step. Path filters also use Query. S1, G3, G7 Path projections, G16, G18, G20,
+G25 and G27 resolve structural
 identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 48 cases from the pinned snapshot. The
+Each semantic run selects all 50 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 61 execution-budget cases
+supported Graph and Transform operations. The 83 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -75,7 +76,7 @@ same fixtures. It does not add semantic cases to the count.
 
 The supplemental S1 adapter runs those same three semantic inputs through
 both entry points. It compares all observations before returning the explicit
-provider output to the CTS oracle. Each limit mode still covers 48
+provider output to the CTS oracle. Each limit mode still covers 50
 unique semantic cases. The provider uses an ordinary prepared namespace,
 a pinned snapshot, a local check allowance and managed capture. The test
 host permits a typed read and disposes the handle before closing the view.
@@ -166,7 +167,9 @@ markdown-it "$SANSA_STANDALONE_ROADMAP/sansa/proposals/SANSA.Graph.md" | node sc
 
 ### G3 and G18 independent assertions
 
-These local checks use an ordinary view with Resolve and Graph access.
+Snapshot 0.7 adds two semantic cases and 22 execution-budget cases.
+The adapter uses an ordinary view with Resolve, Graph and structural
+identity. These operations run without Query.
 R1 and R6 assert the same Alice-to-Bob relationship with independent
 evidence. G3 follows both assertions through one hop and endpoint
 consolidation in both declaration orders. The single Bob binding retains
@@ -175,12 +178,15 @@ both ordered Path origins and their original start contributors.
 G18 limits enumeration and one-hop results separately. One result unit
 admits R1 alone. Adding either R2 or R6 requires a second unit even when
 both endpoints are Bob. Strict refusal exposes the accepted and refused
-units without partial results. A separate scan control visits a nonmatching
-R3 after R1 and requires two examinations for one result.
+units without partial results. With R1 and R3, enumeration needs two
+units but one hop from Alice needs only one. R3 starts at Bob.
+
+An additional local scan control visits R3 after R1 and requires two
+examinations for one result.
 
 The local scan visits each assertion once per prefix. Repeated physical
 discovery of the same assertion within one prefix remains unqualified.
-These checks do not change the shared snapshot counts.
+Physical scan controls remain separate from the shared logical budgets.
 
 ```console
 node --test test/standalone-assertions.test.js
