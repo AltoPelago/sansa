@@ -142,7 +142,7 @@
       "src/wtc/demo-authority.json": "b59138db9ab45dab1e0d666fec85085c9a2a5b5242b363ecf9771f16d85ec017",
       "src/wtc/demo-elapsed.json": "547be85b6f72b261628c36f4082857e22b5cca286b23efa8583e058134eb2466",
       "src/wtc/elapsed-schemas.js": "fd192d3484fa04f6bd3a7b34bab59f1db0b6f4d61d0e72a213e69abb00dfbe50",
-      "src/wtc/elapsed.js": "d84af3cd0e50abc67270ded122d8c313b21f3fc446e083df4f5e169ec9ded800",
+      "src/wtc/elapsed.js": "a7fc8de6876aa5eee2583bc27e7a91177c9535eb084e4a0aa39f2827003bf9c2",
       "src/wtc/json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/wtc/native.js": "bae3836ee7f3351acc2494cd3bc2e09f8de57ed2212ea823a0525f3198a48232",
       "src/wtc/temporal-wtc.js": "299456ec1d31c6d158327953a7e3dec5d0b437dfd42a7aceaeffe9a07ff40c97",

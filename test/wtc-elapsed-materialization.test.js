@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -248,4 +249,28 @@ test('each projection must lie inside its retained timezone coverage', () => {
     assert.equal(result.reason, valid ? 'untrusted_provenance' : 'invalid_operand');
     assert.equal(result.work.verification, valid ? '1' : '0');
   }
+});
+test('a mapped local origin can precede the UTC coverage start', () => {
+  const table = JSON.parse(read('demo-authority'));
+  table.coverage.from = '2024-01-02';
+  const artifact = new TextEncoder().encode(JSON.stringify(table));
+  const authority = createWtcTransitionAuthority({
+    artifact,
+    expectedDigest: createHash('sha256').update(artifact).digest('hex'),
+  });
+  const source = { datatype: 'wtc', text: '2024-01-02T00:30:00&Test/Constant' };
+  const shifted = createElapsedContext({ ...options, authority, trustStore }).shiftElapsed(
+    source,
+    amount('3600'),
+  );
+  assert.ok(shifted.handle);
+  const instant = shifted.result.value;
+  assert.equal(instant.original.utc, '2024-01-01T23:30:00Z');
+  const format = create({
+    ...base,
+    allow: [{ mappingAuthority, timezoneAuthority: authority.pin }],
+  }).materializeElapsed;
+  const out = format(instant, local, { handles: { instant: shifted.handle } });
+  assert.equal(out.result.outcome, 'value');
+  assert.equal(out.result.value.literal.text, '2024-01-02T01:30:00+01:00&Test/Constant');
 });

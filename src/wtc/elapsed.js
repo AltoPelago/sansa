@@ -1173,13 +1173,23 @@ class MaterializationRun extends Run {
     // Under one mapping, M(D) is constant within a UTC date. Its
     // cumulative offset can change by at most one per midnight. We can
     // reject contradictions without consulting the actual leap schedule.
+    // Local mapping queries are covered at the wall reading. Z anchors,
+    // intrinsic overrides and subsequent projections use the UTC instant.
+    // A retained prior position may be the original before the first shift.
+    const mappedOrigin =
+      claim.anchor !== 'Z' &&
+      x.assessment.selected?.origin !== 'intrinsic' &&
+      !(x.assessment.offsetAgreement === 'nonmatching' && x.resolution.conflictAuthority === 'temporal');
     const facts = positions.map((pos) => {
       const at = coordinate(pos.utc);
       const seconds = (at - EPOCH) / NS,
         day = seconds / 86400n;
       const delta = parts(pos.tai)[0] - BigInt(pos.leap === 'inserted') - seconds;
+      const canBeOrigin =
+        pos !== x.current || !(x.lastShift || x.utcMappingReassessment || x.timezoneReassessment);
+      const query = mappedOrigin && canBeOrigin && same(pos, x.original) ? coordinate(pos.local) : at;
       this.need(
-        covers(pos.timezoneAuthority, at) &&
+        covers(pos.timezoneAuthority, query) &&
           at >= coordinate('1972-01-01T00:00:00') &&
           delta >= -2147483648n &&
           delta <= 2147483647n &&

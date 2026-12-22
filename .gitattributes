@@ -16,3 +16,4 @@ test/types/wtc-elapsed.mts text eol=lf
 docs/aeonic-temporal-wtc-elapsed.md text eol=lf
 .github/workflows/aeonic-wtc-elapsed.yml text eol=lf
 .github/workflows/aeonic-wtc-elapsed-materialization.yml text eol=lf
+package.json text eol=lf
