@@ -45,6 +45,28 @@ function budget(input, operation, evaluate, project) {
   }));
 }
 
+// Physical limits have no logical accepted/refused counters. Observe the
+// real operation and reject partial output or a logical admission fault.
+function lookupBudget(input, operation, evaluate, project) {
+  if (Object.hasOwn(input.limit, 'maxResults')) return budget(input, operation, evaluate, project);
+  assert.equal(input.operation, operation);
+  assert(input.lookupPlan);
+  const [unit] = Object.keys(input.limit);
+  assert.deepEqual(Object.keys(input.limit), [unit]);
+  assert(['maxExamined', 'maxIndexLookups'].includes(unit));
+  let output;
+  try {
+    output = evaluate();
+  } catch (error) {
+    assert(error instanceof NamespaceFault && error.code === 'exhausted');
+    assert.deepEqual(Object.keys(error).sort(), ['code', 'name']);
+    return { error: error.code };
+  }
+  assert.equal(output.envelope.limits[unit], input.limit[unit]);
+  assert.deepEqual(output.envelope.reasons, []);
+  return { complete: output.envelope.complete, result: output.occurrences.map(project) };
+}
+
 function structural(view, input, explicit) {
   const assertions = input.edges.map(edge => ({
     source: child('$.people', edge.source), target: child('$.people', edge.target),
@@ -53,8 +75,9 @@ function structural(view, input, explicit) {
   const declaration = { id: 'people', version: '1', mapping: 'local-identity-v1',
     predicateTypes: input.predicateTypes ?? ['symbol'], assertions };
   const plan = input.declarationIds ? input.declarationIds.map(id => ({ ...declaration, id })) : declaration;
-  // Vary execution independently of the shared logical fixture inputs.
-  const lookupPlan = ['G3', 'G9', 'G18'].includes(input.case) ? process.env.SANSA_LOCAL_LOOKUP : undefined;
+  // Explicit CTS plans take precedence over the optional local matrix.
+  const fallback = ['G3', 'G9', 'G18'].includes(input.case) ? process.env.SANSA_LOCAL_LOOKUP : undefined;
+  const lookupPlan = Object.hasOwn(input, 'lookupPlan') ? input.lookupPlan : fallback;
   return createLocalGraph(view, plan, { ...(explicit && graphLimits), lookupPlan });
 }
 
@@ -364,7 +387,7 @@ function distinctRoutes(view, input, explicit) {
     return evidence(item.value)[0];
   };
   if (input.operation === 'one-hop') {
-    return budget(input, 'one-hop', () => graph.oneHop(starts, { ...options, ...input.limit }), oneStep);
+    return lookupBudget(input, 'one-hop', () => graph.oneHop(starts, { ...options, ...input.limit }), oneStep);
   }
   const traversal = input.query ? graph.expand(starts, { ...options, depth: input.depth })
     : graph.oneHop(starts, options);
@@ -481,13 +504,13 @@ function assertions(view, input, explicit) {
   const hop = explicit ? { ...scan, maxStarts: 10_000 } : {};
   const id = item => item.value.evidence.binding.id;
   if (input.operation === 'enumerate') {
-    return budget(input, 'enumerate', () => graph.enumerate({ ...scan, ...input.limit }), id);
+    return lookupBudget(input, 'enumerate', () => graph.enumerate({ ...scan, ...input.limit }), id);
   }
 
   const starts = read(resolveValues(view, input.selector));
   assert.equal(starts.occurrences.length, 1);
   if (input.limit) {
-    return budget(input, 'one-hop', () => graph.oneHop(starts, { ...hop, ...input.limit }), item => {
+    return lookupBudget(input, 'one-hop', () => graph.oneHop(starts, { ...hop, ...input.limit }), item => {
       assert.equal(item.value.steps.length, 1);
       return evidence(item.value)[0];
     });
@@ -522,6 +545,11 @@ function assertions(view, input, explicit) {
     assert(sameBinding(item.value.end, ends.occurrences[i].value));
   }
   return { complete: distinct.envelope.complete, relationships: relationships.occurrences.map(id),
+    ...(input.lookupPlan && { ordinals: relationships.occurrences.map(({ origins }) => {
+      assert.equal(origins.length, 1);
+      assert.equal(origins[0].evaluation, relationships.envelope.evaluation);
+      return origins[0].ordinal;
+    }) }),
     paths: paths.occurrences.map(item => evidence(item.value)),
     ends: distinct.occurrences.map(({ value, origins }) => ({
       end: value.canonicalAddress,
