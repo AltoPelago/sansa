@@ -17,6 +17,10 @@ for explicit in 0 1; do
   SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=semantic \
     SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text,g0-forward,g0-empty,g0-repeated-start,g0a-symbol,g0b-toggle,g0b-on,g0c-enumerate,g0c-mixed,g0c-value-filter,s1-local-reorder,s1-query-order,s1-detached-rename \
     node --test "$runner" || exit 1
+  SANSA_STANDALONE_ADAPTER="$PWD/scripts/standalone-s1-provider.mjs" \
+    SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=semantic \
+    SANSA_STANDALONE_IDS=s1-local-reorder,s1-query-order,s1-detached-rename \
+    node --test "$runner" || exit 1
 done
 
 SANSA_STANDALONE_TRACK=execution-budget \
@@ -28,9 +32,9 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 ## Reading the observations
 
-The adapter builds an immutable local list with typed name fields. Each case
+The local adapter builds an immutable local list with typed name fields. Each case
 opens a fresh ordinary view with Resolve (N0), Query (V0), or Resolve,
-Query and graph-step (G0 and variants). All use
+Query and graph-step (G0 and variants, plus structural identity for S1). All use
 the default AEON value profile. The runs use public package exports without
 SO, external execution, permission callbacks or storage. The explicit run
 supplies the same 100,000 local checks and 10,000 Transform limits as the
@@ -67,10 +71,18 @@ and the original detached name after close, including a later rename.
 The separate expansion script isolates traversal observations from these
 same fixtures. It does not add semantic cases to the count.
 
+The supplemental S1 adapter runs those same three semantic inputs through
+both entry points. It compares all observations before returning the explicit
+provider output to the CTS oracle. Each limit mode still covers sixteen
+unique semantic cases. The provider uses an ordinary prepared namespace,
+a pinned snapshot, a local check allowance and managed capture. The test
+host permits a typed read and disposes the handle before closing the view.
+The adapter verifies that local-only capture is refused on this route.
+
 The five S1 execution-budget cases measure admission of nonempty prefixes,
 including spare capacity and an empty evidence list. Query, endpoint and
 copy limits are covered separately by local implementation tests.
 
-This selection excludes virtual and authorised views, managed
-retention and provider schedules. Unsupported cases fail if passed to the
+This selection excludes virtual and authorised views, durable retention
+and provider schedules beyond prepared snapshots. Unsupported cases fail if passed to the
 adapter. No full module or combined standalone qualification is implied.

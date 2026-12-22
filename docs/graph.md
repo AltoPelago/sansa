@@ -2,9 +2,19 @@
 
 The experimental `@altopelago/sansa/graph` entry point handles directed
 assertions in a prepared ordinary local view with a fresh root and
-the `resolve` and `graph-step` capabilities. It uses no orchestrator,
-schema registry, external execution object or policy callback. Existing
+the `resolve` and `graph-step` capabilities. The local entry uses no
+orchestrator, schema registry, external execution object or policy callback. Existing
 `traverseGraph` and `traverseGraphSequence` callers keep their original APIs.
+
+An explicit `openView(createNamespace(prepared), request, execution)`
+can supply the same ordinary data. Pin the snapshot, request the capabilities
+for the whole operation (including Query and structural identity for S1),
+and supply the prepared execution schedule. Graph accepts the same
+unrestricted declaration in both views. A declaration version identifies
+the mapping and requires no schema version. Resolve starts within each view.
+Even two views of the same snapshot cannot exchange start collections.
+Empty starts yield a complete empty Path Set. For detached name reads on
+the explicit route use [managed capture](semantic-values.md).
 
 Given a view with two people and one evidence binding, the application
 supplies a versioned declaration and a mapping in evidence order.
