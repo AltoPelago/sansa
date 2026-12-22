@@ -235,6 +235,53 @@ Each operation independently accepts `maxInputs` and `maxResults`, both
 defaulting to 10,000 occurrences. A failed limit throws `exhausted`.
 All three operations require a live owning view.
 
+## Ordered subgraphs
+
+`subgraph(paths)` takes a live Path Set. It works directly on traversal
+output or on paths extracted from a Query. For example, bring deeper paths
+to the front while preserving ties in input order.
+
+```js
+import { queryPaths, extractPaths, subgraph } from '@altopelago/sansa/graph';
+
+export function deepestFirst(paths) {
+  const result = queryPaths(paths, 'from paths order by depth desc select .');
+  if (!result.ok) throw new Error('Path ordering failed');
+  return subgraph(extractPaths(result.value));
+}
+```
+
+`PATH_ORDER_QUERY` identifies this unfiltered form. It accepts `desc`,
+`asc` or no direction (ascending). To select specific records,
+`extractPaths(result.value, { indices: [1, 3, 0] })` uses zero-based
+positions **after sorting**. Indices may repeat. Each selection keeps its
+original Path, Query input ordinal and traversal start origin.
+
+The result has two live collections. For each path in supplied order,
+visit its start, then each Step's Relationship and destination.
+
+- `nodes` retains the first binding for each location in this view.
+- `relationships` retains the first encounter of each compiled assertion.
+  Parallel assertions with equal endpoints and predicates remain distinct.
+
+The two orders are independent. A later visit appends an origin without
+moving the member. Each origin retains the Path, its zero-based
+`pathOrdinal` in the supplied Path Set, and `position` (zero for its start,
+then one per Step for both the Relationship and destination). The original
+start ordinal remains in `ordinal`. A subsequent Relationship Query keeps
+all contributing origins. Both collections retain coverage and reasons,
+including when empty, and require the original view for further operations.
+
+| Subgraph option | Default | What it counts |
+|---|---:|---|
+| `maxInputs` | 10,000 | Supplied Path occurrences |
+| `maxResults` | 10,000 | Distinct nodes and Relationships in one combined allowance |
+| `maxContributors` | 210,000 | All visits, including repeats, one per start and two per Step |
+
+Four nodes and four Relationships consume eight result units. Seven fails
+with `exhausted` and no partial graph. Repeating a path consumes input and
+contributor allowances without adding result units.
+
 ## Limits
 
 Construction resolves the mapping once, independently of requests. It
