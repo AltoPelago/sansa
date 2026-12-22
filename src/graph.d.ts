@@ -104,6 +104,11 @@ export interface ExpansionRequest extends ExpansionLimits, StartPolicy {
   readonly cyclePolicy?: 'omit' | 'error'
 }
 
+export interface SequenceRequest extends ExpansionLimits, StartPolicy {
+  readonly declarationIndices: readonly number[]
+  readonly cyclePolicy?: 'omit' | 'error'
+}
+
 export declare class GraphCycleError extends Error {
   readonly code: 'cycle'
 }
@@ -145,6 +150,12 @@ export interface ExpandedPathSet<B extends ViewBinding> extends PathSet<B> {
   }
 }
 
+export interface SequencePathSet<B extends ViewBinding> extends ExpandedPathSet<B> {
+  readonly envelope: ExpandedPathSet<B>['envelope'] & {
+    readonly sequence: readonly Declaration[]
+  }
+}
+
 type GraphOutput<T, Single extends boolean> = Single extends true
   ? T & { readonly envelope: { readonly declaration: Declaration } }
   : T
@@ -153,6 +164,7 @@ export interface LocalGraph<B extends ViewBinding, Single extends boolean = true
   enumerate(options?: { maxResults?: number, maxExamined?: number, maxIndexLookups?: number, predicateType?: PredicateType }):
     GraphOutput<RelationshipSet<B>, Single>
   oneHop(starts: BindingSet<B>, options?: HopLimits & StartPolicy): GraphOutput<PathSet<B, OneHopPath<B>>, Single>
+  sequence(starts: BindingSet<B>, request: SequenceRequest): GraphOutput<SequencePathSet<B>, Single>
   expand(starts: BindingSet<B>, request: ExpansionRequest): GraphOutput<ExpandedPathSet<B>, Single>
 }
 

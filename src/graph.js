@@ -283,20 +283,22 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
     return collection(view, 'relationshipSet', envelope, items);
   }
 
-  // One hop permits a self-edge. Even a depth-one expansion applies the
-  // recursive cycle policy. Both modes retain each original start occurrence.
-  function traverse(starts, limits, allowIncompleteStarts = false, expansion) {
+  // Only one hop admits self-edges. Sequence and expansion check cycles
+  // against each prefix, including the original start.
+  function traverse(starts, limits, allowIncompleteStarts = false, request) {
     requireGraph(owner(starts) === view && starts.type === 'bindingSet');
     requireGraph(typeof allowIncompleteStarts === 'boolean');
     requireGraph(starts.envelope.complete || allowIncompleteStarts);
-    const envelope = begin(expansion ? 'expand' : 'oneHop', limits);
+    const sequence = request?.sequence;
+    const envelope = begin(sequence ? 'sequence' : request ? 'expand' : 'oneHop', limits);
+    if (sequence) envelope.sequence = sequence;
     const { maxStarts, maxResults } = limits;
-    const depth = expansion ? expansion.depth : 1;
+    const depth = request ? request.depth : 1;
     requireGraph(starts.occurrences.length <= maxStarts, 'exhausted');
-    if (expansion) {
+    if (request) {
       requireGraph(depth <= limits.maxDepth && starts.occurrences.length <= limits.maxFrontier, 'exhausted');
       envelope.depth = depth;
-      envelope.cyclePolicy = expansion.cyclePolicy;
+      envelope.cyclePolicy = request.cyclePolicy;
     }
     for (const item of starts.occurrences) view.location(item.value.binding);
     // Inherit an existing gap even for empty frontiers. Local failures stay strict.
@@ -314,14 +316,18 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
     let retained = 0;
     for (let hop = 1; hop <= depth && frontier.length; hop++) {
       const next = [];
+      const required = sequence?.[hop - 1];
+      const emit = !sequence || hop === depth;
       for (const prefix of frontier) {
         const { start, ordinal } = prefix;
         for (const i of discover(prefix.end)) {
           const relationship = relationships[i];
+          // A rejected candidate costs work, but cannot cause a cycle.
+          if (required && relationship.declaration !== required) continue;
           const end = relationship.target;
-          if (expansion) {
+          if (request) {
             if (sameBinding(start, end) || prefix.steps.some(step => sameBinding(step.end, end))) {
-              if (expansion.cyclePolicy === 'error') throw new GraphCycleError();
+              if (request.cyclePolicy === 'error') throw new GraphCycleError();
               continue;
             }
             const id = end.identity.bindingId;
@@ -333,15 +339,16 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
             if (hop < depth) requireGraph(next.length < limits.maxFrontier, 'exhausted');
             retained += hop;
           }
-          admit(paths.length, maxResults);
+          if (emit) admit(paths.length, maxResults);
           const step = freeze({ type: 'step', start: prefix.end, end, relationship,
             orientation: 'forward', interpretation: 'asserted', predicate: relationship.predicate });
           const steps = freeze([...prefix.steps, step]);
+          if (hop < depth) next.push({ start, end, steps, ordinal });
+          if (!emit) continue;
           const value = freeze({ type: 'path', start, end, steps, depth: hop });
           const origin = freeze({ evaluation: envelope.evaluation, ordinal,
             contributors: starts.occurrences[ordinal].origins });
           paths.push(freeze({ value, origins: freeze([origin]) }));
-          if (hop < depth) next.push({ start, end, steps, ordinal });
         }
       }
       frontier = next;
@@ -358,17 +365,46 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
     return traverse(starts, hopLimits(options), options.allowIncompleteStarts);
   }
 
-  function expand(starts, options) {
-    const { depth, cyclePolicy = 'omit', maxDepth = 32, maxFrontier = 10_000,
+  function walk(starts, options, depth, indices) {
+    const { cyclePolicy = 'omit', maxDepth = 32, maxFrontier = 10_000,
       maxVisitedNodes = 10_000, maxRetainedSteps = 100_000 } = options;
-    if (limit(depth) === 0) throw new RangeError('Expansion depth must be positive');
     requireGraph(cyclePolicy === 'omit' || cyclePolicy === 'error', 'unsupported');
-    return traverse(starts, { ...hopLimits(options), maxDepth: limit(maxDepth),
+    const limits = { ...hopLimits(options), maxDepth: limit(maxDepth),
       maxFrontier: limit(maxFrontier), maxVisitedNodes: limit(maxVisitedNodes),
-      maxRetainedSteps: limit(maxRetainedSteps) }, options.allowIncompleteStarts, { depth, cyclePolicy });
+      maxRetainedSteps: limit(maxRetainedSteps) };
+    const request = { depth, cyclePolicy };
+    if (indices) {
+      // Bound the request before reading any choice. A declaration's name
+      // and version need not uniquely identify it within this graph.
+      requireGraph(depth <= limits.maxDepth, 'exhausted');
+      const route = [];
+      for (let i = 0; i < depth; i++) {
+        requireGraph(Object.hasOwn(indices, i), 'invalid-mapping');
+        const index = indices[i];
+        requireGraph(Number.isSafeInteger(index) && index >= 0 && index < declarations.length,
+          'invalid-mapping');
+        route.push(declarations[index]);
+      }
+      request.sequence = freeze(route);
+    }
+    return traverse(starts, limits, options.allowIncompleteStarts, request);
   }
 
-  return freeze({ enumerate, oneHop, expand });
+  function expand(starts, options) {
+    const depth = limit(options.depth);
+    if (depth === 0) throw new RangeError('Expansion depth must be positive');
+    return walk(starts, options, depth);
+  }
+
+  function sequence(starts, options) {
+    const indices = options?.declarationIndices;
+    requireGraph(Array.isArray(indices), 'invalid-mapping');
+    const depth = indices.length;
+    requireGraph(depth > 0, 'invalid-mapping');
+    return walk(starts, options, depth, indices);
+  }
+
+  return freeze({ enumerate, oneHop, expand, sequence });
 }
 
 // Structured, terminal "where predicate == literal select ." over a supplied

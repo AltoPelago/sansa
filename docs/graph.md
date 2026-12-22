@@ -58,7 +58,7 @@ These in-process values retain live bindings and provide no export guarantee.
 
 ## Coverage of the starting population
 
-By default, `oneHop` and `expand` reject an incomplete Binding Set. When
+By default, `oneHop`, `expand` and `sequence` reject an incomplete Binding Set. When
 working with a known subset, opt in on each traversal with
 `allowIncompleteStarts: true`. The supplied starts must still belong to
 the same live view. Mark upstream gaps at Resolve or Query with reasons
@@ -228,6 +228,42 @@ applies to the current prefix including its starting binding. The default
 without returning a partial set. Even depth one applies this policy.
 Use `oneHop` to include self-edges.
 
+## Exact declaration sequences
+
+To return only Alice → Bob → Carol in the preceding example, use the
+same graph and starts with the following call.
+
+```js
+const paths = graph.sequence(starts.value, {
+  declarationIndices: [0, 0],
+  cyclePolicy: 'omit',
+  maxResults: 1,
+});
+```
+
+Each zero-based position selects one declaration in the order passed to
+`createLocalGraph`. A single declaration has position zero. Repeating a
+position is allowed. This distinguishes declarations even if their IDs,
+versions and evidence coincide. The nonempty list determines the exact
+depth. An empty list, hole or invalid position fails with `invalid-mapping`,
+including when starts are empty. The envelope retains the frozen sequence
+of prepared declarations, requested depth, cycle policy and original starts.
+
+Only a completed Path consumes a result unit. A dead end emits nothing.
+Every lookup and candidate still consumes its usual physical allowance,
+including candidates rejected by the declaration choice. Check that choice
+before the cycle policy. A length-one sequence applies the same cycle policy
+as expansion. Intermediate prefixes consume frontier, visited-node and
+retained-step allowances. For the G1 example, the four prefixes retain
+1 + 1 + 2 + 2 Step references while only the two completions use results.
+
+Run standalone G1 semantic and execution checks separately.
+
+```sh
+node --test test/standalone-sequence.test.js
+node --test test/standalone-sequence-budget.test.js
+```
+
 ## Path Query and endpoints
 
 Use a live Path Set from a view with Query capability.
@@ -376,7 +412,7 @@ Query independently admits up to 10,000 input occurrences (`maxInputs`)
 and 10,000 matching Result Records (`maxResults`) by default. Supply
 overrides alongside `equals`. A nonmatch still consumes input capacity.
 
-Expansion records requested depth separately from the execution ceiling.
+Expansion and exact sequences record requested depth separately from the execution ceiling.
 The following limits apply independently. Exceeding any of them fails
 the request without pruning a frontier or returning partial paths.
 
@@ -385,11 +421,11 @@ the request without pruning a frontier or returning partial paths.
 | `maxDepth` | 32 | Maximum requested depth |
 | `maxFrontier` | 10,000 | Entries in each frontier to be expanded, including initial starts |
 | `maxVisitedNodes` | 10,000 | Distinct reached bindings, excluding starts until reached |
-| `maxRetainedSteps` | 100,000 | Sum of returned prefix lengths, including shared Step references |
+| `maxRetainedSteps` | 100,000 | Sum of admitted prefix lengths, including intermediate prefixes and shared Step references |
 
 For the example, two emitted prefixes require three retained Step references
 and four examined prefix–relationship pairs under the default scan.
 
 See [standalone qualification](../conformance/standalone.md) for the exact
-scope. Additional Graph Query and Transform operations, additional types, reverse traversal,
-exact hop sequences and cross-view retention remain outside this slice.
+scope. Additional Graph Query and Transform operations, additional types, reverse traversal
+and cross-view retention remain outside this slice.
