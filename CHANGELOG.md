@@ -7,6 +7,8 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add the experimental `@altopelago/sansa/string` API and local Unicode string playground.
+
 - Add experimental named-zone elapsed shifts and differences with a synchronous
   JavaScript API, TypeScript declarations and synthetic WTC playground examples.
 

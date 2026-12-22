@@ -27,6 +27,10 @@
       "types": "./src/selector-cursor.d.ts",
       "import": "./src/selector-cursor.js"
     },
+    "./string": {
+      "types": "./src/aeonic-string.d.ts",
+      "import": "./src/aeonic-string.js"
+    },
     "./temporal-wtc-elapsed": {
       "types": "./src/aeonic-temporal-wtc-elapsed.d.ts",
       "import": "./src/aeonic-temporal-wtc-elapsed.js"
@@ -86,6 +90,8 @@
     "cts:aeonic-wtc-elapsed-materialization:next": "python3 scripts/run-wtc-elapsed-materialization-cts.py --next",
     "cts:aeonic-wtc-elapsed-materialization:integration": "python3 scripts/run-wtc-elapsed-materialization-cts.py --integration",
     "cts:aeonic-wtc-elapsed-materialization:integration:next": "python3 scripts/run-wtc-elapsed-materialization-cts.py --integration --next",
+    "cts:aeonic-string": "python3 scripts/run-string-cts.py",
+    "cts:aeonic-string:next": "python3 scripts/run-string-cts.py --next",
     "cts:aeonic-wtc-elapsed": "python3 scripts/run-wtc-elapsed-cts.py",
     "cts:aeonic-wtc-civil-day": "python3 scripts/run-wtc-civil-day-cts.py",
     "cts:aeonic-wtc-elapsed:next": "python3 scripts/run-wtc-elapsed-cts.py --next",

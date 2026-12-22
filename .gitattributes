@@ -17,3 +17,15 @@ docs/aeonic-temporal-wtc-elapsed.md text eol=lf
 .github/workflows/aeonic-wtc-elapsed.yml text eol=lf
 .github/workflows/aeonic-wtc-elapsed-materialization.yml text eol=lf
 package.json text eol=lf
+
+# Frozen string resources and qualification
+src/string/** text eol=lf
+src/aeonic-string* text eol=lf
+src/aeonic-arithmetic-binding.js text eol=lf
+src/aeonic-json.js text eol=lf
+scripts/*string* text eol=lf
+tools/playground/strings* text eol=lf
+test/string*.js text eol=lf
+test/types/string.mts text eol=lf
+conformance/results/string-* text eol=lf
+.github/workflows/aeonic-string.yml text eol=lf
