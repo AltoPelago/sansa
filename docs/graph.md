@@ -13,7 +13,7 @@ and supply the prepared execution schedule. Graph accepts the same
 unrestricted declaration in both views. A declaration version identifies
 the mapping and requires no schema version. Resolve starts within each view.
 Even two views of the same snapshot cannot exchange start collections.
-Empty starts yield a complete empty Path Set. For detached name reads on
+Complete empty starts yield a complete empty Path Set. For detached name reads on
 the explicit route use [managed capture](semantic-values.md).
 
 Given a view with two people and one evidence binding, the application
@@ -47,7 +47,7 @@ binding supplies one assertion under this declaration with an empty
 occurrence key. Reusing the evidence within that declaration fails. Parallel assertions with different
 evidence survive even when the source, predicate and target agree.
 
-Enumeration returns a Relationship Set in declaration order. One hop accepts
+Enumeration returns a Relationship Set in declaration order. By default one hop requires
 a complete Binding Set owned by this view. It scans all assertions for each
 start in order. Each Path has one forward asserted Step pointing to the
 enumerated Relationship. Its origin holds the start position and incoming
@@ -55,6 +55,30 @@ contributors, including repeated starts. Self-loops are admitted. The
 envelope records the original starts or evidence population, declaration,
 scope, evaluation and limits. Closing the view stops further operations.
 These in-process values retain live bindings and provide no export guarantee.
+
+## Coverage of the starting population
+
+By default, `oneHop` and `expand` reject an incomplete Binding Set. When
+working with a known subset, opt in on each traversal with
+`allowIncompleteStarts: true`. The supplied starts must still belong to
+the same live view. Mark upstream gaps at Resolve or Query with reasons
+that are safe to disclose.
+
+```js
+const starts = resolveValues(view, '$.alice', {}, {
+  complete: false, reasons: ['limited-source'],
+});
+if (!starts.ok) throw new Error('Could not resolve starts');
+const paths = graph.expand(starts.value, { depth: 2, allowIncompleteStarts: true });
+const result = countValues(paths);
+```
+
+Here `result.value` counts paths from the supplied starts. Even if it is
+zero, `result.envelope.complete` remains false. The envelope preserves the
+upstream reasons through Path Query, extraction, endpoints, consolidation
+and counting. Complete inputs remain complete. The opt-in only admits a
+pre-existing gap. Execution limits and evaluation errors still fail the
+operation without a partial result.
 
 ## Optional schema constraints
 

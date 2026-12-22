@@ -229,8 +229,10 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
 
   // One hop permits a self-edge. Even a depth-one expansion applies the
   // recursive cycle policy. Both modes retain each original start occurrence.
-  function traverse(starts, limits, expansion) {
-    requireGraph(owner(starts) === view && starts.type === 'bindingSet' && starts.envelope.complete);
+  function traverse(starts, limits, allowIncompleteStarts = false, expansion) {
+    requireGraph(owner(starts) === view && starts.type === 'bindingSet');
+    requireGraph(typeof allowIncompleteStarts === 'boolean');
+    requireGraph(starts.envelope.complete || allowIncompleteStarts);
     const envelope = begin(expansion ? 'expand' : 'oneHop', limits);
     const { maxStarts, maxExamined, maxResults } = limits;
     const depth = expansion ? expansion.depth : 1;
@@ -241,7 +243,11 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
       envelope.cyclePolicy = expansion.cyclePolicy;
     }
     for (const item of starts.occurrences) view.location(item.value.binding);
+    // Inherit an existing gap even for empty frontiers. Local failures stay strict.
     envelope.starts = starts;
+    envelope.allowIncompleteStarts = allowIncompleteStarts;
+    envelope.complete = starts.envelope.complete;
+    envelope.reasons = starts.envelope.reasons;
     envelope.direction = 'outgoing';
     let frontier = starts.occurrences.map((item, ordinal) => ({
       start: item.value, end: item.value, steps: empty, ordinal,
@@ -295,7 +301,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
   }
 
   function oneHop(starts, options = {}) {
-    return traverse(starts, hopLimits(options));
+    return traverse(starts, hopLimits(options), options.allowIncompleteStarts);
   }
 
   function expand(starts, options) {
@@ -305,7 +311,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested,
     requireGraph(cyclePolicy === 'omit' || cyclePolicy === 'error', 'unsupported');
     return traverse(starts, { ...hopLimits(options), maxDepth: limit(maxDepth),
       maxFrontier: limit(maxFrontier), maxVisitedNodes: limit(maxVisitedNodes),
-      maxRetainedSteps: limit(maxRetainedSteps) }, { depth, cyclePolicy });
+      maxRetainedSteps: limit(maxRetainedSteps) }, options.allowIncompleteStarts, { depth, cyclePolicy });
   }
 
   return freeze({ enumerate, oneHop, expand });

@@ -213,3 +213,90 @@ test('ordinary local and explicit views agree but never share starts, even on th
   }
   assert.equal(left.graph.expand(left.starts, { depth: 2 }).occurrences.length, 4);
 });
+
+test('G27 preserves incomplete starts, repeated contributors and zero counts on both entries', async t => {
+  const { view: local, prepared, declaration } = await fixture(t);
+  const { view: provider } = await openView(createNamespace(prepared), {
+    selection: prepared.scope.selection, sourcePin: prepared.scope.snapshotId,
+    required: prepared.capabilities, assurance: 'ordinary',
+  }, { schedule: 'prepared', checkActive() {}, charge() { assert.fail('external work'); } });
+  t.after(() => provider.close());
+  const source = 'from paths where end.name == "carol" order by depth select .';
+  const options = { depth: 2, allowIncompleteStarts: true };
+  for (const view of [local, provider]) {
+    const graph = createLocalGraph(view, declaration);
+    for (const complete of [true, false]) {
+      const reasons = complete ? [] : ['upstream', 'limited'];
+      const rows = queryValues(view, 'from $.people.* select .', {}, { complete, reasons }).value;
+      const starts = selectedBindings(rows, [0, 0]);
+      const paths = graph.expand(starts, options);
+      const order = [3, 2, 1, 0];
+      const matched = queryPaths(paths, source, { inputOrder: order }).value;
+      const distinct = distinctBindings(endpoints(extractPaths(matched)));
+      const count = countValues(distinct);
+      assert.equal(count.value, 1);
+      const [end] = distinct.occurrences;
+      assert.deepEqual(end.origins.map(o => o.ordinal), [1, 0]);
+      for (const [i, origin] of end.origins.entries()) {
+        assert.equal(origin.evaluation, paths.envelope.evaluation);
+        assert.equal(origin.queryOrigin.ordinal, i);
+        assert.equal(origin.path, paths.occurrences[order[i]].value);
+        assert.equal(origin.contributors, starts.occurrences[1 - i].origins);
+        assert.deepEqual(origin.path.steps.map(s => s.relationship.evidence.binding.id), ['e1', 'e2']);
+      }
+
+      const miss = queryPaths(paths, source.replace('carol', 'absent')).value;
+      const extracted = extractPaths(miss);
+      const ends = endpoints(extracted);
+      const empty = distinctBindings(ends);
+      const zero = countValues(empty);
+      assert.equal(zero.value, 0);
+      const next = graph.oneHop(empty, { allowIncompleteStarts: true });
+      assert.equal(next.occurrences.length, 0);
+      for (const stage of [paths, matched, distinct, count, miss, extracted, ends, empty, zero, next]) {
+        assert.equal(stage.envelope.complete, complete);
+        assert.deepEqual(stage.envelope.reasons, reasons);
+        assert(Object.isFrozen(stage.envelope.reasons));
+      }
+      assert.equal(paths.envelope.allowIncompleteStarts, true);
+      if (!complete) {
+        assert.throws(() => graph.expand(starts, { depth: 2 }), { code: 'incompatible' });
+        assert.throws(() => graph.oneHop(empty), { code: 'incompatible' });
+      }
+    }
+  }
+});
+
+test('incomplete input admission keeps ownership, liveness and Query failures strict', async t => {
+  const first = await fixture(t);
+  const other = await fixture(t);
+  const starts = resolveValues(first.view, start, {}, { complete: false }).value;
+  const graph = first.lookup();
+  const allow = { allowIncompleteStarts: true };
+  assert.throws(() => other.lookup().oneHop(starts, allow), { code: 'incompatible' });
+  assert.throws(() => graph.oneHop({ ...starts }, allow), { code: 'incompatible' });
+  assert.throws(() => graph.oneHop(starts, { allowIncompleteStarts: 'yes' }), { code: 'incompatible' });
+  const paths = graph.oneHop(starts, allow);
+  assert.deepEqual(paths.envelope.reasons, ['incomplete']);
+  const failure = queryPaths(paths, 'from paths where end.missing == "bob" order by depth select .');
+  assert.equal(failure.ok, false);
+  assert(!Object.hasOwn(failure, 'value'));
+  await first.view.close();
+  assert.throws(() => graph.oneHop(starts, allow), { code: 'unavailable' });
+});
+
+test('incomplete starts never permit partial output on execution-budget exhaustion', async t => {
+  const f = await fixture(t);
+  const graph = f.lookup();
+  const starts = resolveValues(f.view, start, {}, { complete: false }).value;
+  const options = { depth: 2, allowIncompleteStarts: true };
+  const paths = graph.expand(starts, { ...options, maxResults: 2 });
+  assert.equal(countValues(paths).value, 2);
+  assert.equal(paths.envelope.complete, false);
+  for (const limit of [{ maxResults: 1 }, { maxExamined: 3 }, { maxRetainedSteps: 2 }]) {
+    assert.throws(() => graph.expand(starts, { ...options, ...limit }), { code: 'exhausted' });
+  }
+  assert.throws(() => graph.oneHop(starts, { allowIncompleteStarts: true, maxResults: 0 }),
+    { code: 'exhausted', used: 0, refused: 1 });
+  assert.throws(() => endpoints(paths, { maxResults: 1 }), { code: 'exhausted' });
+});
