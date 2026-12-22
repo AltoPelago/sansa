@@ -365,9 +365,8 @@ function compileDepthProjection(source) {
   const match = /^\s*from\s+paths\s+where\s+end\.depth\s*>\s*(0|[1-9][0-9]*)\s+order\s+by\s+depth\s+select\s*\{\s*location\s*=\s*end\.name\s+oceanDepth\s*=\s*end\.depth\s+depth\s*=\s*depth\s*\}\s*$/.exec(source);
   requireGraph(match && Number.isSafeInteger(Number(match[1])), 'unsupported');
   const filter = parseQuery('from ? where .depth > ' + match[1] + ' select .');
-  const projection = parseQuery('from ? select { location = .name oceanDepth = .depth }');
-  requireGraph(filter.ok && projection.ok, 'unsupported');
-  return { id: PATH_DEPTH_PROJECTION, filter: filter.query, projection: projection.query };
+  requireGraph(filter.ok, 'unsupported');
+  return { id: PATH_DEPTH_PROJECTION, filter: filter.query };
 }
 
 function compilePathQuery(source) {
@@ -441,15 +440,29 @@ function runPathQuery(input, source, compile, { inputOrder, maxInputs = 10_000, 
   items.sort((a, b) => direction * (a.value.candidate.depth - b.value.candidate.depth) ||
     a.origins[0].ordinal - b.origins[0].ordinal);
   view.location(view.namespace.root);
-  if (query.projection) {
+  if (query.id === PATH_DEPTH_PROJECTION) {
     // Project only admitted rows, in final order. Keep the Path as candidate
     // and expose no partial result if a later scalar read fails.
+    let previousDepth;
+    let projection;
     for (const [i, row] of items.entries()) {
       const { candidate } = row.value;
-      const result = evaluateAtEnd(query.projection, candidate);
+      // Equal hop counts are adjacent. Only an internally computed count
+      // enters the literal, so Query can attach all three field descriptors.
+      if (candidate.depth !== previousDepth) {
+        const parsed = parseQuery('from ? select { location = .name oceanDepth = .depth depth = ' + candidate.depth + ' }');
+        requireGraph(parsed.ok, 'unsupported');
+        projection = parsed.query;
+        previousDepth = candidate.depth;
+      }
+      const result = evaluateAtEnd(projection, candidate);
       if (!result.ok) return { ok: false, errors: result.errors };
-      const { location, oceanDepth } = result.results[0].value.value;
-      const selected = freeze({ type: 'object', value: freeze({ location, oceanDepth, depth: candidate.depth }) });
+      // Keep the fresh Query object and its non-enumerable metadata.
+      // Expose the Graph hop count as a number alongside its exact lexeme.
+      const selected = result.results[0].value;
+      selected.value.depth = candidate.depth;
+      freeze(selected.value);
+      freeze(selected);
       items[i] = freeze({ value: freeze({ candidate, selected }), origins: row.origins });
     }
     view.location(view.namespace.root);
@@ -460,7 +473,7 @@ function runPathQuery(input, source, compile, { inputOrder, maxInputs = 10_000, 
     inputEvaluation: input.envelope.evaluation, queryLimits: freeze({ maxInputs, maxResults }),
     ...(inputOrder === undefined ? {} : { inputOrder: freeze(order) }),
     operations: freeze([...input.envelope.operations, 'pathQuery']) };
-  const type = query.projection ? 'pathProjectionSet' : 'pathResultSet';
+  const type = query.id === PATH_DEPTH_PROJECTION ? 'pathProjectionSet' : 'pathResultSet';
   return { ok: true, value: collection(view, type, envelope, items) };
 }
 

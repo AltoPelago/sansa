@@ -268,7 +268,10 @@ Query v1 evaluates the filter at each endpoint. After result admission
 and stable sorting, it reads the two projected endpoint scalars. A missing
 or ambiguous scalar fails the query without partial records. The projection
 keeps the original Path in `candidate` and a derived object in
-`selected.value`. The live `pathProjectionSet` supports `countValues`.
+`selected.value`. Use `getQueryObjectFieldMetadata(selected.value)` from
+`@altopelago/sansa/query-metadata` to inspect endpoint types and exact
+numeric spellings. A container in the ordering comparison is rejected
+without walking its descendants. The live `pathProjectionSet` supports `countValues`.
 For path extraction, use `queryPaths` with `select .`. Binding queries
 continue to read stored depth as `.depth`.
 

@@ -5,7 +5,7 @@ import { resolveValues } from '@altopelago/sansa/semantic-values';
 
 export const predicate = { type: 'symbol', value: 'knows' };
 
-export async function example(t, { coverage, parallel = false, depths, omitName, query = true } = {}) {
+export async function example(t, { coverage, parallel = false, depths, names, omitName, query = true } = {}) {
   const links = [['Alice', 'Bob'], ['Alice', 'Carol'], ['Bob', 'Carol'],
     ['Bob', 'Dave'], ['Dave', 'Carol']];
   if (parallel) links.push(['Alice', 'Bob'], ['Alice', 'Alice']);
@@ -15,10 +15,11 @@ export async function example(t, { coverage, parallel = false, depths, omitName,
   const people = ['Alice', 'Bob', 'Carol', 'Dave'].map(name => ({
     name, address: '$.' + name, children: [
       ...(name === omitName ? [] : [
-        { name: 'name', address: '$.' + name + '.name', semanticType: 'string', value: name },
+        { name: 'name', address: '$.' + name + '.name', semanticType: 'string', value: names?.[name] ?? name },
       ]),
       ...(depths?.[name] === undefined ? [] : [
-        { name: 'depth', address: '$.' + name + '.depth', semanticType: 'number', value: depths[name] },
+        { name: 'depth', address: '$.' + name + '.depth', semanticType: 'number', value: depths[name],
+          ...(typeof depths[name] === 'string' && { numericLexeme: depths[name] }) },
       ]),
     ],
   }));

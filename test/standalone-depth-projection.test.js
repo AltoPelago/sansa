@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { projectPathDepths, PATH_DEPTH_PROJECTION, queryPaths, extractPaths, subgraph }
   from '@altopelago/sansa/graph';
 import { countValues, queryValues } from '@altopelago/sansa/semantic-values';
+import { getQueryObjectFieldMetadata } from '@altopelago/sansa/query-metadata';
 import { example } from './helpers/standalone-subgraph.js';
 
 const source = `from paths
@@ -79,5 +80,24 @@ test('G7 requires Query authority and retains incomplete scope through empty pro
   const empty = extractPaths(queryPaths(paths, 'from paths order by depth select .').value, { indices: [] });
   for (const invalid of ['order by .depth', 'order by end.depth']) {
     assert.throws(() => projectPathDepths(empty, source.replace('order by depth', invalid)), { code: 'unsupported' });
+  }
+});
+
+test('G7 preserves distinct scalar descriptors for identical text and exact numeric spelling', async t => {
+  const exact = '9007199254740993';
+  const { paths } = await example(t, { names: { Carol: exact }, depths: { ...depths, Carol: exact } });
+  const result = projectPathDepths(paths, source.replace('4000', '9007199254740991'));
+  assert(result.ok);
+  assert.equal(result.value.occurrences.length, 2);
+  for (const { value } of result.value.occurrences) {
+    const fields = value.selected.value;
+    assert.equal(fields.location, exact);
+    assert.equal(fields.oceanDepth, exact);
+    const descriptors = getQueryObjectFieldMetadata(fields);
+    assert.equal(descriptors.location.semanticType, 'string');
+    assert.equal(descriptors.oceanDepth.semanticType, 'number');
+    assert.equal(descriptors.oceanDepth.numericLexeme, exact);
+    assert.equal(descriptors.depth.numericLexeme, String(value.candidate.depth));
+    assert.equal(fields.depth, value.candidate.depth);
   }
 });

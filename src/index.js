@@ -4332,9 +4332,10 @@ function evaluateBinaryExpression(expression, currentBinding, namespace, options
   );
   if (nativeStructuralEquality !== undefined) return nativeStructuralEquality;
 
-  const leftScalar = expectComparableQueryValue(left.value, namespace);
+  const structural = expression.operator === '==' || expression.operator === '!=';
+  const leftScalar = expectComparableQueryValue(left.value, namespace, structural);
   if (!leftScalar.ok) return leftScalar;
-  const rightScalar = expectComparableQueryValue(right.value, namespace);
+  const rightScalar = expectComparableQueryValue(right.value, namespace, structural);
   if (!rightScalar.ok) return rightScalar;
   return compareQueryScalars(expression.operator, leftScalar, rightScalar, options);
 }
@@ -6987,7 +6988,7 @@ function expectScalarQueryValue(value, namespace) {
   };
 }
 
-function expectComparableQueryValue(value, namespace) {
+function expectComparableQueryValue(value, namespace, structural) {
   if (value.type === 'object') {
     return {
       ok: true,
@@ -7008,7 +7009,7 @@ function expectComparableQueryValue(value, namespace) {
       error: queryEvaluateError('SANSA_QUERY_EVALUATE_CARDINALITY', 'Expected one binding but resolved multiple bindings'),
     };
   }
-  return getBindingComparableValue(namespace, value.bindings[0]);
+  return getBindingComparableValue(namespace, value.bindings[0], structural);
 }
 
 function unwrapQueryValue(value, namespace) {
@@ -7023,10 +7024,16 @@ function getBindingScalarValue(namespace, binding) {
   return { ok: true, value: info.value, metadata: scalarMetadataFromInfo(info) };
 }
 
-function getBindingComparableValue(namespace, binding) {
+function getBindingComparableValue(namespace, binding, structural) {
   const scalar = getBindingScalarValue(namespace, binding);
   if (scalar.ok && !(scalar.value === undefined && isContainerBinding(namespace, binding))) return scalar;
-  if (!isContainerBinding(namespace, binding)) return scalar;
+  const containerKind = containerKindFromBinding(namespace, binding);
+  if (containerKind === undefined) return scalar;
+  // Ordering only needs the category. Preserve the ordinary comparison
+  // diagnostic and right operand checks without materializing this tree.
+  if (!structural) {
+    return { ok: true, value: undefined, metadata: { kind: 'container', category: 'container', containerKind } };
+  }
   const container = materializeContainerComparableValue(namespace, binding);
   if (!container.ok) return container;
   return {
