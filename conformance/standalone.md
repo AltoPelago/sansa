@@ -129,3 +129,31 @@ Five budget cases limit the projection alone. Three Paths survive the
 filter, including two routes to Carol. Check the observed refused unit
 on exhaustion or the ordered surviving ordinals on success. The empty
 filter result must succeed at zero.
+
+### G16 cross-operation checks
+
+These are local checks in addition to snapshot 0.5. They use a single
+ordinary view with string, symbol and toggle predicates. The semantic
+tests follow a singleton Binding Set through expansion, intact Path
+selection, extraction and derived projection. They compare the two
+routes to Carol and check the meaning of the output key `depth` on
+both Binding and Path inputs. A separate test verifies narrowing before
+equality, including the original assertion positions in the mixed set.
+
+Run the semantic and budget tests separately. The budget tests distinguish
+examined assertions, narrowed members, comparisons, projected records
+and count inputs. They include two occurrences of the same selected Path.
+
+```console
+node --test test/standalone-projections.test.js
+node --test test/standalone-projections-budget.test.js
+```
+
+For the presentation check, use the pinned roadmap checkout above and
+the markdown-it 14.1.1 CLI with default table rendering. The checker
+reads rendered HTML from standard input. This optional check is independent
+of SANSA execution and the CTS case counts.
+
+```console
+markdown-it "$SANSA_STANDALONE_ROADMAP/sansa/proposals/SANSA.Graph.md" | node scripts/check-standalone-predicate-table.mjs
+```
