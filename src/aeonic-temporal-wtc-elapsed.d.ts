@@ -167,3 +167,68 @@ export interface ElapsedContext {
   ): ElapsedResult<Difference>;
 }
 export function createElapsedContext(options: ElapsedOptions): ElapsedContext;
+
+export const MATERIALIZATION_PROFILE: 'aeon.wtc.elapsed-materialization.v1';
+export const MATERIALIZATION_BINDING: 'aeonic.operations.temporal.wtc-elapsed-materialization.v1';
+export const MATERIALIZATION_CAPABILITY: 'Aeonic.Operations.Temporal.WTC.ElapsedMaterialization';
+type MaterializationLimit =
+  | Exclude<
+      OperationLimit,
+      | 'authorityResponseBytes'
+      | 'authorityResponseBytesTotal'
+      | 'candidatesPerQuery'
+      | 'candidatesTotal'
+      | 'authorityWork'
+      | 'mappingWork'
+      | 'workspaceDigits'
+    >
+  | 'literalCharacters';
+export const MATERIALIZATION_LIMITS: Readonly<Record<MaterializationLimit, number>>;
+export interface ElapsedMaterializationPolicy {
+  profile?: typeof MATERIALIZATION_PROFILE;
+  form: 'local-wtc' | 'utc-wtc';
+  fractionScale: 'minimal' | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+}
+export interface ElapsedMaterializationOptions {
+  allow: readonly Pick<ElapsedPosition, 'mappingAuthority' | 'timezoneAuthority'>[];
+  profile?: typeof MATERIALIZATION_PROFILE;
+  verify?: (input: Readonly<{ record: ElapsedInstant; evidence: string }>) => { verified: boolean };
+  trustStore?: WtcTrustStore;
+  available?: boolean;
+  capacity?: Partial<typeof MATERIALIZATION_LIMITS>;
+  resourceLimits?: Partial<typeof MATERIALIZATION_LIMITS>;
+}
+export interface ElapsedMaterializationCallOptions
+  extends Pick<ElapsedCallOptions, 'cancelled' | 'now' | 'deadline' | 'evidence'> {
+  handles?: { instant: ElapsedHandle };
+  resourceLimits?: Partial<typeof MATERIALIZATION_LIMITS>;
+}
+export type ElapsedMaterializationResult =
+  | { readonly result: Diagnostic; readonly handle: null }
+  | {
+      readonly handle: ElapsedHandle;
+      readonly result: Readonly<{
+        outcome: 'value';
+        operation: 'materializeElapsed';
+        value: Readonly<{ literal: Readonly<{ datatype: 'wtc'; text: string }>; instant: ElapsedInstant }>;
+        metadata: Readonly<Required<ElapsedMaterializationPolicy> & { evaluation: 'exact-for-operands' }>;
+        work: Work;
+      }>;
+    };
+export interface ElapsedMaterializationContext {
+  readonly execution: 'sync';
+  readonly controls: readonly ['cancelled', 'deadline'];
+  evaluate(request: unknown, options?: ElapsedMaterializationCallOptions): ElapsedMaterializationResult;
+  evaluateText(
+    request: string | Uint8Array,
+    options?: ElapsedMaterializationCallOptions,
+  ): ElapsedMaterializationResult;
+  materializeElapsed(
+    instant: ElapsedInstant,
+    policy: ElapsedMaterializationPolicy,
+    options?: ElapsedMaterializationCallOptions,
+  ): ElapsedMaterializationResult;
+}
+export function createElapsedMaterializationContext(
+  options: ElapsedMaterializationOptions,
+): ElapsedMaterializationContext;

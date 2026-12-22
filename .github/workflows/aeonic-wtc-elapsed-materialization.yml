@@ -1,0 +1,55 @@
+name: Exact elapsed materialization
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot-0-1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22', '24']
+    env:
+      AEONITE_CTS_ROOT: ${{ github.workspace }}/wtc-cts/cts
+      AEONITE_SPECS_ROOT: ${{ github.workspace }}/wtc-specs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-cts
+          ref: 3b392053c11d546a09ab898c98882a62bdb3aad6
+          path: wtc-cts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aeonite-org/aeonite-specs
+          ref: 889dab49e5d39a1c349349fb41980b25a73a02be
+          path: wtc-specs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install shared runner dependencies
+        run: python3 -m pip install -r wtc-cts/runners/requirements-aeonic-operations.txt
+      - run: node scripts/validate-cts-claims.mjs --claims conformance/aeonic-wtc-elapsed-materialization-claims.json
+      - run: node --test test/wtc-elapsed*.test.js
+      - run: npx --yes --package typescript@5.9.3 tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext test/types/wtc-elapsed.mts
+      - name: Execute frozen and working targets separately
+        run: |
+          for file in src/wtc/wtc-elapsed-materialization-*.json; do
+            cmp "$file" "wtc-specs/resources/aeonic-operations/v1/snapshots/0.1/$(basename "$file")"
+          done
+          npm run --silent cts:aeonic-wtc-elapsed-materialization > actual.json
+          cmp conformance/results/wtc-elapsed-materialization-snapshot-0.1-standalone.json actual.json
+          npm run --silent cts:aeonic-wtc-elapsed-materialization:next > actual.json
+          cmp conformance/results/wtc-elapsed-materialization-next-0.2-standalone.json actual.json
+          npm run --silent cts:aeonic-wtc-elapsed-materialization:integration > actual.json
+          cmp conformance/results/wtc-elapsed-materialization-snapshot-0.1-integration.json actual.json
+          npm run --silent cts:aeonic-wtc-elapsed-materialization:integration:next > actual.json
+          cmp conformance/results/wtc-elapsed-materialization-next-0.2-integration.json actual.json

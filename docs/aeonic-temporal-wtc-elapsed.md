@@ -17,23 +17,60 @@ Run from the repository root with Node 20+ in module mode.
 
 ```js
 import { readFileSync } from 'node:fs';
-import { createWtcTransitionAuthority } from '@altopelago/sansa/temporal-wtc';
-import { createElapsedContext, PROFILE } from '@altopelago/sansa/temporal-wtc-elapsed';
+import { createWtcTransitionAuthority, createWtcTrustStore } from '@altopelago/sansa/temporal-wtc';
+import { createElapsedContext, PROFILE, createElapsedMaterializationContext, MATERIALIZATION_PROFILE } from '@altopelago/sansa/temporal-wtc-elapsed';
 const authority = createWtcTransitionAuthority({
   artifact: readFileSync('src/wtc/demo-authority.json'),
   expectedDigest: 'b59138db9ab45dab1e0d666fec85085c9a2a5b5242b363ecf9771f16d85ec017'
 });
+const trustStore = createWtcTrustStore();
 const ctx = createElapsedContext({
+  trustStore,
   authority, profile: PROFILE, mapping: readFileSync('src/wtc/demo-elapsed.json'),
   pin: {authority:'demo:synthetic', release:'1', sha256:'51531c0dffb541c6980109a418fc0203c52daf38d010464e0eca5d3d6ce6bf6d'}
 });
 const start = {datatype:'wtc', text:'2024-06-30T23:59:59Z&Etc/UTC'};
 const shift = ctx.shiftElapsed(start, {number:{category:'finiteNumber',value:'1'}});
 if (shift.handle) {
-  console.log(shift.result.value.current);
+  const instant = shift.result.value;
+  // These identities come from our own pinned shift in this example.
+  const {mappingAuthority, timezoneAuthority} = instant.current;
+  const formatter = createElapsedMaterializationContext({
+    profile: MATERIALIZATION_PROFILE, trustStore, allow: [{mappingAuthority, timezoneAuthority}]
+  });
+  const output = formatter.materializeElapsed(instant, {
+    form: 'utc-wtc', fractionScale: 'minimal'
+  }, {handles: {instant: shift.handle}});
+  if (output.handle) console.log(output.result.value.literal.text); // 2024-06-30T23:59:60Z&Etc/UTC
   console.log(ctx.differenceElapsed(shift.result.value, start, {}, {handles:{left:shift.handle}}).result);
 }
 ```
+
+## Exact elapsed output
+
+The independent `aeon.wtc.elapsed-materialization.v1` profile formats an
+established instant without resolution, reassessment or authority queries.
+Choose `local-wtc` (numeric offset, including `+00:00`) or `utc-wtc` (`Z`).
+Both retain the authored zone. Supply `fractionScale` as `minimal` or one
+digit of text from `0` through `9`. Output may pad zeros. Inexact scales,
+unrepresentable leap positions and sub-minute local offsets produce
+`unrepresentable_result`. The caller can explicitly request UTC separately.
+
+Configure trusted current mapping and timezone pairs in `allow` independently
+of untrusted input. Share a trust store for native handles. A mismatched
+handle fails without fallback. For a portable record, provide a synchronous
+`verify({record, evidence})` callback that authenticates the entire record
+and its history and returns `{verified: boolean}`. Without trusted provenance,
+no literal or new handle is issued. The current input, verification and output
+limits apply. A successful call returns the unchanged record at
+`result.value.instant` and a handle for chaining. Use both to preserve prior
+approximation and inserted seconds. A bare literal loses that history.
+
+The context also accepts `evaluate` and `evaluateText` requests with
+`MATERIALIZATION_BINDING`, operation `materializeElapsed`, `input.instant`
+and the same policy. Pass native handles separately.
+See the [unpublished frozen contract](https://github.com/aeonite-org/aeonite-specs/blob/889dab49e5d39a1c349349fb41980b25a73a02be/resources/aeonic-operations/v1/snapshots/0.1/aeonic-temporal-wtc-elapsed-materialization-v1.aeon).
+The formatter adapts [Aeonic](https://github.com/AltoPelago/aeonic/tree/6853344eea3d7dedd27f709dc60cda555189249e) under the included MIT license.
 
 ## Choosing an operation
 
@@ -91,3 +128,9 @@ to the Specs checkout. Run `npm run cts:aeonic-wtc-elapsed` for frozen 0.1
 and `npm run cts:aeonic-wtc-elapsed:next` for working coverage.
 The [experimental declaration](../conformance/aeonic-wtc-elapsed-claims.json)
 records protocol evidence. These runs alone cannot certify a provider.
+
+For the [materialization declaration](../conformance/aeonic-wtc-elapsed-materialization-claims.json)
+use the [separate checkout pins](../.github/workflows/aeonic-wtc-elapsed-materialization.yml).
+Run `npm run cts:aeonic-wtc-elapsed-materialization` for standalone snapshot 0.1.
+Append `:integration` for arithmetic chaining. Append `:next` to either
+command for mutable 0.2. The declaration remains experimental.

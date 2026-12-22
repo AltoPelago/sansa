@@ -88,6 +88,8 @@ clocks** in the value operations playground. Explicit profile/clock selectors
 control stepping and materialization; no date or timezone is supplied.
 
 
+Use [exact elapsed output](docs/aeonic-temporal-wtc-elapsed.md#exact-elapsed-output) to format a verified instant as local or UTC-anchored WTC.
+
 The [elapsed API](docs/aeonic-temporal-wtc-elapsed.md) shifts a resolved instant
 by exact SI seconds or subtracts instants across zones. It requires pinned
 time data. Try **A 23-hour calendar day** in the WTC playground.
