@@ -17,6 +17,8 @@ test('G3 independent assertions retain both contributors when Bob is consolidate
       assert.equal(stage.occurrences.length, stage === distinct ? 1 : 2);
     }
     const [first, second] = relationships.occurrences.map(item => item.value);
+    assert(sameBinding(first.source, starts.occurrences[0].value));
+    assert.deepEqual(first.predicate, { type: 'symbol', value: 'knows' });
     assert(sameBinding(first.source, second.source));
     assert(sameBinding(first.target, second.target));
     assert.deepEqual(first.predicate, second.predicate);
@@ -29,8 +31,20 @@ test('G3 independent assertions retain both contributors when Bob is consolidate
       assert.equal(origin, ends.occurrences[i].origins[0]);
       assert.equal(origin.path, path.value);
       assert.equal(origin.source, path.origins[0]);
+      assert.equal(origin.evaluation, paths.envelope.evaluation);
+      assert.equal(origin.ordinal, 0);
+      assert.equal(origin.source.evaluation, paths.envelope.evaluation);
+      assert.equal(origin.source.ordinal, 0);
+      assert.equal(origin.source.contributors, starts.occurrences[0].origins);
       assert.equal(origin.contributors, starts.occurrences[0].origins);
-      const relationship = origin.path.steps[0].relationship;
+      assert.equal(path.value.depth, 1);
+      assert.equal(path.value.steps.length, 1);
+      const [step] = path.value.steps;
+      const { relationship } = step;
+      assert(sameBinding(path.value.start, relationship.source));
+      assert(sameBinding(path.value.end, relationship.target));
+      assert(sameBinding(path.value.end, bob.value));
+      assert.deepEqual(step.predicate, relationship.predicate);
       assert.equal(relationship, relationships.occurrences[i].value);
       assert.equal(relationship.evidence.canonicalAddress, '$.' + order[i]);
     }
