@@ -1136,6 +1136,15 @@ class MaterializationRun extends Run {
           badRecord,
         );
     }
+    // A joint replacement records the same prior position twice. Otherwise
+    // the more recent replacement must already carry the other current pin.
+    if (x.previousMapping && x.previousTimezone)
+      this.need(
+        same(x.previousMapping, x.previousTimezone) ||
+          same(x.previousMapping.timezoneAuthority, x.current.timezoneAuthority) ||
+          same(x.previousTimezone.mappingAuthority, x.current.mappingAuthority),
+        badRecord,
+      );
     // Check consistency before applying the arithmetic field budgets.
     const limits = this.lim;
     this.lim = {
@@ -1170,7 +1179,8 @@ class MaterializationRun extends Run {
         day = seconds / 86400n;
       const delta = parts(pos.tai)[0] - BigInt(pos.leap === 'inserted') - seconds;
       this.need(
-        at >= coordinate('1972-01-01T00:00:00') &&
+        covers(pos.timezoneAuthority, at) &&
+          at >= coordinate('1972-01-01T00:00:00') &&
           delta >= -2147483648n &&
           delta <= 2147483647n &&
           day * 86400n + delta > 0n,

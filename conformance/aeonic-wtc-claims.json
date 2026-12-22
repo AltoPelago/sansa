@@ -213,7 +213,7 @@
       "tools/playground/wtc-worker.mjs": "f3e998ab193dcc6c426f5168912253250f1c744ae51ddaad9c7f5848a04e28dd",
       "tools/playground/wtc.css": "b1d42caeff33c6eb30c585efd2b7befb810dab8ec0c82ebcbf95ee74edec87c6",
       "tools/playground/wtc.html": "43382cc14d55813a8a38e4bf0de27e3cec0bf02a86f220e534852d7f7b9c5939",
-      "tools/playground/wtc.mjs": "b916f2094291504c4e5b775d720eb3d54c66aaa8e55013ac3bd462ff9c0a4ffb"
+      "tools/playground/wtc.mjs": "922c396c5deedb6c20d73e7244823e2557a2972c73da3604e94f5f7bca09f4b2"
     },
     "report_sha256": {
       "results/wtc-frozen-all.json": "84485139f521f5acc64077ab8a8aea26acd16a4d675241620a9da47989a04289",

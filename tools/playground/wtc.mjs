@@ -201,7 +201,11 @@ function sources(preferLatest = false) {
       );
   });
   if (selected) instants.value = selected;
-  if (instants.selectedIndex < 0 || preferLatest) instants.selectedIndex = instants.options.length - 1;
+  // A failed format has no new instant. Retrying with another scale must
+  // still use the chosen step, even when newer instants are available.
+  const newest = latest.at(-1)?.result.value;
+  if (instants.selectedIndex < 0 || (preferLatest && (newest?.current || newest?.instant)))
+    instants.selectedIndex = instants.options.length - 1;
   for (const [id, title] of [
     ['elapsed-from', 'Enter a claim'],
     ['duration-from', 'Enter seconds'],

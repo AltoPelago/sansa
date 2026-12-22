@@ -122,7 +122,7 @@
       "test/types/wtc-civil-day.mts": "72da7f3b5e86cb4fbb4527a8831c0c094592097ead389cb2ff8f376ac2a625a2",
       "tools/playground/wtc-program.mjs": "c9dbfaa4761b6ccc42ecb47ea4fb8e53ba3cc3f72ced5dac1fd40e828592b921",
       "tools/playground/wtc-worker.mjs": "f3e998ab193dcc6c426f5168912253250f1c744ae51ddaad9c7f5848a04e28dd",
-      "tools/playground/wtc.mjs": "b916f2094291504c4e5b775d720eb3d54c66aaa8e55013ac3bd462ff9c0a4ffb",
+      "tools/playground/wtc.mjs": "922c396c5deedb6c20d73e7244823e2557a2972c73da3604e94f5f7bca09f4b2",
       "tools/playground/wtc.html": "43382cc14d55813a8a38e4bf0de27e3cec0bf02a86f220e534852d7f7b9c5939",
       ".github/workflows/aeonic-wtc.yml": "e3b4d99c46714c209b5569232d3638b660b92095d97d598739762c2608f692c2"
     },
