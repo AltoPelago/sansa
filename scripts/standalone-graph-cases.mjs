@@ -342,6 +342,20 @@ function distinctRoutes(view, input, explicit) {
   const groupLimits = explicit ? { ...limits, maxSteps: 100_000, maxContributors: 10_000 } : undefined;
   const rows = read(queryValues(view, 'from $.people.* select .', {}, input.coverage));
   const starts = selectedBindings(rows, input.repeat, limits);
+  assert.equal(starts.occurrences.length, input.repeat.length);
+  for (const [ordinal, item] of starts.occurrences.entries()) {
+    const row = rows.occurrences[input.repeat[ordinal]].value;
+    assert.equal(row.selected.type, 'bindingSet');
+    assert.equal(row.selected.occurrences.length, 1);
+    const [selected] = row.selected.occurrences;
+    assert(sameBinding(item.value, row.candidate));
+    assert.equal(item.value, selected.value);
+    assert.equal(item.origins.length, 1);
+    const [origin] = item.origins;
+    assert.equal(origin.evaluation, starts.envelope.evaluation);
+    assert.equal(origin.ordinal, ordinal);
+    assert.equal(origin.source, selected.origins[0]);
+  }
   const options = { ...(explicit && expansionLimits), allowIncompleteStarts: input.coverage?.complete === false };
   const oneStep = item => {
     assert.equal(item.value.steps.length, 1);
