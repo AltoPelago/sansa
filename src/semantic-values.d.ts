@@ -40,7 +40,7 @@ export interface EvaluationEnvelope extends Coverage {
   readonly source: string
   readonly evaluation: symbol
   readonly operations: readonly ('resolve' | 'query' | 'selectedBindings' | 'distinctBindings' | 'count' | 'relationships' | 'oneHop' | 'expand' | 'relationshipQuery'
-    | 'pathQuery' | 'extractPaths' | 'endpoints' | 'subgraph')[]
+    | 'pathQuery' | 'extractPaths' | 'distinctPaths' | 'endpoints' | 'subgraph')[]
   readonly reasons: readonly string[]
   readonly valueProfile?: string
 }
@@ -88,7 +88,7 @@ export declare function distinctBindings<B extends ViewBinding, O extends Origin
 export declare function countValues<B extends ViewBinding>(
   input: BindingSet<B> | ResultSet<B> | import('./graph.js').RelationshipSet<B> | import('./graph.js').PathSet<B>
     | import('./graph.js').RelationshipResultSet<B> | import('./graph.js').PathResultSet<B>
-    | import('./graph.js').PathProjectionSet<B>,
+    | import('./graph.js').PathProjectionSet<B> | import('./graph.js').DistinctPathSet<B>,
   limits?: { maxInputs: number }
 ): { readonly type: 'count', readonly value: number, readonly envelope: EvaluationEnvelope }
 

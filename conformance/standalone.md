@@ -192,3 +192,39 @@ Physical scan controls remain separate from the shared logical budgets.
 node --test test/standalone-assertions.test.js
 node --test test/standalone-assertions-budget.test.js
 ```
+
+### G9 repeated starts and distinct Paths
+
+The experimental Graph Transform `distinctPaths(paths, limits)` keeps the
+first Path for each start binding and ordered Step sequence. In this local
+profile each Relationship has one forward, asserted interpretation with
+a fixed typed predicate. A traversal shares that Relationship across visits.
+Independent evidence remains distinct even when both endpoints agree.
+
+Starting Alice twice over R1 yields two occurrences, one distinct Path and
+one Bob. Each retained origin includes the original Path, its position in
+the supplied sequence (`pathOrdinal`), its traversal origin (`source`), the
+start ordinal and contributors. Query extraction also retains `queryOrigin`.
+Grouping follows supplied order, including repeated and reordered records.
+
+The result is a `distinctPathSet`. Use `countValues`, `endpoints` or
+`distinctPaths` on it. Endpoints retain all group origins. Query and
+`subgraph` currently require ungrouped Paths. To use those operations,
+apply them before consolidation. Upstream coverage and reasons survive
+even on empty results. All operations require a live owning view.
+
+Traversal charges every occurrence before consolidation. The Transform
+defaults to 10,000 input occurrences, 10,000 output representatives,
+100,000 Step visits and 10,000 retained contributors. Set `maxInputs`,
+`maxResults`, `maxSteps` and `maxContributors` independently. Every Step
+of every ungrouped input counts, including repeated Paths. Reapplying the
+Transform reuses frozen groups without visiting Steps and checks the
+retained contributor count. Exhaustion fails without partial output.
+
+These local checks leave repeated physical discovery within one prefix
+unqualified. The shared snapshot remains at 0.7.
+
+```console
+node --test test/standalone-distinct-paths.test.js
+node --test test/standalone-distinct-paths-budget.test.js
+```
