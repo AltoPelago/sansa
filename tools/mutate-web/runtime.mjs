@@ -111,7 +111,7 @@ export async function runMutationForWorkbench({
     };
   }
 
-  const targetResult = enforceTargetSurfaceForWorkbench(planResult.plan, targetProfile.id);
+  const targetResult = enforceTargetSurfaceForWorkbench(planResult.plan, targetProfile.id, normalizedSourceKind);
   if (!targetResult.ok) {
     return {
       ok: false,
@@ -230,8 +230,29 @@ export function enforceMutationPolicyForWorkbench(plan, namespace, policySource)
   return { ok: true, diagnostics: [] };
 }
 
-function enforceTargetSurfaceForWorkbench(plan, targetFormat) {
-  return validateMutationPlanTarget(plan, targetFormat ?? 'aeon');
+function enforceTargetSurfaceForWorkbench(plan, targetFormat, sourceKind) {
+  const result = validateMutationPlanTarget(plan, targetFormat);
+  if (!result.ok || sourceKind !== 'aeon') return result;
+
+  // Named AEON nodes use their tag as their key. Check the whole plan
+  // before invoking any write hook, including for atomic batches.
+  for (const [operationIndex, operation] of plan.operations.entries()) {
+    if (operation.op !== 'create' && operation.op !== 'replace') continue;
+    if (representationKindFromHints(operation) !== 'node') continue;
+    const name = operation.op === 'create' ? operation.name : operation.target.binding.name;
+    const tag = operation.value?.tag;
+    if (name !== undefined && tag !== undefined && name !== tag) {
+      return { ok: false, errors: [{
+        code: 'SANSA_MUTATE_TARGET_UNSUPPORTED_VALUE',
+        message: 'A named node tag must match its member name',
+        phase: 'target',
+        operationIndex,
+        targetFormat,
+        valuePath: `operations[${operationIndex}].value.tag`,
+      }] };
+    }
+  }
+  return result;
 }
 
 function describeMutationTargetProfile(targetFormat) {
@@ -505,7 +526,7 @@ function mutableNamespace(namespace) {
       observedState: (binding) => binding.revision ?? 0,
       sameBinding: (left, right) => left === right || left?.[HANDLE_PROPERTY] === right?.[HANDLE_PROPERTY],
       create(parent, name, value, operation) {
-        const validation = validateAeonWorkbenchValue(value, operation, 'value', name);
+        const validation = validateAeonWorkbenchValue(value, operation);
         if (!validation.ok) return validation;
         const child = bindingFromJsonValue(value, {
           name,
@@ -519,7 +540,7 @@ function mutableNamespace(namespace) {
         return { binding: child, resultingAddress: child.address };
       },
       replace(target, value, operation) {
-        const validation = validateAeonWorkbenchValue(value, operation, 'value', target.name);
+        const validation = validateAeonWorkbenchValue(value, operation);
         if (!validation.ok) return validation;
         const replacement = bindingFromJsonValue(value, {
           name: target.name,
@@ -839,9 +860,9 @@ function ensureAttributeSpace(binding) {
   return binding.attributeSpace;
 }
 
-function validateAeonWorkbenchValue(value, hints = {}, path = 'value', memberName) {
+function validateAeonWorkbenchValue(value, hints = {}, path = 'value') {
   const representation = representationKindFromHints(hints);
-  if (representation === 'node') return validateAeonWorkbenchNodeValue(value, path, memberName);
+  if (representation === 'node') return validateAeonWorkbenchNodeValue(value, path);
   const scalarValidation = validateAeonWorkbenchScalarValue(value, representation, path);
   if (!scalarValidation.ok) return scalarValidation;
   if (Array.isArray(value)) {
@@ -861,7 +882,7 @@ function validateAeonWorkbenchValue(value, hints = {}, path = 'value', memberNam
   return { ok: true };
 }
 
-function validateAeonWorkbenchNodeValue(value, path, memberName) {
+function validateAeonWorkbenchNodeValue(value, path) {
   if (value === undefined || value === null) return { ok: true };
   if (Array.isArray(value)) return validateAeonWorkbenchValue(value, {}, `${path}.children`);
   if (typeof value !== 'object') {
@@ -869,9 +890,6 @@ function validateAeonWorkbenchNodeValue(value, path, memberName) {
   }
   if (value.tag !== undefined && !validNodeTag(value.tag)) {
     return invalidAeonWorkbenchValue('Node tags must be non-empty AEON identifiers', `${path}.tag`);
-  }
-  if (memberName !== undefined && value.tag !== undefined && value.tag !== memberName) {
-    return invalidAeonWorkbenchValue('A named node tag must match its member name', `${path}.tag`);
   }
   if (value.children !== undefined && !Array.isArray(value.children)) {
     return invalidAeonWorkbenchValue('Node children must be a list when provided', `${path}.children`);
@@ -1334,11 +1352,11 @@ function renderNamedBinding(binding, depth) {
 function renderAnonymousBinding(binding, depth) {
   if (binding.representationKind === 'node') return renderNode(binding, depth);
   const indent = '  '.repeat(depth);
-  const datatype = renderDatatype(binding);
-  const attributes = renderIdentity(binding) + renderInlineAttributes(binding);
-  const head = attributes
-    ? `${indent}${attributes}:${datatype} = `
-    : `${indent}`;
+  // An identity needs an assignment, but it must not force a JS-derived
+  // datatype on a reference or an untyped container.
+  const metadata = renderIdentity(binding) + renderInlineAttributes(binding);
+  const type = binding.semanticType == null ? '' : `:${binding.semanticType}`;
+  const head = metadata ? `${indent}${metadata}${type} = ` : indent;
   return renderBindingAssignment(binding, depth, head);
 }
 

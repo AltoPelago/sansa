@@ -150,8 +150,8 @@ host-shaped resolver input directly.
 When the Mutate workbench writes AEON, a named node uses its tag as the
 member name. Creating `$.types.badge` with `:node, <badge("new")>` produces
 `<badge:node("new")>` inside `types`. A structured request can omit the tag
-to use the member name. Apply rejects a conflicting tag to avoid writing to
-a different address. Indexed siblings can repeat tags.
+to use the member name. The workbench rejects a conflicting tag during
+target validation, before applying any operation. Indexed siblings can repeat tags.
 
 In text mode, failed parses and evaluations render compact diagnostic lines
 with phase and candidate context when available. JSON mode exposes the full

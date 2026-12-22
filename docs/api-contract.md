@@ -671,7 +671,9 @@ The workbench AEON adapter materializes JSON values according to container `kind
 }
 ```
 
-Because Source Result output is AEON, the workbench adapter rejects JSON payloads that cannot be rendered as legal AEON. Ordinary object member and node attribute names may be empty strings and retain normal uniqueness rules. Missing or nonstring names and malformed node payloads fail before any mutation is applied; node tags retain their nonempty requirement.
+Because Source Result output is AEON, the workbench adapter rejects JSON payloads that cannot be rendered as legal AEON. Ordinary object member and node attribute names may be empty strings and retain normal uniqueness rules. Missing or nonstring names and malformed node payloads fail before any mutation is applied.
+
+An explicit `value.tag` must be a nonempty AEON identifier. For a named node it must also match the member name. When omitted, the workbench derives the tag from that name, including the empty name, which renders as `<"":node>`. Existing quoted tags and empty tags in AEON source are preserved. Indexed siblings can repeat tags.
 
 The planner retains the in-process binding object, canonical address, optional `bindingHandle`, and optional `observedState`. `binding`, `bindingHandle`, and `observedState` are local namespace-adapter artifacts; they are not SANSA wire-format fields. Before apply, the implementation resolves each exact address again and rejects stale targets if the resolved binding no longer matches the planned binding identity. This protects positional addresses such as `$.items[2]` from silent index drift. Ordered `insert` and `move` anchors are checked with the same stale-target rule before their hooks run.
 
