@@ -38,12 +38,12 @@
         "sha256": "b5970ce07a77f17947766048d29ff80b61a483641c8d41d905cccc80c633aa0b"
       }
     },
-    "source_base_commit": "28fbf247ca4b822448aa9a1e04e43483c2b6073b",
+    "source_base_commit": "5094fa153765d89dc3864eb699d235b8dd661909",
     "adapted_from": "AltoPelago/aeonic@d88f7529e1ef43745e09d6b4c33dd6d2366f2422",
     "files": {
       "src/aeonic-string.js": "de5ffe47ae1e3a4637929177b8388d066d887f1ec7c5f38d98c19936b3840321",
       "src/aeonic-string-admission.js": "009561f9585c234376dda73e12ba2963f255948815258c3da704048a153500d8",
-      "src/aeonic-string.d.ts": "b260eab4d5092bf997ffba02cc0922fe08fadb4bd6a5982ae7920e7b15383b2b",
+      "src/aeonic-string.d.ts": "c91709375e475055ec668f7147735278059bc4c172df9bc414ca43cdf51f84f6",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
       "src/aeonic-arithmetic-binding.js": "25cefa1725b011fd5c7a1d3131576a629956d50746d29b4da4a2a77a799ed56b",
       "scripts/string-cts.mjs": "57f00a182573b13d0ddcbe90f82c6c9d100f1eced4a6dc95838181d04a651f61",
@@ -51,7 +51,7 @@
       "test/string.test.js": "c81609d43b014e4bd290e16d45363ab31afd80cc4d89cc21edce0843bc166b3d",
       "test/string-editor.test.js": "71c3bc84245263b4dfd814195427580a7512395a170f49ac4ae931d05d6064a9",
       "test/string-snapshot.test.js": "b8d3dca773e86ff38f7d73a49136d325224ae9e71d6bb31f485b319b0a1aed0e",
-      "test/types/string.mts": "c119af91514ffad1e8b46691a7bf9f79d6f573d312889131e617402df3b066fc",
+      "test/types/string.mts": "e21d32a875b296dd950884b50187e804d21c4c139df999910051862faecbff8d",
       "tools/playground/strings.mjs": "df36aaceae6d5eeb581b2ea6f44b1f8003b61a6feb02dab730496e51c8dd147c",
       "tools/playground/strings.html": "b2c06a101e00570be738c6e0a26a2ec539df2089a3cad9faf1f3dffd04f1ab73",
       "tools/playground/strings.css": "082b477276b4614422cd2e0a83e1b00502f27e8e8fabeed0487b1c7650cb84dd",

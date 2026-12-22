@@ -1,3 +1,5 @@
+import type { AeonicRationalArithmeticValueResult } from './aeonic-rational-arithmetic.js';
+
 export const BINDING: 'aeonic.operations.string.v1';
 export const PROFILE: 'aeon.string.scalar.v1';
 export const CAPABILITY: 'StringOperations';
@@ -16,7 +18,7 @@ type NumberValue = { readonly category: 'finiteNumber'; readonly value: string }
 type History = 'none-declared' | 'approximation-declared';
 export type StringIndex = NumberValue
   | { readonly number: NumberValue; readonly history?: History }
-  | { readonly number: { readonly category: 'exactNumber'; readonly coefficient: string; readonly exponent: string }; readonly history: History };
+  | AeonicRationalArithmeticValueResult['value'];
 interface Operands {
   length: readonly [StringValue];
   charAt: readonly [StringValue, StringIndex];
