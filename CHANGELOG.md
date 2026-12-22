@@ -7,6 +7,9 @@ versions may still include breaking changes when the SANSA specifications move.
 
 ## Unreleased
 
+- Add experimental Graph `distinctPaths` for repeated starts, with ordered
+  provenance, endpoint extraction, counting and independent limits.
+
 - Add experimental named-zone elapsed shifts and differences with a synchronous
   JavaScript API, TypeScript declarations and synthetic WTC playground examples.
 

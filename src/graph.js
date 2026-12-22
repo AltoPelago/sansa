@@ -379,9 +379,9 @@ function compilePathQuery(source) {
   return { id: PATH_QUERY, filter: parsed.query, descending: false };
 }
 
-function pathInput(input, type, maxInputs, maxResults) {
+function pathInput(input, type, maxInputs, maxResults, allowDistinct = false) {
   const view = owner(input);
-  requireGraph(view && input.type === type);
+  requireGraph(view && (input.type === type || (allowDistinct && input.type === 'distinctPathSet')));
   requireGraph(input.occurrences.length <= limit(maxInputs), 'exhausted');
   limit(maxResults);
   view.location(view.namespace.root);
@@ -501,11 +501,67 @@ export function extractPaths(input, { indices, maxInputs = 10_000, maxResults = 
     operations: freeze([...input.envelope.operations, 'extractPaths']) }, items);
 }
 
+// A Path Set comes from one traversal. In this directed profile each
+// Relationship is interned by the graph, with one forward, asserted Step
+// interpretation and a fixed typed predicate. A Step object itself is new
+// on every visit, so it cannot key repeated starts.
+export function distinctPaths(input, { maxInputs = 10_000, maxResults = 10_000,
+  maxSteps = 100_000, maxContributors = 10_000 } = {}) {
+  const view = pathInput(input, 'pathSet', maxInputs, maxResults, true);
+  let stepsLeft = limit(maxSteps);
+  let originsLeft = limit(maxContributors);
+  const roots = new Map();
+  const items = [];
+  for (const [pathOrdinal, item] of input.occurrences.entries()) {
+    const path = item.value;
+    requireGraph(item.origins.length <= originsLeft, 'exhausted');
+    originsLeft -= item.origins.length;
+    if (input.type === 'distinctPathSet') {
+      // Already grouped. Reuse the frozen representative and its provenance.
+      admit(items.length, maxResults);
+      items.push(item);
+      continue;
+    }
+    requireGraph(path.steps.length <= stepsLeft, 'exhausted');
+    stepsLeft -= path.steps.length;
+    const start = path.start.identity.bindingId;
+    if (!roots.has(start)) roots.set(start, { children: new Map() });
+    let node = roots.get(start);
+    for (const step of path.steps) {
+      const edges = node.children;
+      if (!edges.has(step.relationship)) {
+        // A new prefix cannot end at an existing representative.
+        if (items.length === maxResults) admit(items.length, maxResults);
+        edges.set(step.relationship, { children: new Map() });
+      }
+      node = edges.get(step.relationship);
+    }
+    if (!node.member) {
+      admit(items.length, maxResults);
+      node.member = { value: path, origins: [] };
+      items.push(node.member);
+    }
+    const source = item.origins[0];
+    node.member.origins.push(freeze({ ...source, source, path, pathOrdinal }));
+  }
+  for (const item of items) {
+    freeze(item.origins);
+    freeze(item);
+  }
+  return collection(view, 'distinctPathSet', { ...input.envelope,
+    distinctLimits: freeze({ maxInputs, maxResults, maxSteps, maxContributors }),
+    operations: freeze([...input.envelope.operations, 'distinctPaths']) }, items);
+}
+
 export function endpoints(input, { maxInputs = 10_000, maxResults = 10_000 } = {}) {
-  const view = pathInput(input, 'pathSet', maxInputs, maxResults);
+  const view = pathInput(input, 'pathSet', maxInputs, maxResults, true);
   const items = [];
   for (const item of input.occurrences) {
     admit(items.length, maxResults);
+    if (input.type === 'distinctPathSet') {
+      items.push(freeze({ value: item.value.end, origins: item.origins }));
+      continue;
+    }
     // Several paths from the same start can end at the same binding.
     const origin = freeze({ ...item.origins[0], source: item.origins[0], path: item.value });
     items.push(freeze({ value: item.value.end, origins: freeze([origin]) }));

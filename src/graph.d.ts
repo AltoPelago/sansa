@@ -247,6 +247,30 @@ export declare function extractPaths<B extends ViewBinding>(
   input: PathResultSet<B>, options?: PathLimits & { readonly indices?: readonly number[] }
 ): ExtractedPathSet<B>
 
+export interface DistinctPathLimits extends PathLimits {
+  readonly maxSteps?: number
+  readonly maxContributors?: number
+}
+
+export interface DistinctPathOrigin<B extends ViewBinding> extends Origin {
+  readonly source: Origin
+  readonly path: Path<B>
+  readonly pathOrdinal: number
+  readonly contributors: readonly Origin[]
+  readonly queryOrigin?: Origin
+}
+
+export interface DistinctPathSet<B extends ViewBinding>
+  extends Collection<'distinctPathSet', Path<B>, DistinctPathOrigin<B>> {
+  readonly envelope: PathSet<B>['envelope'] & {
+    readonly distinctLimits: Required<DistinctPathLimits>
+  }
+}
+
+export declare function distinctPaths<B extends ViewBinding>(
+  input: PathSet<B> | DistinctPathSet<B>, options?: DistinctPathLimits
+): DistinctPathSet<B>
+
 export interface EndpointSet<B extends ViewBinding> extends BindingSet<B> {
   readonly occurrences: readonly {
     readonly value: BindingValue<B>
@@ -262,6 +286,10 @@ export interface EndpointSet<B extends ViewBinding> extends BindingSet<B> {
 export declare function endpoints<B extends ViewBinding>(
   input: PathSet<B>, options?: PathLimits
 ): EndpointSet<B>
+
+export declare function endpoints<B extends ViewBinding>(
+  input: DistinctPathSet<B>, options?: PathLimits
+): BindingSet<B, DistinctPathOrigin<B>>
 
 export interface SubgraphLimits extends PathLimits {
   readonly maxContributors?: number
