@@ -110,7 +110,7 @@ containers:object = {
   }
   series:list<number> = [1, 2]
   pair:tuple = ("x", 1)
-  nodeValue:node = <tag("hello")>
+  <nodeValue:node("hello")>
 }
 
 labels:list<object> = [

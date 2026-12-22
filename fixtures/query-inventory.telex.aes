@@ -25,6 +25,25 @@ kind=PointerReference
 datatype=number
 value=$.target
 
+path=$.prices
+kind=ObjectNode
+datatype=object
+
+path=$.prices.display
+kind=RadixLiteral
+datatype=decimal
+value=19.9900
+
+path=$.prices.binaryTwo
+kind=RadixLiteral
+datatype=radix[2]
+value=10
+
+path=$.prices.decimalTwo
+kind=RadixLiteral
+datatype=decimal
+value=2
+
 path=$.types
 kind=ObjectNode
 datatype=object
@@ -509,13 +528,10 @@ value=1
 
 path=$.containers.nodeValue
 kind=NodeLiteral
+tag=nodeValue
 datatype=node
 
 path=$.containers.nodeValue[0]
-kind=NodeHead
-value=tag
-
-path=$.containers.nodeValue[0][0]
 kind=StringLiteral
 value=hello
 

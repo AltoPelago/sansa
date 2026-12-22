@@ -597,8 +597,8 @@ testAeonRuntime('mutate web runtime applies representative instruction example f
       match: /pairingInstruction:tuple = \(\s*"sku"\s*7\s*\)/,
     },
     {
-      instruction: 'create $.types.badgeInstruction with :node, <badge("new", 3)>',
-      match: /badgeInstruction:node = <badge\(\s*"new"\s*3\s*\)>/,
+      instruction: 'create $.types.badgeInstruction with :node, <badgeInstruction("new", 3)>',
+      match: /<badgeInstruction:node\(\s*"new"\s*3\s*\)>/,
     },
     {
       instruction: 'insert before $.inventory.items[1] in $.inventory.items with :object, { sku = "B-150" name = "Brace" qty = 4 category = "hardware" }',
@@ -757,8 +757,8 @@ testAeonRuntime('mutate web runtime creates typed AEON containers', async () => 
   assert.match(result.source, /settings:object = \{/);
   assert.match(result.source, /aliases:list<string> = \[/);
   assert.match(result.source, /pairing:tuple = \(/);
-  assert.match(result.source, /badge:node = <badge\(/);
-  assert.match(result.source, /nodeValue:node = <tag\(/);
+  assert.match(result.source, /<badge:node\(/);
+  assert.match(result.source, /<nodeValue:node\(/);
 
   const rendered = await namespaceFromAeonSource(result.source);
   assert.equal(rendered.ok, true, JSON.stringify(rendered.errors ?? []));
@@ -1552,4 +1552,91 @@ testAeonRuntime('mutate web runtime applies empty member creation, replacement a
     assert.equal((await namespaceFromAeonSource(source)).ok, true);
   }
   assert.doesNotMatch(source, /""/);
+});
+
+testAeonRuntime('node rendering retains direct children, IDs, attributes and quoted tags', async () => {
+  const source = String.raw`<book\v\@{rank\u\:number=1}:node(\text\:string="Hi", <part\p\("nested")>)>
+items:list<node> = [<"a b">, <"">]`;
+  const result = await runMutationForWorkbench({
+    source,
+    mode: 'apply',
+    requestSource: JSON.stringify({ op: 'create', parent: '$', name: 'extra', value: 42 }),
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.doesNotMatch(result.source, /:undefined/);
+  const rendered = await namespaceFromAeonSource(result.source, { identityAware: true });
+  assert.equal(rendered.ok, true, JSON.stringify(rendered.errors));
+  const [book, items] = rendered.namespace.root.children;
+  assert.equal(book.identity, 'v');
+  assert.equal(book.attributeSpace.children[0].identity, 'u');
+  assert.deepEqual(book.children.map(child => [child.address, child.identity]), [
+    ['$.book[0]', 'text'], ['$.book[1]', 'p'],
+  ]);
+  assert.equal(book.children[1].nodeTag, 'part');
+  assert.deepEqual(items.children.map(child => child.nodeTag), ['a b', '']);
+});
+
+testAeonRuntime('named node creation derives a missing tag and rejects conflicting create and replace tags', async () => {
+  const source = '<page("original")>';
+  const apply = request => runMutationForWorkbench({
+    source, mode: 'apply', requestSource: JSON.stringify({ datatype: 'node', ...request }),
+  });
+  const create = { op: 'create', parent: '$', name: 'badge' };
+  const result = await apply({ ...create, value: [] });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.match(result.source, /<badge:node>/);
+  for (const op of [create, { op: 'replace', target: '$.page' }]) {
+    const bad = await apply({ ...op, value: { tag: 'other' } });
+    assert.equal(bad.ok, false);
+    assert.match(bad.errors[0].message, /tag must match/);
+    assert.doesNotMatch(bad.source, /<other/);
+  }
+});
+
+testAeonRuntime('anonymous IDs do not introduce datatypes on references or containers', async () => {
+  const source = String.raw`x:number = 1
+items:list = [\ref\ = ~$.x, \obj\ = {}, \list\ = [], \pair\ = (1,2), \typed\:number = 2]`;
+  const result = await runMutationForWorkbench({
+    source, mode: 'apply',
+    requestSource: JSON.stringify({ op: 'create', parent: '$', name: 'extra', value: 42 }),
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  const rendered = await namespaceFromAeonSource(result.source, { identityAware: true });
+  assert.equal(rendered.ok, true, JSON.stringify(rendered.errors));
+  const children = rendered.namespace.root.children.find(child => child.name === 'items').children;
+  assert.deepEqual(children.map(child => child.identity), ['ref', 'obj', 'list', 'pair', 'typed']);
+  for (const id of ['ref', 'obj', 'list', 'pair']) assert.ok(result.source.includes(`\\${id}\\ = `), result.source);
+  assert.ok(result.source.includes(String.raw`\typed\:number = 2`));
+});
+
+testAeonRuntime('conflicting node tags reject the entire batch before apply', async () => {
+  for (const op of [{ op: 'create', parent: '$', name: 'bad' }, { op: 'replace', target: '$.x' }]) {
+    const result = await runMutationForWorkbench({
+      source: 'x:number = 1', mode: 'apply', options: { requireAtomic: true },
+      requestSource: JSON.stringify({ operations: [
+        { op: 'create', parent: '$', name: 'first', value: 1 },
+        { ...op, kind: 'node', value: { tag: 'other' } },
+      ] }),
+    });
+    assert.equal(result.ok, false);
+    assert.doesNotMatch(result.source, /first|other/);
+    assert.equal(result.phase, 'target');
+    assert.equal(result.errors[0].operationIndex, 1);
+    assert.equal(result.errors[0].valuePath, 'operations[1].value.tag');
+  }
+});
+
+testAeonRuntime('empty member names derive an empty node tag while explicit empty payload tags fail', async () => {
+  const create = value => runMutationForWorkbench({
+    source: '<page>', mode: 'apply',
+    requestSource: JSON.stringify({ op: 'create', parent: '$', name: '', datatype: 'node', value }),
+  });
+  const result = await create([]);
+  assert.equal(result.ok, true);
+  assert.match(result.source, /<"":node>/);
+  const rendered = await namespaceFromAeonSource(result.source);
+  assert.equal(rendered.namespace.root.children[1].nodeTag, '');
+  const explicit = await create({ tag: '' });
+  assert.equal(explicit.ok, false);
+  assert.equal(explicit.phase, 'target');
 });
