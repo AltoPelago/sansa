@@ -238,6 +238,11 @@ function projections(view, input, explicit) {
   const starts = selectedBindings(bindings, [0], limits);
   assert(sameBinding(candidate, starts.occurrences[0].value));
   const paths = graph.expand(starts, { ...(explicit && expansionLimits), depth: input.depth });
+  for (const { origins: [origin] } of paths.occurrences) {
+    assert.equal(origin.evaluation, paths.envelope.evaluation);
+    assert.equal(origin.ordinal, 0);
+    assert.equal(origin.contributors, starts.occurrences[0].origins);
+  }
   const ordered = read(queryPaths(paths, input.orderQuery, limits));
   const order = ordered.occurrences.map(({ value, origins: [origin] }) => {
     const original = paths.occurrences[origin.ordinal];
@@ -251,7 +256,12 @@ function projections(view, input, explicit) {
   for (const [i, item] of intact.occurrences.entries()) {
     const row = ordered.occurrences[input.indices?.[i] ?? i];
     assert.equal(item.value, row.value.selected);
-    assert.equal(item.origins[0].queryOrigin, row.origins[0]);
+    const [origin] = item.origins;
+    const traversal = row.origins[0].source;
+    assert.equal(origin.queryOrigin, row.origins[0]);
+    assert.equal(origin.evaluation, traversal.evaluation);
+    assert.equal(origin.ordinal, traversal.ordinal);
+    assert.equal(origin.contributors, traversal.contributors);
     assert(sameBinding(item.value.start, candidate));
   }
   const project = () => read(projectPathDepths(intact, input.query, { ...limits, ...input.limit }));
