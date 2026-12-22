@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`0bf3c32f374aafff93e73cef7a8d36cb5232b47d` and roadmap
+`746c5144dc31a6e3956f8c541d629f7b2fd29908` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -33,14 +33,14 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 The adapter prepares immutable local records and opens ordinary views with
 the capabilities required by each operation. Graph uses Resolve and
-graph-step. Path filters also use Query. S1, G20, G25 and G27 resolve structural
+graph-step. Path filters also use Query. S1, G7 Path projections, G20, G25 and G27 resolve structural
 identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 38 cases from the pinned snapshot. The
+Each semantic run selects all 45 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 36 execution-budget cases
+supported Graph and Transform operations. The 41 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -75,7 +75,7 @@ same fixtures. It does not add semantic cases to the count.
 
 The supplemental S1 adapter runs those same three semantic inputs through
 both entry points. It compares all observations before returning the explicit
-provider output to the CTS oracle. Each limit mode still covers 38
+provider output to the CTS oracle. Each limit mode still covers 45
 unique semantic cases. The provider uses an ordinary prepared namespace,
 a pinned snapshot, a local check allowance and managed capture. The test
 host permits a typed read and disposes the handle before closing the view.
@@ -115,3 +115,17 @@ Six execution cases apply `maxResults` only to the final subgraph. Measure
 successful output from both collections together and inspect the actual
 refused unit on failure. Seven units fail and eight suffice even when
 a path repeats. This track covers logical member charges only.
+
+### G7 depth projection
+
+Seven semantic cases exercise stored depth, computed hop count, stable
+permutations, exact numeric spelling, incomplete empty coverage, atomic
+errors and ordinary Binding Query. Check each surviving candidate and
+source against the original Path Set. Read scalar descriptors through
+`getQueryObjectFieldMetadata`. The binding control opens a separate local
+view with only Resolve and Query.
+
+Five budget cases limit the projection alone. Three Paths survive the
+filter, including two routes to Carol. Check the observed refused unit
+on exhaustion or the ordered surviving ordinals on success. The empty
+filter result must succeed at zero.

@@ -8,10 +8,17 @@ export function snapshot(people, capabilities, predicates) {
     locations.set(binding, { bindingId: String(locations.size), canonicalAddress: address });
     return binding;
   }
-  const rows = people.map(({ name, id }, index) => {
+  const rows = people.map(({ name, id, depth }, index) => {
     const path = '$.people[' + index + ']';
-    const field = add(path + '.name', { name: 'name', value: name, semanticType: 'string' });
-    return add(path, { index, id, children: Object.freeze([field]) });
+    const fields = [];
+    if (name !== undefined) fields.push(add(path + '.name', { name: 'name', value: name, semanticType: 'string' }));
+    if (depth !== undefined) {
+      const descriptor = typeof depth === 'string'
+        ? { value: depth, numericLexeme: depth, semanticType: 'number' }
+        : { kind: 'object', children: Object.freeze([]) };
+      fields.push(add(path + '.depth', { name: 'depth', ...descriptor }));
+    }
+    return add(path, { index, id, children: Object.freeze(fields) });
   });
   const list = add('$.people', { name: 'people', children: Object.freeze(rows) });
   const children = [list];

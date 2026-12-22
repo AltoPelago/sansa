@@ -1,6 +1,7 @@
 // Graph handoff cases. Consume only the runner's input and live SANSA values.
 import assert from 'node:assert/strict';
-import { createLocalGraph, endpoints, extractPaths, queryPaths, subgraph } from '@altopelago/sansa/graph';
+import { createLocalGraph, endpoints, extractPaths, projectPathDepths, queryPaths, subgraph } from '@altopelago/sansa/graph';
+import { getQueryObjectFieldMetadata } from '@altopelago/sansa/query-metadata';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 import { countValues, distinctBindings, queryValues, resolveValues, sameBinding, selectedBindings }
   from '@altopelago/sansa/semantic-values';
@@ -117,6 +118,68 @@ function applicability(view, input, explicit) {
     paths: paths.occurrences.map(o => o.value.steps[0].relationship.declaration.id) };
 }
 
+function depthBinding(view, input) {
+  const records = read(queryValues(view, input.bindingQuery));
+  assert.equal(records.occurrences.length, 1);
+  const { candidate, selected } = records.occurrences[0].value;
+  assert.equal(selected.type, 'bindingSet');
+  assert.equal(selected.occurrences.length, 1);
+  assert.equal(candidate.binding, selected.occurrences[0].value.binding);
+  const rejected = queryValues(view, input.invalidQuery);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.errors[0].code, 'SANSA_QUERY_UNEXPECTED_EXPRESSION_TOKEN');
+  assert(!Object.hasOwn(rejected, 'value'));
+  return { selected: selected.occurrences.map(o => o.value.canonicalAddress), bareDepth: 'rejected' };
+}
+
+function projectDepth(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  const starts = read(resolveValues(view, input.selector, {}, input.coverage));
+  const paths = graph.expand(starts, { ...(explicit && expansionLimits), depth: input.depth,
+    allowIncompleteStarts: input.coverage?.complete === false });
+  const limits = explicit ? transformLimits : undefined;
+  const project = () => projectPathDepths(paths, input.query,
+    { ...limits, inputOrder: input.queryOrder, ...input.limit });
+  if (input.limit) return budget(input, 'project-depth', () => read(project()), o => o.origins[0].ordinal);
+
+  const result = project();
+  if (!result.ok) {
+    assert(!Object.hasOwn(result, 'value'));
+    assert.equal(result.errors.length, 1);
+    const error = {
+      SANSA_QUERY_EVALUATE_MISSING_SCALAR: 'missing-scalar',
+      SANSA_QUERY_EVALUATE_INVALID_COMPARISON: 'invalid-comparison',
+    }[result.errors[0].code];
+    assert(error, result.errors[0].code);
+    return { error };
+  }
+  const projected = read(result);
+  assert.equal(projected.type, 'pathProjectionSet');
+  assert.equal(projected.envelope.inputEnvelope, paths.envelope);
+  const count = countValues(projected, limits);
+  for (const stage of [starts, paths, projected, count]) {
+    assert.equal(stage.envelope.complete, input.coverage?.complete ?? true);
+    assert.deepEqual(stage.envelope.reasons, input.coverage?.reasons ?? []);
+  }
+  const records = projected.occurrences.map(({ value, origins }) => {
+    const { ordinal, source } = origins[0];
+    const original = paths.occurrences[input.queryOrder?.[ordinal] ?? ordinal];
+    assert.equal(value.candidate, original.value);
+    assert.equal(source, original.origins[0]);
+    assert.equal(value.selected.type, 'object');
+    assert(!Object.hasOwn(value, 'valueAddress'));
+    const fields = value.selected.value;
+    assert.deepEqual(Object.keys(fields).sort(), ['depth', 'location', 'oceanDepth']);
+    const meta = getQueryObjectFieldMetadata(fields);
+    assert.equal(meta.oceanDepth.numericLexeme, fields.oceanDepth);
+    assert.equal(meta.depth.category, 'finiteNumber');
+    return { ordinal, evidence: evidence(value.candidate), ...fields,
+      locationType: meta.location.semanticType, oceanDepthType: meta.oceanDepth.semanticType,
+      depthLexeme: meta.depth.numericLexeme };
+  });
+  return { records, count: count.value, complete: count.envelope.complete, reasons: count.envelope.reasons };
+}
+
 function orderedSubgraph(view, input, explicit) {
   const graph = structural(view, input, explicit);
   const limits = explicit ? transformLimits : undefined;
@@ -199,15 +262,18 @@ function provenance(view, input, explicit) {
 
 export async function observeGraphCase(input, explicit) {
   const schema = input.case === 'G26';
-  const edges = schema ? (input.emptyEvidence ? [] : input.declarations)
+  const bindingOnly = input.case === 'G7' && input.bindingQuery !== undefined;
+  const edges = bindingOnly ? undefined : schema ? (input.emptyEvidence ? [] : input.declarations)
     : input.edges.map(({ id }) => ({ id, ...input.predicate }));
-  const capabilities = ['resolve', 'graph-step'];
-  if (!schema) capabilities.push('query', 'structural-identity');
+  const capabilities = bindingOnly ? ['resolve', 'query'] : ['resolve', 'graph-step'];
+  if (!schema && !bindingOnly) capabilities.push('query', 'structural-identity');
   const prepared = snapshot(input.people, capabilities, edges);
   if (input.viewVersion !== undefined) prepared.scope.selection.profiles.schemaVersion = input.viewVersion;
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert(opened.ok);
   try {
+    if (bindingOnly) return depthBinding(opened.view, input);
+    if (input.case === 'G7') return projectDepth(opened.view, input, explicit);
     if (schema) return applicability(opened.view, input, explicit);
     if (input.case === 'G20') return orderedSubgraph(opened.view, input, explicit);
     if (input.case === 'G25') return await entries(opened.view, prepared, input, explicit);
