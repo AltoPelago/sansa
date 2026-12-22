@@ -93,7 +93,11 @@ export interface ExpansionLimits extends HopLimits {
   readonly maxRetainedSteps?: number
 }
 
-export interface ExpansionRequest extends ExpansionLimits {
+export interface StartPolicy {
+  readonly allowIncompleteStarts?: boolean
+}
+
+export interface ExpansionRequest extends ExpansionLimits, StartPolicy {
   readonly depth: number
   readonly cyclePolicy?: 'omit' | 'error'
 }
@@ -122,6 +126,7 @@ export interface PathSet<B extends ViewBinding, P extends Path<B> = Path<B>> ext
   readonly envelope: GraphEnvelope<B> & {
     readonly direction: 'outgoing'
     readonly starts: BindingSet<B>
+    readonly allowIncompleteStarts: boolean
     readonly limits: Required<HopLimits>
   }
   readonly occurrences: readonly {
@@ -145,7 +150,7 @@ type GraphOutput<T, Single extends boolean> = Single extends true
 export interface LocalGraph<B extends ViewBinding, Single extends boolean = true> {
   enumerate(options?: { maxResults?: number, maxExamined?: number, predicateType?: PredicateType }):
     GraphOutput<RelationshipSet<B>, Single>
-  oneHop(starts: BindingSet<B>, options?: HopLimits): GraphOutput<PathSet<B, OneHopPath<B>>, Single>
+  oneHop(starts: BindingSet<B>, options?: HopLimits & StartPolicy): GraphOutput<PathSet<B, OneHopPath<B>>, Single>
   expand(starts: BindingSet<B>, request: ExpansionRequest): GraphOutput<ExpandedPathSet<B>, Single>
 }
 
