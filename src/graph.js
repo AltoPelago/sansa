@@ -256,21 +256,22 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
   const lookup = prepareLookup(relationships, lookupPlan);
   const population = freeze(relationships.map(r => r.evidence.identity));
   const single = declarations.length === 1 ? declarations[0] : undefined;
-  function begin(operation, limits) {
+  function begin(operation, limits, options) {
+    // Read caller options before the live view check, including on empty inputs.
+    const completion = Object.hasOwn(options, 'completion') ? options.completion : undefined;
+    requireGraph(completion === undefined || completion === 'strict' || completion === 'bounded', 'unsupported');
     return { scope: view.scope, root: view.location(root.binding), source: single?.id ?? 'local-graph',
       declarations, ...(single ? { declaration: single } : {}), predicateTypes: types,
       ...(schemaVersion === undefined ? {} : { schemaVersion }), valueProfile: profile,
       evaluation: Symbol(operation), operations: freeze([operation]), status: 'completed',
-      complete: true, reasons: empty, population,
+      complete: true, reasons: empty, population, completion: completion ?? 'strict',
       limits: freeze({ maxDeclarations, maxSchemaVersions, maxRelationships, maxIdentityInspections, ...limits }) };
   }
 
   // Only a refusal by this producer may finish a bounded evaluation early.
   // A view fault (even 'exhausted') must escape unchanged.
-  function produce(type, envelope, options, run) {
-    const completion = Object.hasOwn(options, 'completion') ? options.completion : undefined;
-    requireGraph(completion === undefined || completion === 'strict' || completion === 'bounded', 'unsupported');
-    envelope.completion = completion ?? 'strict';
+  function produce(type, envelope, run) {
+    const { completion } = envelope;
     const items = [];
     const stopped = Symbol();
     function work(allowed) {
@@ -295,12 +296,12 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
   function enumerate(options = {}) {
     const { maxResults = 10_000, maxExamined = 100_000, maxIndexLookups = 100_000, predicateType } = options;
     const envelope = begin('relationships', { maxResults: limit(maxResults),
-      maxExamined: limit(maxExamined), maxIndexLookups: limit(maxIndexLookups) });
+      maxExamined: limit(maxExamined), maxIndexLookups: limit(maxIndexLookups) }, options);
     if (predicateType !== undefined) {
       requireGraph(types.includes(predicateType), 'unsupported');
       envelope.predicateType = predicateType;
     }
-    return produce('relationshipSet', envelope, options, (items, work, admitResult) => {
+    return produce('relationshipSet', envelope, (items, work, admitResult) => {
       const discover = lookup(envelope.limits, work);
       for (const ordinal of discover(undefined, predicateType)) {
         admitResult();
@@ -318,7 +319,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
     requireGraph(typeof allowIncompleteStarts === 'boolean');
     requireGraph(starts.envelope.complete || allowIncompleteStarts);
     const sequence = request?.sequence;
-    const envelope = begin(sequence ? 'sequence' : request ? 'expand' : 'oneHop', limits);
+    const envelope = begin(sequence ? 'sequence' : request ? 'expand' : 'oneHop', limits, options);
     if (sequence) envelope.sequence = sequence;
     const { maxStarts } = limits;
     const depth = request ? request.depth : 1;
@@ -334,7 +335,7 @@ export function createLocalGraph(view, input, { schemaVersion: requested, lookup
     envelope.complete = starts.envelope.complete;
     envelope.reasons = starts.envelope.reasons;
     envelope.direction = 'outgoing';
-    return produce('pathSet', envelope, options, (paths, work, admitResult) =>
+    return produce('pathSet', envelope, (paths, work, admitResult) =>
       visit(envelope, request, paths, work, admitResult));
   }
 

@@ -51,3 +51,22 @@ test('bounded producers still enforce policy, route, cycle and view checks', asy
   await view.close();
   assert.throws(() => local.enumerate(options), { code: 'unavailable' });
 });
+
+test('completion is read once before the live view check even on early stops', async t => {
+  for (const operation of ['enumerate', 'oneHop', 'expand', 'sequence']) {
+    const { graph, single, view } = await lookupFixture(t);
+    const local = graph('scan', 1);
+    let reads = 0;
+    const options = {
+      get completion() {
+        reads++;
+        void view.close();
+        return 'bounded';
+      },
+      maxFrontier: 0, depth: 1, declarationIndices: [0],
+    };
+    assert.throws(() => operation === 'enumerate'
+      ? local.enumerate(options) : local[operation](single, options), { code: 'unavailable' });
+    assert.equal(reads, 1);
+  }
+});
