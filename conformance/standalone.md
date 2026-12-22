@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`7ca2e609791e195dbf8db9a7ee828c92f1f2662c` and roadmap
+`6a9ab5b531b47da745d6a420bc46253d564dbaa8` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -33,15 +33,15 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 The adapter prepares immutable local records and opens ordinary views with
 the capabilities required by each operation. Graph uses Resolve and
-graph-step. Path filters also use Query. S1, G3, G7 Path projections, G16, G18, G20,
+graph-step. Path filters also use Query. S1, G3, G7 Path projections, G9, G16, G18, G20,
 G25 and G27 resolve structural
 identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 50 cases from the pinned snapshot. The
+Each semantic run selects all 56 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 83 execution-budget cases
+supported Graph and Transform operations. The 95 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -76,7 +76,7 @@ same fixtures. It does not add semantic cases to the count.
 
 The supplemental S1 adapter runs those same three semantic inputs through
 both entry points. It compares all observations before returning the explicit
-provider output to the CTS oracle. Each limit mode still covers 50
+provider output to the CTS oracle. Each limit mode still covers 56
 unique semantic cases. The provider uses an ordinary prepared namespace,
 a pinned snapshot, a local check allowance and managed capture. The test
 host permits a typed read and disposes the handle before closing the view.
@@ -221,8 +221,14 @@ of every ungrouped input counts, including repeated Paths. Reapplying the
 Transform reuses frozen groups without visiting Steps and checks the
 retained contributor count. Exhaustion fails without partial output.
 
-These local checks leave repeated physical discovery within one prefix
-unqualified. The shared snapshot remains at 0.7.
+Snapshot 0.8 adds six semantic cases and twelve logical budget cases.
+The adapter checks both Alice starts, parallel assertions, shared evidence across declarations,
+reordered Query extraction with repeated indices, and incomplete coverage
+with and without results. It checks each contributor against its original
+Path and verifies that grouping again preserves the representatives.
+One-hop and distinct result limits are exercised separately. Step and
+contributor budgets remain local checks. Repeated physical discovery within
+one prefix remains unqualified.
 
 ```console
 node --test test/standalone-distinct-paths.test.js
