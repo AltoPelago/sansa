@@ -235,6 +235,46 @@ Each operation independently accepts `maxInputs` and `maxResults`, both
 defaulting to 10,000 occurrences. A failed limit throws `exhausted`.
 All three operations require a live owning view.
 
+## Stored and computed depth
+
+Use `projectPathDepths` for the experimental G7 projection. It takes the
+same live Path Set, optional input permutation and limits as `queryPaths`.
+
+```js
+import { projectPathDepths } from '@altopelago/sansa/graph';
+
+export function deepLocations(paths) {
+  return projectPathDepths(paths, `
+    from paths
+    where end.depth > 4000
+    order by depth
+    select {
+      location = end.name
+      oceanDepth = end.depth
+      depth = depth
+    }
+  `);
+}
+```
+
+`end.depth` reads a stored field. Bare `depth` counts Steps. In
+`depth = depth` the left side names the output field. For an endpoint
+named Carol with a stored depth of 4900, a direct path and a two-hop path
+produce two objects with the same `oceanDepth` and depths of 1 and 2.
+
+`PATH_DEPTH_PROJECTION` supports this clause and field layout with a
+nonnegative safe integer threshold in decimal without leading zeros.
+Query v1 evaluates the filter at each endpoint. After result admission
+and stable sorting, it reads the two projected endpoint scalars. A missing
+or ambiguous scalar fails the query without partial records. The projection
+keeps the original Path in `candidate` and a derived object in
+`selected.value`. Use `getQueryObjectFieldMetadata(selected.value)` from
+`@altopelago/sansa/query-metadata` to inspect endpoint types and exact
+numeric spellings. A container in the ordering comparison is rejected
+without walking its descendants. The live `pathProjectionSet` supports `countValues`.
+For path extraction, use `queryPaths` with `select .`. Binding queries
+continue to read stored depth as `.depth`.
+
 ## Ordered subgraphs
 
 `subgraph(paths)` takes a live Path Set. It works directly on traversal
