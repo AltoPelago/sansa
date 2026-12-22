@@ -29,11 +29,20 @@ test('G16 repeated intact paths remain separate projection inputs and outputs', 
   assert(ordered.ok);
   // P3 twice and P1 once. Only the repeated route to Carol survives.
   const selected = extractPaths(ordered.value, { indices: [0, 0, 2], maxInputs: 4, maxResults: 3 });
+  const repeated = paths.occurrences[2].value;
+  assert.equal(selected.occurrences.length, 3);
+  assert.equal(selected.occurrences[0].value, repeated);
+  assert.equal(selected.occurrences[1].value, repeated);
+  assert.equal(selected.occurrences[2].value, paths.occurrences[0].value);
   const project = limits => projectPathDepths(selected, projection, limits);
   assert.throws(() => project({ maxInputs: 2 }), { code: 'exhausted' });
   assert.throws(() => project({ maxResults: 1 }), { code: 'exhausted', used: 1, refused: 2 });
   const result = project({ maxInputs: 3, maxResults: 2 });
   assert(result.ok);
   assert.deepEqual(result.value.occurrences.map(o => o.origins[0].ordinal), [0, 1]);
+  for (const [i, row] of result.value.occurrences.entries()) {
+    assert.equal(row.value.candidate, repeated);
+    assert.equal(row.origins[0].source, selected.occurrences[i].origins[0]);
+  }
   assert.equal(countValues(result.value, { maxInputs: 2 }).value, 2);
 });

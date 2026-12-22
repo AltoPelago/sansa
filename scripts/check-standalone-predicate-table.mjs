@@ -7,6 +7,8 @@ const html = readFileSync(0, 'utf8');
 const tables = [...html.matchAll(/<table>([\s\S]*?)<\/table>/g)]
   .map(match => match[1]).filter(table => table.includes('<th>Predicate examples</th>'));
 assert.equal(tables.length, 1, 'Expected one rendered predicate table');
+const headings = [...tables[0].matchAll(/<th>([\s\S]*?)<\/th>/g)].map(cell => cell[1].trim());
+assert.deepEqual(headings, ['Declaration example', 'Predicate examples', 'Meaning']);
 const rows = [...tables[0].matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
   .map(row => [...row[1].matchAll(/<td>([\s\S]*?)<\/td>/g)].map(cell => cell[1].trim()))
   .filter(cells => cells[0] === 'Social profile');
