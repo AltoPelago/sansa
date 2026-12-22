@@ -387,6 +387,88 @@ function selectedStarts(view, input, limits) {
   return { rows, starts };
 }
 
+function boundedContacts(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  const limits = explicit ? transformLimits : undefined;
+  const { starts } = selectedStarts(view, input, limits);
+  assert.equal(starts.envelope.complete, true);
+  const hop = input.depth === undefined;
+  if (input.limit) assert.equal(input.operation, hop ? 'one-hop' : 'expand');
+  const options = { ...(explicit && expansionLimits), completion: input.completion, ...input.limit };
+  let paths;
+  // Only the measured producer can supply a strict exhaustion observation.
+  try {
+    paths = hop ? graph.oneHop(starts, options) : graph.expand(starts, { ...options, depth: input.depth });
+  } catch (error) {
+    if (!input.limit || input.completion !== 'strict' ||
+        !(error instanceof NamespaceFault) || error.code !== 'exhausted') throw error;
+    if (Object.hasOwn(input.limit, 'maxResults')) {
+      assert.deepEqual(Object.keys(error).sort(), ['code', 'name', 'refused', 'used']);
+      return { error: error.code, used: error.used, refused: error.refused };
+    }
+    assert.deepEqual(Object.keys(error).sort(), ['code', 'name']);
+    return { error: error.code };
+  }
+
+  const { envelope, occurrences } = paths;
+  assert.equal(envelope.starts, starts);
+  assert.deepEqual(envelope.operations, [hop ? 'oneHop' : 'expand']);
+  for (const [unit, cap] of Object.entries(input.limit ?? {})) assert.equal(envelope.limits[unit], cap);
+  const query = 'from paths where end.name == ' + JSON.stringify(input.name) + ' order by depth select .';
+  const rows = read(queryPaths(paths, query, limits));
+  const extracted = extractPaths(rows, limits);
+  const ends = endpoints(extracted, limits);
+  const count = countValues(ends, limits);
+  const { complete, reasons } = envelope;
+  const edges = new Map(input.edges.map(edge => [edge.id, edge]));
+  for (const stage of [paths, rows, extracted, ends, count]) {
+    assert.equal(stage.envelope.status, 'completed');
+    assert.equal(stage.envelope.completion, input.completion);
+    assert.equal(stage.envelope.complete, complete);
+    assert.deepEqual(stage.envelope.reasons, reasons);
+  }
+  return { complete, reasons,
+    paths: occurrences.map(({ value, origins: [origin] }) => {
+      assert.equal(origin.evaluation, envelope.evaluation);
+      assert.equal(origin.ordinal, 0);
+      assert.equal(origin.contributors, starts.occurrences[0].origins);
+      assert.equal(value.start, starts.occurrences[0].value);
+      assert.equal(value.depth, value.steps.length);
+      let previous = value.start;
+      for (const step of value.steps) {
+        const edge = edges.get(step.relationship.evidence.binding.id);
+        assert.equal(step.start, previous);
+        assert.equal(step.start.binding.id, edge.source);
+        assert.equal(step.end.binding.id, edge.target);
+        assert.equal(step.orientation, 'forward');
+        assert.deepEqual(step.predicate, input.predicate);
+        previous = step.end;
+      }
+      assert.equal(value.end, previous);
+      return evidence(value);
+    }),
+    matched: rows.occurrences.map(({ value, origins: [origin] }) => {
+      const candidate = occurrences[origin.ordinal];
+      assert.equal(origin.source, candidate.origins[0]);
+      assert.equal(value.candidate, candidate.value);
+      assert.equal(value.selected, value.candidate);
+      return origin.ordinal;
+    }),
+    extracted: extracted.occurrences.map(({ value, origins: [origin] }, i) => {
+      assert.equal(origin.queryOrigin, rows.occurrences[i].origins[0]);
+      assert.equal(value, rows.occurrences[i].value.selected);
+      return evidence(value);
+    }),
+    ends: ends.occurrences.map(({ value, origins: [origin] }, i) => {
+      const path = extracted.occurrences[i];
+      assert.equal(origin.path, path.value);
+      assert.equal(origin.source, path.origins[0]);
+      assert.equal(value, path.value.end);
+      return value.binding.id;
+    }),
+    count: count.value };
+}
+
 function contactRoutes(view, input, explicit) {
   const graph = structural(view, input, explicit);
   const limits = explicit ? transformLimits : undefined;
@@ -691,6 +773,7 @@ export async function observeGraphCase(input, explicit) {
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert(opened.ok);
   try {
+    if (input.case === 'G11' || input.case === 'G12') return boundedContacts(opened.view, input, explicit);
     if (input.case === 'G1') return contactRoutes(opened.view, input, explicit);
     if (independent) return assertions(opened.view, input, explicit);
     if (bindingOnly) return depthBinding(opened.view, input);
