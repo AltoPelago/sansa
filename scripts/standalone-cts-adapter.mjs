@@ -1,47 +1,11 @@
 // Trusted adapter for the experimental standalone CTS. No fixture or expected-output imports.
 import assert from 'node:assert/strict';
+import { snapshot, child, read } from './standalone-prepared.mjs';
+import { observeGraphCase } from './standalone-graph-cases.mjs';
 import { createLocalGraph, queryRelationships, queryPaths, extractPaths, endpoints } from '@altopelago/sansa/graph';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 import { resolveValues, queryValues, detachLocalValues, selectedBindings, distinctBindings, countValues, sameBinding }
   from '@altopelago/sansa/semantic-values';
-
-function snapshot(people, capabilities, predicates) {
-  const locations = new Map();
-  function add(address, fields) {
-    const binding = Object.freeze({ address, ...fields });
-    locations.set(binding, { bindingId: String(locations.size), canonicalAddress: address });
-    return binding;
-  }
-  const rows = people.map(({ name, id }, index) => {
-    const path = '$.people[' + index + ']';
-    const field = add(path + '.name', { name: 'name', value: name, semanticType: 'string' });
-    return add(path, { index, id, children: Object.freeze([field]) });
-  });
-  const list = add('$.people', { name: 'people', children: Object.freeze(rows) });
-  const children = [list];
-  if (predicates) {
-    const edges = predicates.map(({ type, value, id }, index) =>
-      add('$.edges[' + index + ']', { index, id, semanticType: type, value }));
-    children.push(add('$.edges', { name: 'edges', children: Object.freeze(edges) }));
-  }
-  const root = add('$', { children: Object.freeze(children) });
-  return {
-    scope: {
-      namespaceId: 'local', snapshotId: crypto.randomUUID(),
-      selection: { definition: { id: 'people', version: '1' }, exposureRef: 'ordinary',
-        root: { kind: 'fresh' }, mounts: {}, profiles: { valueSemantics: 'aeon.value.default.v1' } },
-    },
-    capabilities, location: b => locations.get(b),
-    namespace: { root, value: b => b.value, semanticType: b => b.semanticType,
-      ...(capabilities.includes('structural-identity') ? { identity: b => b.id } : {}) },
-  };
-}
-
-function read(result) {
-  assert.equal(result.ok, true, JSON.stringify(result.errors));
-  assert.equal(result.value.envelope.status, 'completed');
-  return result.value;
-}
 
 async function namespace(view, input) {
   const resolve = path => read(resolveValues(view, path));
@@ -136,6 +100,9 @@ const graphDomains = new Map([
 ]);
 
 export async function run(input) {
+  if (['G25', 'G26', 'G27'].includes(input.case)) {
+    return observeGraphCase(input, process.env.SANSA_LOCAL_EXPLICIT === '1');
+  }
   if (input.case === 'S1') {
     if (!input.limit) return observePaths(input, process.env.SANSA_LOCAL_EXPLICIT === '1');
     assert.equal(input.operation, 'expand');
@@ -228,11 +195,6 @@ function graphObservation(view, input, explicit, transformLimits) {
     return { ordinal, edge, orientation: step.orientation, end: value.end.canonicalAddress };
   });
   return { relationships, paths, complete: all.envelope.complete && result.envelope.complete };
-}
-
-function child(parent, id) {
-  assert(typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id));
-  return parent + '.\\' + id + '\\';
 }
 
 // Return actual traversal observations for prefix tests. This is not a

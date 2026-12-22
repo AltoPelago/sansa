@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`54b1614b1dbca68a4baa9b537e52882effb06ef8` and roadmap
+`ffb81239ae3a7aae539683a42d949f3f5781d738` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -10,12 +10,12 @@ with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
 git rev-parse HEAD
 git -C "$CTS" rev-parse HEAD
 export SANSA_STANDALONE_ROADMAP
+unset SANSA_STANDALONE_IDS
 export SANSA_STANDALONE_ADAPTER="$PWD/scripts/standalone-cts-adapter.mjs"
 runner="$CTS/runners/test_sansa_standalone.mjs"
 
 for explicit in 0 1; do
   SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=semantic \
-    SANSA_STANDALONE_IDS=n0-local,n0-empty,v0-projection,v0-equal-text,g0-forward,g0-empty,g0-repeated-start,g0a-symbol,g0b-toggle,g0b-on,g0c-enumerate,g0c-mixed,g0c-value-filter,s1-local-reorder,s1-query-order,s1-detached-rename \
     node --test "$runner" || exit 1
   SANSA_STANDALONE_ADAPTER="$PWD/scripts/standalone-s1-provider.mjs" \
     SANSA_LOCAL_EXPLICIT="$explicit" SANSA_STANDALONE_TRACK=semantic \
@@ -24,7 +24,6 @@ for explicit in 0 1; do
 done
 
 SANSA_STANDALONE_TRACK=execution-budget \
-  SANSA_STANDALONE_IDS=n0-enumerate-0,n0-enumerate-1,n0-enumerate-2,n0-enumerate-3,n0-enumerate-empty,v0-count-0,v0-count-1,v0-count-2,v0-count-3,v0-count-empty,g0-one-hop-0,g0-one-hop-1,g0-one-hop-2,g0-one-hop-3,g0-one-hop-empty,s1-expand-0,s1-expand-1,s1-expand-2,s1-expand-3,s1-expand-empty \
   node --test "$runner" || exit 1
 
 CTS="$CTS" node scripts/check-standalone-expansion.mjs
@@ -32,14 +31,17 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 ## Reading the observations
 
-The local adapter builds an immutable local list with typed name fields. Each case
-opens a fresh ordinary view with Resolve (N0), Query (V0), or Resolve,
-Query and graph-step (G0 and variants, plus structural identity for S1). All use
-the default AEON value profile. The runs use public package exports without
-SO, external execution, permission callbacks or storage. The explicit run
-supplies the same 100,000 local checks and 10,000 Transform limits as the
-defaults. For G0 and S1 it also supplies explicit Graph bounds. This repeats sixteen
-semantic observations. The twenty budget observations run separately.
+The adapter prepares immutable local records and opens ordinary views with
+the capabilities required by each operation. Graph uses Resolve and
+graph-step. Path filters also use Query. S1, G25 and G27 resolve structural
+identities. The default AEON profile applies. The local route uses no SO,
+storage service, external accounting or permission callback. G25 and the
+supplemental S1 comparison also exercise an explicit prepared provider.
+
+Each semantic run selects all 33 cases from the pinned snapshot. The
+second supplies explicit default allowances for local checks and the
+supported Graph and Transform operations. The 30 execution-budget cases
+run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
 V0 checks candidate identity, typed selections, count, lineage and distinct
@@ -73,7 +75,7 @@ same fixtures. It does not add semantic cases to the count.
 
 The supplemental S1 adapter runs those same three semantic inputs through
 both entry points. It compares all observations before returning the explicit
-provider output to the CTS oracle. Each limit mode still covers sixteen
+provider output to the CTS oracle. Each limit mode still covers 33
 unique semantic cases. The provider uses an ordinary prepared namespace,
 a pinned snapshot, a local check allowance and managed capture. The test
 host permits a typed read and disposes the handle before closing the view.
@@ -82,6 +84,20 @@ The adapter verifies that local-only capture is refused on this route.
 The five S1 execution-budget cases measure admission of nonempty prefixes,
 including spare capacity and an empty evidence list. Query, endpoint and
 copy limits are covered separately by local implementation tests.
+
+G25 compares ordinary entry points on one pinned snapshot through Query
+and endpoint extraction. It checks complete empty paths, refusal of a
+foreign start and refusal after closing its owning view. G26 supplies
+request and view schema selections separately. A getter on each assertion
+list records whether construction reads any evidence before rejection.
+G27 checks Path references, start contributors and Query positions after
+reordering. It checks reasons and completeness from the upstream Query
+through distinct endpoints and count, including a zero after filtering.
+
+The five G26 budget cases charge emitted Relationships across declarations.
+The five G27 budget cases charge one-hop Paths from incomplete starts before
+consolidation. Both use strict result limits. The G27 input gap survives
+successful results. It never permits returning a truncated traversal.
 
 This selection excludes virtual and authorised views, durable retention
 and provider schedules beyond prepared snapshots. Unsupported cases fail if passed to the

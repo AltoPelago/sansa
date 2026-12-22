@@ -1,23 +1,8 @@
 // Supplemental parity adapter for the three S1 semantic cases only.
 import assert from 'node:assert/strict';
-import { createNamespace, openView, NamespaceFault } from '@altopelago/sansa/namespaces';
+import { openProvider } from './standalone-prepared.mjs';
 import { detachLocalValues, materializeResults } from '@altopelago/sansa/semantic-values';
 import { observePaths, run as local } from './standalone-cts-adapter.mjs';
-
-function openProvider(prepared, { maxChecks = 100_000 } = {}) {
-  const { scope, capabilities } = prepared;
-  return openView(createNamespace(prepared), {
-    sourcePin: scope.snapshotId, selection: scope.selection,
-    required: capabilities, assurance: 'ordinary',
-  }, {
-    schedule: 'prepared',
-    checkActive() {
-      if (!maxChecks) throw new NamespaceFault('exhausted');
-      maxChecks--;
-    },
-    charge() { assert.fail('Unexpected external work for prepared S1 data'); },
-  });
-}
 
 function capture(records, { maxUnits = 10_000 } = {}) {
   assert.throws(() => detachLocalValues(records), { code: 'unsupported' });
