@@ -398,7 +398,7 @@ admits up to 10,000 declarations (`maxDeclarations`), 10,000 total schema
 version entries (`maxSchemaVersions`) and 10,000 total assertions
 (`maxRelationships`) by default. All declarations share the structural
 selector cache and identity inspection allowance. Enumeration and traversal
-operations default to 10,000 emitted occurrences (`maxResults`). One hop and expansion
+operations default to 10,000 emitted occurrences (`maxResults`). All three traversal modes
 also permit 10,000 start occurrences (`maxStarts`) and 100,000 inspected
 prefix–relationship pairs (`maxExamined`), including misses. Supply finite
 nonnegative safe integers in the options argument of the relevant call.
