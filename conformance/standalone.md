@@ -184,9 +184,8 @@ units but one hop from Alice needs only one. R3 starts at Bob.
 An additional local scan control visits R3 after R1 and requires two
 examinations for one result.
 
-The local scan visits each assertion once per prefix. Repeated physical
-discovery of the same assertion within one prefix remains unqualified.
-Physical scan controls remain separate from the shared logical budgets.
+Local lookup tests below also exercise repeated physical discovery.
+Shared G18 fixtures continue to specify logical budgets only.
 
 ```console
 node --test test/standalone-assertions.test.js
@@ -227,10 +226,36 @@ reordered Query extraction with repeated indices, and incomplete coverage
 with and without results. It checks each contributor against its original
 Path and verifies that grouping again preserves the representatives.
 One-hop and distinct result limits are exercised separately. Step and
-contributor budgets remain local checks. Repeated physical discovery within
-one prefix remains unqualified.
+contributor budgets remain local checks.
 
 ```console
 node --test test/standalone-distinct-paths.test.js
 node --test test/standalone-distinct-paths-budget.test.js
 ```
+
+### G9 and G18 lookup qualification
+
+Run semantic checks separately from execution limits. The local plans are
+described in [Graph](../docs/graph.md#local-lookup-plans).
+
+```sh
+node --test test/standalone-lookup.test.js
+node --test test/standalone-lookup-budget.test.js
+```
+
+The semantic suite requires the same declared order, ordinals, path groups
+and contributor identities under every plan. Two starts over R1 yield two
+Paths and one distinct Path. Separate prefixes that meet at Bob may each
+extend via R3. The budget suite independently checks exact physical boundaries.
+
+| R1 alone | Result units | Scan examinations | Index examinations | Combined examinations | Bucket reads (indexed plans) |
+|---|---:|---:|---:|---:|---:|
+| G18 enumerate | 1 | 1 | 1 | 2 | 1 |
+| G18 one start | 1 | 1 | 1 | 2 | 1 |
+| G9 two starts | 2 | 2 | 2 | 4 | 2 |
+
+The adapter honors `SANSA_LOCAL_LOOKUP` for G3, G9 and G18 only. Repeat
+the pinned runner commands above with this environment variable set to
+`scan`, `index` or `scan-and-index`. The shared expectations remain fixed.
+These additional runs reuse the same cases. No external provider or
+Semantic Orchestrator is needed.

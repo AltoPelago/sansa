@@ -48,7 +48,7 @@ occurrence key. Reusing the evidence within that declaration fails. Parallel ass
 evidence survive even when the source, predicate and target agree.
 
 Enumeration returns a Relationship Set in declaration order. By default one hop requires
-a complete Binding Set owned by this view. It scans all assertions for each
+a complete Binding Set owned by this view. The default plan scans all assertions for each
 start in order. Each Path has one forward asserted Step pointing to the
 enumerated Relationship. Its origin holds the start position and incoming
 contributors, including repeated starts. Self-loops are admitted. The
@@ -105,12 +105,41 @@ even when the caller intends to supply no starts.
 Supply a single declaration or a nonempty ordered array. Each distinct local
 declaration object defines a separate interpretation for this graph. Repeating
 the same object is invalid. Two declarations may interpret one evidence binding.
-Enumeration and traversal scan declarations in request order and assertions
+Enumeration and traversal process declarations in request order and assertions
 in their declared order. A Path can cross declarations. Each Relationship
 retains its own declaration. Result envelopes carry the ordered `declarations`,
 the selected `schemaVersion` when present and the singular `declaration` only
 for a single declaration. Use `declarations` on general collection types.
 The raw traversal APIs retain their existing schema requirements.
+
+## Local lookup plans
+
+Choose a plan once with `createLocalGraph(view, declarations, { lookupPlan })`.
+The choice affects physical work. Completed operations preserve mapping order,
+original enumeration ordinals and each start's contributors across plans.
+Each call has its own evaluation identity.
+
+| Plan | Enumeration | One hop and expansion |
+|---|---|---|
+| `scan` (default) | Inspect every assertion | Inspect every assertion per prefix |
+| `index` | Read the full index or the requested predicate type | Read the current source binding's bucket per prefix |
+| `scan-and-index` | Read both routes | Read both routes for each prefix |
+
+Both indexed plans prepare local postings once from validated relationships.
+Each assertion contributes one ordinal to each of three lists (all, type and
+source), bounded by `maxRelationships`. The index visits postings in reverse
+mapping order and buffers at most one bucket to restore declared order.
+The combined plan exercises overlapping discovery. It remembers scan hits
+only for the current enumeration or prefix. Each prepared ordinal identifies
+one forward Step in this directed profile. Separate declarations or evidence
+have separate ordinals even when the triples agree.
+
+Each operation has its own `maxIndexLookups` (default 100,000). Charge one
+lookup per bucket requested, including empty buckets, and one `maxExamined`
+unit per visited posting or scan row, including rediscoveries and misses.
+Allowances span all prefixes and hops. Rediscovery consumes no extra result,
+frontier or retained Step units. Only completed plans promise equivalent
+output. Exhaustion fails the operation without fallback or partial results.
 
 ## Typed predicates and Relationship Query
 
@@ -191,7 +220,7 @@ resolve starts again for each new view. A repeated key across views makes
 no guarantee about historical continuity.
 
 Expansion returns every nonempty prefix through the positive requested
-depth, in breadth-first order. It scans assertions in mapping order for
+depth, in breadth-first order. It emits extensions in mapping order for
 each prefix and preserves repeated starts and parallel routes. The example
 returns Alice → Bob followed by Alice → Bob → Carol. The cycle policy
 applies to the current prefix including its starting binding. The default
@@ -359,7 +388,7 @@ the request without pruning a frontier or returning partial paths.
 | `maxRetainedSteps` | 100,000 | Sum of returned prefix lengths, including shared Step references |
 
 For the example, two emitted prefixes require three retained Step references
-and four examined prefix–relationship pairs.
+and four examined prefix–relationship pairs under the default scan.
 
 See [standalone qualification](../conformance/standalone.md) for the exact
 scope. Additional Graph Query and Transform operations, additional types, reverse traversal,
