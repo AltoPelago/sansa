@@ -371,18 +371,84 @@ function provenance(view, input, explicit) {
     })) };
 }
 
+function assertions(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  const scan = explicit ? { maxExamined: 100_000, maxResults: 10_000 } : {};
+  const hop = explicit ? { ...scan, maxStarts: 10_000 } : {};
+  const id = item => item.value.evidence.binding.id;
+  if (input.operation === 'enumerate') {
+    return budget(input, 'enumerate', () => graph.enumerate({ ...scan, ...input.limit }), id);
+  }
+
+  const starts = read(resolveValues(view, input.selector));
+  assert.equal(starts.occurrences.length, 1);
+  if (input.limit) {
+    return budget(input, 'one-hop', () => graph.oneHop(starts, { ...hop, ...input.limit }), item => {
+      assert.equal(item.value.steps.length, 1);
+      return evidence(item.value)[0];
+    });
+  }
+
+  const limits = explicit ? transformLimits : undefined;
+  const relationships = graph.enumerate(scan);
+  const paths = graph.oneHop(starts, hop);
+  const ends = endpoints(paths, limits);
+  const distinct = distinctBindings(ends, limits);
+  for (const stage of [starts, relationships, paths, ends, distinct]) {
+    assert.equal(stage.envelope.complete, true);
+    assert.deepEqual(stage.envelope.reasons, []);
+  }
+  assert.equal(ends.occurrences.length, paths.occurrences.length);
+  for (const [i, item] of paths.occurrences.entries()) {
+    const relationship = relationships.occurrences[i].value;
+    const [origin] = item.origins;
+    assert.equal(origin.evaluation, paths.envelope.evaluation);
+    assert.equal(origin.ordinal, 0);
+    assert.equal(origin.contributors, starts.occurrences[0].origins);
+    assert.equal(item.value.depth, 1);
+    assert.equal(item.value.steps.length, 1);
+    const [step] = item.value.steps;
+    assert.equal(step.relationship, relationship);
+    assert.equal(step.orientation, 'forward');
+    assert.deepEqual(step.predicate, input.predicate);
+    assert.deepEqual(relationship.predicate, input.predicate);
+    assert(sameBinding(item.value.start, starts.occurrences[0].value));
+    assert(sameBinding(item.value.start, relationship.source));
+    assert(sameBinding(item.value.end, relationship.target));
+    assert(sameBinding(item.value.end, ends.occurrences[i].value));
+  }
+  return { complete: distinct.envelope.complete, relationships: relationships.occurrences.map(id),
+    paths: paths.occurrences.map(item => evidence(item.value)),
+    ends: distinct.occurrences.map(({ value, origins }) => ({
+      end: value.canonicalAddress,
+      contributors: origins.map((origin, i) => {
+        // G3 has one endpoint group, with every input contributing in order.
+        assert.equal(origin, ends.occurrences[i].origins[0]);
+        assert.equal(origin.path, paths.occurrences[i].value);
+        assert.equal(origin.source, paths.occurrences[i].origins[0]);
+        assert.equal(origin.evaluation, paths.envelope.evaluation);
+        assert.equal(origin.contributors, starts.occurrences[0].origins);
+        assert(sameBinding(origin.path.end, value));
+        return { start: origin.ordinal, evidence: evidence(origin.path)[0] };
+      }),
+    })) };
+}
+
 export async function observeGraphCase(input, explicit) {
   const schema = input.case === 'G26';
   const bindingOnly = input.case === 'G7' && input.bindingQuery !== undefined;
   const edges = bindingOnly ? undefined : schema ? (input.emptyEvidence ? [] : input.declarations)
     : input.edges.map(({ id, predicate }) => ({ id, ...(predicate ?? input.predicate) }));
   const capabilities = bindingOnly ? ['resolve', 'query'] : ['resolve', 'graph-step'];
-  if (!schema && !bindingOnly) capabilities.push('query', 'structural-identity');
+  const independent = input.case === 'G3' || input.case === 'G18';
+  if (independent) capabilities.push('structural-identity');
+  else if (!schema && !bindingOnly) capabilities.push('query', 'structural-identity');
   const prepared = snapshot(input.people, capabilities, edges);
   if (input.viewVersion !== undefined) prepared.scope.selection.profiles.schemaVersion = input.viewVersion;
   const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert(opened.ok);
   try {
+    if (independent) return assertions(opened.view, input, explicit);
     if (bindingOnly) return depthBinding(opened.view, input);
     if (input.case === 'G16') return projections(opened.view, input, explicit);
     if (input.case === 'G7') return projectDepth(opened.view, input, explicit);
