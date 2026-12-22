@@ -1,6 +1,6 @@
 // Graph handoff cases. Consume only the runner's input and live SANSA values.
 import assert from 'node:assert/strict';
-import { createLocalGraph, endpoints, extractPaths, queryPaths } from '@altopelago/sansa/graph';
+import { createLocalGraph, endpoints, extractPaths, queryPaths, subgraph } from '@altopelago/sansa/graph';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 import { countValues, distinctBindings, queryValues, resolveValues, sameBinding, selectedBindings }
   from '@altopelago/sansa/semantic-values';
@@ -23,7 +23,7 @@ function refusal(action) {
   assert.fail('Expected refusal');
 }
 
-function budget(input, operation, evaluate, project) {
+function observeBudget(input, operation, evaluate, measure) {
   assert.equal(input.operation, operation);
   assert.deepEqual(Object.keys(input.limit), ['maxResults']);
   let output;
@@ -35,8 +35,13 @@ function budget(input, operation, evaluate, project) {
     return { error: error.code, used: error.used, refused: error.refused };
   }
   const { complete, reasons } = output.envelope;
-  return { used: output.occurrences.length, refused: null, complete, ...(!complete && { reasons }),
-    result: output.occurrences.map(project) };
+  return { refused: null, complete, ...(!complete && { reasons }), ...measure(output) };
+}
+
+function budget(input, operation, evaluate, project) {
+  return observeBudget(input, operation, evaluate, output => ({
+    used: output.occurrences.length, result: output.occurrences.map(project),
+  }));
 }
 
 function structural(view, input, explicit) {
@@ -112,6 +117,49 @@ function applicability(view, input, explicit) {
     paths: paths.occurrences.map(o => o.value.steps[0].relationship.declaration.id) };
 }
 
+function orderedSubgraph(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  const limits = explicit ? transformLimits : undefined;
+  const starts = read(resolveValues(view, input.selector, {}, input.coverage));
+  const paths = graph.expand(starts, { ...(explicit && expansionLimits), depth: input.depth,
+    allowIncompleteStarts: input.coverage?.complete === false });
+  const selected = input.query
+    ? extractPaths(read(queryPaths(paths, input.query, limits)), { ...limits, indices: input.indices })
+    : paths;
+  const nodeId = node => node.binding.id;
+  const relationshipId = rel => rel.evidence.binding.id;
+  if (input.limit) {
+    return observeBudget(input, 'subgraph', () => subgraph(selected, input.limit), output => {
+      const nodes = output.nodes.occurrences.map(o => nodeId(o.value));
+      const relationships = output.relationships.occurrences.map(o => relationshipId(o.value));
+      return { used: nodes.length + relationships.length, result: { nodes, relationships } };
+    });
+  }
+  const output = subgraph(selected, explicit ? { ...limits, maxContributors: 210_000 } : undefined);
+  const pathOrder = selected.occurrences.map((item, i) => {
+    const ordinal = input.query ? item.origins[0].queryOrigin.ordinal : i;
+    assert.equal(item.value, paths.occurrences[ordinal].value);
+    return ordinal;
+  });
+  function members(set, id) {
+    assert.equal(set.envelope, output.envelope);
+    const count = countValues(set, limits);
+    assert.equal(count.value, set.occurrences.length);
+    assert.deepEqual(count.envelope.indices, input.indices);
+    assert.equal(count.envelope.complete, input.coverage.complete);
+    assert.deepEqual(count.envelope.reasons, input.coverage.reasons);
+    return set.occurrences.map(({ value, origins }) => [id(value), origins.map(origin => {
+      const item = selected.occurrences[origin.pathOrdinal];
+      assert.equal(origin.path, item.value);
+      assert.equal(origin.source, item.origins[0]);
+      return [origin.pathOrdinal, origin.position];
+    })]);
+  }
+  const { complete, reasons } = output.envelope;
+  return { complete, reasons, pathOrder, nodes: members(output.nodes, nodeId),
+    relationships: members(output.relationships, relationshipId) };
+}
+
 function provenance(view, input, explicit) {
   const graph = structural(view, input, explicit);
   const limits = explicit ? transformLimits : undefined;
@@ -161,6 +209,7 @@ export async function observeGraphCase(input, explicit) {
   assert(opened.ok);
   try {
     if (schema) return applicability(opened.view, input, explicit);
+    if (input.case === 'G20') return orderedSubgraph(opened.view, input, explicit);
     if (input.case === 'G25') return await entries(opened.view, prepared, input, explicit);
     return provenance(opened.view, input, explicit);
   } finally {
