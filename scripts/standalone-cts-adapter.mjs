@@ -241,12 +241,12 @@ export async function observeExpansion(input, explicit = false) {
   return withExpansion(input, explicit);
 }
 
-async function withExpansion(input, explicit, visit) {
+async function withExpansion(input, explicit, visit, open = openLocalView) {
   const edges = input.edges.map(({ id }) => ({ id, ...input.predicate }));
   const capabilities = ['resolve', 'structural-identity', 'graph-step'];
   if (visit) capabilities.push('query');
   const prepared = snapshot(input.people, capabilities, edges);
-  const opened = await openLocalView(prepared, explicit ? { maxChecks: 100_000 } : undefined);
+  const opened = await open(prepared, explicit ? { maxChecks: 100_000 } : undefined);
   assert.equal(opened.ok, true, opened.code);
   const { view } = opened;
   try {
@@ -303,7 +303,7 @@ async function expansionBudget(input) {
   }
 }
 
-function projectPaths(input, explicit) {
+function projectPaths(input, explicit, { open, capture }) {
   const limits = explicit ? { maxInputs: 10_000, maxResults: 10_000 } : undefined;
   return withExpansion(input, explicit, (view, paths, expanded) => {
     const records = read(queryPaths(paths, input.query, { ...limits, inputOrder: input.queryOrder }));
@@ -330,10 +330,10 @@ function projectPaths(input, explicit) {
     const end = ends.occurrences[0].value;
     const names = read(queryValues(view, 'from ? select .name', { resolve: { contextualRoot: end.binding } }));
     assert(sameBinding(names.occurrences[0].value.candidate, end));
-    const copy = detachLocalValues(names, explicit ? { maxUnits: 10_000 } : undefined);
+    const copy = capture(names, explicit ? { maxUnits: 10_000 } : undefined);
     return { snapshot: expanded.snapshot, copy,
       observed: { start: expanded.start, paths: ids, selected: [ordinal], ...details, complete } };
-  });
+  }, open);
 }
 
 function detachedName(copy) {
@@ -347,13 +347,15 @@ function detachedName(copy) {
   return { type: name.semanticType, value: name.value, complete: copy.envelope.complete };
 }
 
-async function observePaths(input, explicit) {
-  const before = await projectPaths(input, explicit);
+const localEntry = { open: openLocalView, capture: detachLocalValues };
+
+export async function observePaths(input, explicit, entry = localEntry) {
+  const before = await projectPaths(input, explicit, entry);
   if (input.queryOrder) return before;
   const people = input.peopleOrder.map(i => ({ ...input.people[i] }));
   if (input.rename) people.find(person => person.id === input.rename.id).name = input.rename.name;
   const after = await projectPaths({ ...input, people, query: input.afterQuery ?? input.query,
-    edges: input.edgeOrder.map(i => input.edges[i]) }, explicit);
+    edges: input.edgeOrder.map(i => input.edges[i]) }, explicit, entry);
   // Both views have closed. Read the original copy only after the second evaluation.
   return { before: before.observed, after: after.observed,
     distinctSnapshots: before.snapshot !== after.snapshot, detachedAfterClose: detachedName(before.copy),

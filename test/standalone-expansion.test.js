@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openLocalView } from '@altopelago/sansa/namespaces';
-import { resolveValues, queryValues, selectedBindings, countValues, sameBinding }
+import { openLocalView, createNamespace, openView } from '@altopelago/sansa/namespaces';
+import { resolveValues, queryValues, selectedBindings, countValues, distinctBindings, sameBinding }
   from '@altopelago/sansa/semantic-values';
-import { createLocalGraph, GraphCycleError } from '@altopelago/sansa/graph';
+import { createLocalGraph, GraphCycleError, queryPaths, extractPaths, endpoints } from '@altopelago/sansa/graph';
 
 const selector = (id, parent = 'people') => '$.' + parent + '.\\' + id + '\\';
 const start = selector('alice');
@@ -13,11 +13,16 @@ const names = ['alice', 'bob', 'carol'];
 async function fixture(t, people = names, edges = chain, structural = true) {
   const list = (name, keys) => ({
     name, address: '$.' + name,
-    children: keys.map((id, index) => ({ id, index, address: '$.' + name + '[' + index + ']' })),
+    children: keys.map((id, index) => {
+      const address = '$.' + name + '[' + index + ']';
+      return { id, index, address, children: [
+        { address: address + '.name', name: 'name', semanticType: 'string', value: id },
+      ] };
+    }),
   });
   const root = { address: '$', children: [list('people', people), list('edges', edges.map(row => row[0]))] };
   let reads = 0;
-  const opened = await openLocalView({
+  const prepared = {
     scope: { namespaceId: 'local', snapshotId: crypto.randomUUID(), selection: {
       definition: { id: 'test', version: '1' }, root: { kind: 'fresh' },
       mounts: {}, profiles: {}, exposureRef: 'ordinary',
@@ -25,7 +30,8 @@ async function fixture(t, people = names, edges = chain, structural = true) {
     capabilities: ['resolve', 'query', 'graph-step', ...(structural ? ['structural-identity'] : [])],
     namespace: { root, identity(b) { reads++; return b.id; } },
     location: binding => ({ bindingId: binding.address, canonicalAddress: binding.address }),
-  });
+  };
+  const opened = await openLocalView(prepared);
   assert(opened.ok);
   const { view } = opened;
   t.after(() => view.close());
@@ -36,7 +42,7 @@ async function fixture(t, people = names, edges = chain, structural = true) {
       predicate: { type: 'symbol', value: 'knows' },
     })),
   };
-  return { view, declaration, lookup: options => createLocalGraph(view, declaration, options),
+  return { view, declaration, prepared, lookup: options => createLocalGraph(view, declaration, options),
     reads: () => reads, starts: () => resolveValues(view, start).value };
 }
 
@@ -145,4 +151,65 @@ test('canonical mapping rejects structural selectors before inspecting any child
   }
   assert.equal(countValues(create(assertion).enumerate()).value, 1);
   assert.equal(f.reads(), 0);
+});
+
+test('ordinary local and explicit views agree but never share starts, even on the same snapshot', async t => {
+  const { view: local, prepared, declaration } = await fixture(t);
+  const request = {
+    selection: prepared.scope.selection, sourcePin: prepared.scope.snapshotId,
+    required: prepared.capabilities, assurance: 'ordinary',
+  };
+  const execution = { schedule: 'prepared', checkActive() {}, charge() { assert.fail('external work'); } };
+  const insufficient = createNamespace({ ...prepared,
+    capabilities: prepared.capabilities.filter(c => c !== 'query') });
+  assert.deepEqual(await openView(insufficient, request, execution), { ok: false, code: 'unsupported' });
+  const { view: provider } = await openView(createNamespace(prepared), request, execution);
+  t.after(() => provider.close());
+
+  const source = 'from paths where end.name == "carol" order by depth select .';
+  function exercise(view) {
+    const graph = createLocalGraph(view, declaration);
+    const empty = resolveValues(view, '$.missing').value;
+    const none = graph.expand(empty, { depth: 2 });
+    const records = queryPaths(none, source).value;
+    const selected = extractPaths(records);
+    const ends = endpoints(selected);
+    assert.deepEqual([none.type, records.type, selected.type, ends.type],
+      ['pathSet', 'pathResultSet', 'pathSet', 'bindingSet']);
+    for (const set of [none, records, selected, ends]) {
+      assert.equal(set.envelope.complete, true);
+      assert.equal(countValues(set).value, 0);
+    }
+
+    const rows = queryValues(view, 'from $.people.* select .').value;
+    const starts = selectedBindings(rows, [0, 0]);
+    const paths = graph.expand(starts, { depth: 2 });
+    const hits = queryPaths(paths, source, { inputOrder: [3, 2, 1, 0] }).value;
+    const distinct = distinctBindings(endpoints(extractPaths(hits)));
+    assert.equal(countValues(distinct).value, 1);
+    const [{ value, origins }] = distinct.occurrences;
+    assert.deepEqual(origins.map(o => o.ordinal), [1, 0]);
+    assert.deepEqual(origins.map(o => o.queryOrigin.ordinal), [0, 1]);
+    for (const [i, origin] of origins.entries()) {
+      assert.equal(origin.path, paths.occurrences[3 - i].value);
+      assert.equal(origin.contributors, starts.occurrences[1 - i].origins);
+    }
+    return { graph, starts, empty, value, evidence: origins.map(o =>
+      o.path.steps.map(step => step.relationship.evidence.binding.id)) };
+  }
+  const left = exercise(local);
+  const right = exercise(provider);
+  assert(sameBinding(left.value, right.value));
+  assert.deepEqual(left.evidence, [['e1', 'e2'], ['e1', 'e2']]);
+  assert.deepEqual(right.evidence, left.evidence);
+  for (const [own, other] of [[left, right], [right, left]]) {
+    for (const foreign of [other.starts, other.empty]) {
+      assert.throws(() => own.graph.expand(foreign, { depth: 2 }), { code: 'incompatible' });
+    }
+  }
+  await provider.close();
+  for (const stale of [right.starts, right.empty]) {
+    assert.throws(() => right.graph.expand(stale, { depth: 2 }), { code: 'unavailable' });
+  }
+  assert.equal(left.graph.expand(left.starts, { depth: 2 }).occurrences.length, 4);
 });
