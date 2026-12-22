@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`105881cf7b19e42d3df7f9559422ef388fba164d` and roadmap
+`746c5144dc31a6e3956f8c541d629f7b2fd29908` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
