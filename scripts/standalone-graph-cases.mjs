@@ -50,8 +50,10 @@ function structural(view, input, explicit) {
     source: child('$.people', edge.source), target: child('$.people', edge.target),
     evidence: child('$.edges', edge.id), predicate: edge.predicate ?? input.predicate,
   }));
-  return createLocalGraph(view, { id: 'people', version: '1', mapping: 'local-identity-v1',
-    predicateTypes: input.predicateTypes ?? ['symbol'], assertions }, explicit ? graphLimits : undefined);
+  const declaration = { id: 'people', version: '1', mapping: 'local-identity-v1',
+    predicateTypes: input.predicateTypes ?? ['symbol'], assertions };
+  const plan = input.declarationIds ? input.declarationIds.map(id => ({ ...declaration, id })) : declaration;
+  return createLocalGraph(view, plan, explicit ? graphLimits : undefined);
 }
 
 const evidence = path => path.steps.map(step => step.relationship.evidence.binding.id);
@@ -403,7 +405,8 @@ function distinctRoutes(view, input, explicit) {
       }
       return { position, start: origin.ordinal, ...(query && { queryOrdinal: origin.queryOrigin.ordinal }) };
     });
-    return { evidence: evidence(value), contributors };
+    return { evidence: evidence(value), contributors,
+      ...(input.declarationIds && { declaration: value.steps[0].relationship.declaration.id }) };
   });
   assert.equal(retained.size, supplied.occurrences.length);
   const [occurrences, distinct, reached] = counts.map(count => count.value);
