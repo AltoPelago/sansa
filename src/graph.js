@@ -33,7 +33,11 @@ function admit(used, maxResults) {
 
 function bind(view, address) {
   requireGraph(typeof address === 'string' && address.startsWith('$'), 'invalid-mapping');
-  const result = resolveValues(view, address, { maxBindings: 1 });
+  // A canonical mapping must never activate child identity inspection.
+  const parsed = parseAddress(address);
+  requireGraph(parsed.ok && parsed.address.isExact && !parsed.address.qualifierExpression &&
+    parsed.address.canonical === address, 'invalid-mapping');
+  const result = resolveValues(view, address, { maxBindings: 1, maxIdentityInspections: 0 });
   requireGraph(result.ok && result.value.occurrences.length === 1, 'invalid-mapping');
   const value = result.value.occurrences[0].value;
   requireGraph(value.canonicalAddress === address, 'invalid-mapping');

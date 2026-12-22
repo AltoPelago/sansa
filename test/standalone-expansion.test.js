@@ -131,3 +131,18 @@ test('independent expansion bounds fail atomically and admit exact fit', async t
   assert.equal(empty.envelope.complete, true);
   assert.deepEqual(empty.occurrences, []);
 });
+
+test('canonical mapping rejects structural selectors before inspecting any child identity', async t => {
+  const f = await fixture(t);
+  const assertion = { source: '$.people[0]', target: '$.people[1]', evidence: '$.edges[0]',
+    predicate: { type: 'string', value: 'knows' } };
+  const create = row => createLocalGraph(f.view, { id: 'people', version: '1', assertions: [row] },
+    { maxIdentityInspections: 0 });
+  for (const key of ['source', 'target', 'evidence']) {
+    const selector = f.declaration.assertions[0][key];
+    assert.throws(() => create({ ...assertion, [key]: selector }), { code: 'invalid-mapping' });
+    assert.equal(f.reads(), 0);
+  }
+  assert.equal(countValues(create(assertion).enumerate()).value, 1);
+  assert.equal(f.reads(), 0);
+});
