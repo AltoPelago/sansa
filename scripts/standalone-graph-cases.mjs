@@ -1,6 +1,6 @@
 // Graph handoff cases. Consume only the runner's input and live SANSA values.
 import assert from 'node:assert/strict';
-import { createLocalGraph, endpoints, extractPaths, projectPathDepths, queryPaths, subgraph } from '@altopelago/sansa/graph';
+import { createLocalGraph, endpoints, extractPaths, projectPathDepths, queryPaths, queryRelationships, subgraph } from '@altopelago/sansa/graph';
 import { getQueryObjectFieldMetadata } from '@altopelago/sansa/query-metadata';
 import { openLocalView, NamespaceFault } from '@altopelago/sansa/namespaces';
 import { countValues, distinctBindings, queryValues, resolveValues, sameBinding, selectedBindings }
@@ -24,9 +24,9 @@ function refusal(action) {
   assert.fail('Expected refusal');
 }
 
-function observeBudget(input, operation, evaluate, measure) {
+function observeBudget(input, operation, evaluate, measure, unit = 'maxResults') {
   assert.equal(input.operation, operation);
-  assert.deepEqual(Object.keys(input.limit), ['maxResults']);
+  assert.deepEqual(Object.keys(input.limit), [unit]);
   let output;
   try {
     output = evaluate();
@@ -48,10 +48,10 @@ function budget(input, operation, evaluate, project) {
 function structural(view, input, explicit) {
   const assertions = input.edges.map(edge => ({
     source: child('$.people', edge.source), target: child('$.people', edge.target),
-    evidence: child('$.edges', edge.id), predicate: input.predicate,
+    evidence: child('$.edges', edge.id), predicate: edge.predicate ?? input.predicate,
   }));
   return createLocalGraph(view, { id: 'people', version: '1', mapping: 'local-identity-v1',
-    predicateTypes: ['symbol'], assertions }, explicit ? graphLimits : undefined);
+    predicateTypes: input.predicateTypes ?? ['symbol'], assertions }, explicit ? graphLimits : undefined);
 }
 
 const evidence = path => path.steps.map(step => step.relationship.evidence.binding.id);
@@ -180,6 +180,117 @@ function projectDepth(view, input, explicit) {
   return { records, count: count.value, complete: count.envelope.complete, reasons: count.envelope.reasons };
 }
 
+function typedSelection(graph, input, explicit) {
+  const scan = explicit ? { maxExamined: 100_000, maxResults: 10_000 } : {};
+  const limits = explicit ? transformLimits : {};
+  if (input.operation === 'enumerate-symbols') {
+    return budget(input, input.operation,
+      () => graph.enumerate({ ...scan, predicateType: input.predicateType, ...input.limit }),
+      o => o.origins[0].ordinal);
+  }
+  function compare(equals, cap) {
+    const domain = graph.enumerate({ ...scan, predicateType: equals.type });
+    const result = read(queryRelationships(domain, { ...limits, equals, ...cap }));
+    assert.equal(domain.envelope.predicateType, equals.type);
+    assert.equal(result.envelope.complete, true);
+    assert.equal(result.envelope.predicateType, equals.type);
+    assert.equal(result.envelope.inputEnvelope, domain.envelope);
+    for (const { value, origins: [origin] } of result.occurrences) {
+      const original = domain.occurrences[origin.ordinal];
+      assert.equal(origin.source, original.origins[0]);
+      assert.equal(value.candidate, original.value);
+      assert.equal(value.selected, original.value);
+      assert.deepEqual(value.selected.predicate, equals);
+    }
+    return result;
+  }
+  if (input.operation === 'match-symbols') {
+    return budget(input, input.operation, () => compare(input.equals, input.limit), o => o.origins[0].source.ordinal);
+  }
+  if (input.operation === 'count-matches') {
+    const matches = compare(input.equals);
+    return observeBudget(input, input.operation, () => countValues(matches, input.limit),
+      count => ({ used: matches.occurrences.length, result: count.value }), 'maxInputs');
+  }
+  const all = graph.enumerate(scan);
+  const mixed = queryRelationships(all, { ...limits, equals: input.comparisons[0] });
+  assert.deepEqual(mixed, { ok: false, error: 'incompatible-comparison' });
+  const matches = input.comparisons.map(equals => {
+    const hits = compare(equals).occurrences;
+    for (const hit of hits) {
+      assert.equal(hit.value.selected, all.occurrences[hit.origins[0].source.ordinal].value);
+    }
+    return { positions: hits.map(o => o.origins[0].ordinal), assertions: hits.map(o => o.origins[0].source.ordinal) };
+  });
+  return { unrestricted: mixed.error, matches };
+}
+
+function projections(view, input, explicit) {
+  const graph = structural(view, input, explicit);
+  if (!input.bindingQuery) return typedSelection(graph, input, explicit);
+  const limits = explicit ? transformLimits : undefined;
+  const bindings = read(queryValues(view, input.bindingQuery));
+  assert.equal(bindings.occurrences.length, 1);
+  const { candidate, selected } = bindings.occurrences[0].value;
+  assert.equal(selected.type, 'bindingSet');
+  assert.equal(selected.occurrences.length, 1);
+  assert(sameBinding(candidate, selected.occurrences[0].value));
+  const starts = selectedBindings(bindings, [0], limits);
+  assert(sameBinding(candidate, starts.occurrences[0].value));
+  const paths = graph.expand(starts, { ...(explicit && expansionLimits), depth: input.depth });
+  for (const { origins: [origin] } of paths.occurrences) {
+    assert.equal(origin.evaluation, paths.envelope.evaluation);
+    assert.equal(origin.ordinal, 0);
+    assert.equal(origin.contributors, starts.occurrences[0].origins);
+  }
+  const ordered = read(queryPaths(paths, input.orderQuery, limits));
+  const order = ordered.occurrences.map(({ value, origins: [origin] }) => {
+    const original = paths.occurrences[origin.ordinal];
+    assert.equal(value.candidate, original.value);
+    assert.equal(value.selected, original.value);
+    assert.equal(origin.source, original.origins[0]);
+    return origin.ordinal;
+  });
+  const intact = extractPaths(ordered, { ...limits, indices: input.indices });
+  assert.equal(intact.occurrences.length, input.indices?.length ?? order.length);
+  for (const [i, item] of intact.occurrences.entries()) {
+    const row = ordered.occurrences[input.indices?.[i] ?? i];
+    assert.equal(item.value, row.value.selected);
+    const [origin] = item.origins;
+    const traversal = row.origins[0].source;
+    assert.equal(origin.queryOrigin, row.origins[0]);
+    assert.equal(origin.evaluation, traversal.evaluation);
+    assert.equal(origin.ordinal, traversal.ordinal);
+    assert.equal(origin.contributors, traversal.contributors);
+    assert(sameBinding(item.value.start, candidate));
+  }
+  const project = () => read(projectPathDepths(intact, input.query, { ...limits, ...input.limit }));
+  function ordinal({ value, origins: [origin] }) {
+    const original = intact.occurrences[origin.ordinal];
+    assert.equal(value.candidate, original.value);
+    assert.equal(origin.source, original.origins[0]);
+    return origin.ordinal;
+  }
+  if (input.limit) return budget(input, 'project-repeat', project, ordinal);
+  const stored = read(queryValues(view, input.storedQuery));
+  assert.equal(stored.occurrences.length, 1);
+  const projected = project();
+  assert.equal(projected.envelope.inputEnvelope, intact.envelope);
+  for (const stage of [bindings, starts, paths, ordered, intact, stored, projected]) {
+    assert.equal(stage.envelope.complete, true);
+  }
+  const records = projected.occurrences.map(row => {
+    const fields = row.value.selected.value;
+    assert.deepEqual(Object.keys(fields).sort(), ['depth', 'location', 'oceanDepth']);
+    const metadata = getQueryObjectFieldMetadata(fields);
+    assert.equal(metadata.oceanDepth.numericLexeme, fields.oceanDepth);
+    assert.equal(metadata.depth.numericLexeme, String(fields.depth));
+    return { ordinal: ordinal(row), ...fields };
+  });
+  return { start: candidate.canonicalAddress, storedDepth: stored.occurrences[0].value.selected.value.depth,
+    order, selected: intact.occurrences.map(o => evidence(o.value)), records };
+}
+
 function orderedSubgraph(view, input, explicit) {
   const graph = structural(view, input, explicit);
   const limits = explicit ? transformLimits : undefined;
@@ -264,7 +375,7 @@ export async function observeGraphCase(input, explicit) {
   const schema = input.case === 'G26';
   const bindingOnly = input.case === 'G7' && input.bindingQuery !== undefined;
   const edges = bindingOnly ? undefined : schema ? (input.emptyEvidence ? [] : input.declarations)
-    : input.edges.map(({ id }) => ({ id, ...input.predicate }));
+    : input.edges.map(({ id, predicate }) => ({ id, ...(predicate ?? input.predicate) }));
   const capabilities = bindingOnly ? ['resolve', 'query'] : ['resolve', 'graph-step'];
   if (!schema && !bindingOnly) capabilities.push('query', 'structural-identity');
   const prepared = snapshot(input.people, capabilities, edges);
@@ -273,6 +384,7 @@ export async function observeGraphCase(input, explicit) {
   assert(opened.ok);
   try {
     if (bindingOnly) return depthBinding(opened.view, input);
+    if (input.case === 'G16') return projections(opened.view, input, explicit);
     if (input.case === 'G7') return projectDepth(opened.view, input, explicit);
     if (schema) return applicability(opened.view, input, explicit);
     if (input.case === 'G20') return orderedSubgraph(opened.view, input, explicit);

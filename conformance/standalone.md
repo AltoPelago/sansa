@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`746c5144dc31a6e3956f8c541d629f7b2fd29908` and roadmap
+`3d49186605ff033144fd78eb0a8a6109f4053ca9` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -33,14 +33,14 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 The adapter prepares immutable local records and opens ordinary views with
 the capabilities required by each operation. Graph uses Resolve and
-graph-step. Path filters also use Query. S1, G7 Path projections, G20, G25 and G27 resolve structural
+graph-step. Path filters also use Query. S1, G7 Path projections, G16, G20, G25 and G27 resolve structural
 identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 45 cases from the pinned snapshot. The
+Each semantic run selects all 48 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 41 execution-budget cases
+supported Graph and Transform operations. The 61 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -75,7 +75,7 @@ same fixtures. It does not add semantic cases to the count.
 
 The supplemental S1 adapter runs those same three semantic inputs through
 both entry points. It compares all observations before returning the explicit
-provider output to the CTS oracle. Each limit mode still covers 45
+provider output to the CTS oracle. Each limit mode still covers 48
 unique semantic cases. The provider uses an ordinary prepared namespace,
 a pinned snapshot, a local check allowance and managed capture. The test
 host permits a typed read and disposes the handle before closing the view.
@@ -132,7 +132,7 @@ filter result must succeed at zero.
 
 ### G16 cross-operation checks
 
-These are local checks in addition to snapshot 0.5. They use a single
+Snapshot 0.6 adds three semantic cases. Each uses a single
 ordinary view with string, symbol and toggle predicates. The semantic
 tests follow a singleton Binding Set through expansion, intact Path
 selection, extraction and derived projection. They compare the two
@@ -140,7 +140,13 @@ routes to Carol and check the meaning of the output key `depth` on
 both Binding and Path inputs. A separate test verifies narrowing before
 equality, including the original assertion positions in the mixed set.
 
-Run the semantic and budget tests separately. The budget tests distinguish
+Twenty budget cases cap one operation at a time. Symbol enumeration
+admits three assertions. Equality and repeated projection each admit two
+records. Count consumes two inputs. Each operation also runs on empty
+input or an empty result with a zero allowance. The adapter observes
+refusals directly and derives successful use from admitted occurrences.
+
+Run the additional local tests separately. The local budget tests distinguish
 examined assertions, narrowed members, comparisons, projected records
 and count inputs. They include two occurrences of the same selected Path.
 
