@@ -397,6 +397,9 @@ function distinctRoutes(view, input, explicit) {
   }
 
   const query = input.query && read(queryPaths(traversal, input.query, limits));
+  // An unfiltered depth sort must preserve the whole traversal, even
+  // when a later extraction deliberately requests a subset.
+  if (query) assert.equal(query.occurrences.length, traversal.occurrences.length);
   const supplied = query ? extractPaths(query, { ...limits, indices: input.indices }) : traversal;
   const groups = distinctPaths(supplied, groupLimits);
   const replay = distinctPaths(groups, groupLimits);
@@ -437,7 +440,7 @@ function distinctRoutes(view, input, explicit) {
         assert.deepEqual(step.predicate, input.predicate);
       }
       if (query) {
-        const row = query.occurrences[input.indices[position]];
+        const row = query.occurrences[input.indices?.[position] ?? position];
         assert.equal(origin.queryOrigin, row.origins[0]);
         assert.equal(origin.queryOrigin, origin.source.queryOrigin);
         assert.equal(origin.path, traversal.occurrences[origin.queryOrigin.ordinal].value);
