@@ -163,3 +163,26 @@ of SANSA execution and the CTS case counts.
 ```console
 markdown-it "$SANSA_STANDALONE_ROADMAP/sansa/proposals/SANSA.Graph.md" | node scripts/check-standalone-predicate-table.mjs
 ```
+
+### G3 and G18 independent assertions
+
+These local checks use an ordinary view with Resolve and Graph access.
+R1 and R6 assert the same Alice-to-Bob relationship with independent
+evidence. G3 follows both assertions through one hop and endpoint
+consolidation in both declaration orders. The single Bob binding retains
+both ordered Path origins and their original start contributors.
+
+G18 limits enumeration and one-hop results separately. One result unit
+admits R1 alone. Adding either R2 or R6 requires a second unit even when
+both endpoints are Bob. Strict refusal exposes the accepted and refused
+units without partial results. A separate scan control visits a nonmatching
+R3 after R1 and requires two examinations for one result.
+
+The local scan visits each assertion once per prefix. Repeated physical
+discovery of the same assertion within one prefix remains unqualified.
+These checks do not change the shared snapshot counts.
+
+```console
+node --test test/standalone-assertions.test.js
+node --test test/standalone-assertions-budget.test.js
+```
