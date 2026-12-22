@@ -12,7 +12,8 @@ from $.\g\ select .\c\
 
 The result retains `$.group.child`. This is child traversal, not a global ID
 lookup. AEON identity queries project complete portable occurrence topology,
-including distinct NodeLiteral/NodeHead IDs and explicit attribute spaces.
+including intrinsic node IDs and explicit attribute spaces. In
+`<view\v\:node(\text\:string="hello")>`, `$.\v\.\text\` selects `$.view[0]`.
 Ordinary queries and the default `namespaceFromAeonSource` helper retain their
 existing native adapter behavior. The helper's opt-in `{identityAware: true}`
 uses the same projection as identity-containing queries. An incompatible runtime

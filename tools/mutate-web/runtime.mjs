@@ -505,7 +505,7 @@ function mutableNamespace(namespace) {
       observedState: (binding) => binding.revision ?? 0,
       sameBinding: (left, right) => left === right || left?.[HANDLE_PROPERTY] === right?.[HANDLE_PROPERTY],
       create(parent, name, value, operation) {
-        const validation = validateAeonWorkbenchValue(value, operation);
+        const validation = validateAeonWorkbenchValue(value, operation, 'value', name);
         if (!validation.ok) return validation;
         const child = bindingFromJsonValue(value, {
           name,
@@ -519,7 +519,7 @@ function mutableNamespace(namespace) {
         return { binding: child, resultingAddress: child.address };
       },
       replace(target, value, operation) {
-        const validation = validateAeonWorkbenchValue(value, operation);
+        const validation = validateAeonWorkbenchValue(value, operation, 'value', target.name);
         if (!validation.ok) return validation;
         const replacement = bindingFromJsonValue(value, {
           name: target.name,
@@ -839,9 +839,9 @@ function ensureAttributeSpace(binding) {
   return binding.attributeSpace;
 }
 
-function validateAeonWorkbenchValue(value, hints = {}, path = 'value') {
+function validateAeonWorkbenchValue(value, hints = {}, path = 'value', memberName) {
   const representation = representationKindFromHints(hints);
-  if (representation === 'node') return validateAeonWorkbenchNodeValue(value, path);
+  if (representation === 'node') return validateAeonWorkbenchNodeValue(value, path, memberName);
   const scalarValidation = validateAeonWorkbenchScalarValue(value, representation, path);
   if (!scalarValidation.ok) return scalarValidation;
   if (Array.isArray(value)) {
@@ -861,7 +861,7 @@ function validateAeonWorkbenchValue(value, hints = {}, path = 'value') {
   return { ok: true };
 }
 
-function validateAeonWorkbenchNodeValue(value, path) {
+function validateAeonWorkbenchNodeValue(value, path, memberName) {
   if (value === undefined || value === null) return { ok: true };
   if (Array.isArray(value)) return validateAeonWorkbenchValue(value, {}, `${path}.children`);
   if (typeof value !== 'object') {
@@ -869,6 +869,9 @@ function validateAeonWorkbenchNodeValue(value, path) {
   }
   if (value.tag !== undefined && !validNodeTag(value.tag)) {
     return invalidAeonWorkbenchValue('Node tags must be non-empty AEON identifiers', `${path}.tag`);
+  }
+  if (memberName !== undefined && value.tag !== undefined && value.tag !== memberName) {
+    return invalidAeonWorkbenchValue('A named node tag must match its member name', `${path}.tag`);
   }
   if (value.children !== undefined && !Array.isArray(value.children)) {
     return invalidAeonWorkbenchValue('Node children must be a list when provided', `${path}.children`);
@@ -1075,7 +1078,7 @@ function assignNodeBinding(binding, value, hints, address) {
     : { children: Array.isArray(value) ? value : [] };
   binding.semanticType = hints.datatype ?? 'node';
   binding.representationKind = 'node';
-  binding.nodeTag = validNodeTag(node.tag) ? node.tag : 'node';
+  binding.nodeTag = node.tag ?? binding.name ?? 'node';
   const children = Array.isArray(node.children) ? node.children : [];
   binding.children = children.map((entry, childIndex) => bindingFromJsonValue(entry, {
     index: childIndex,
@@ -1108,6 +1111,7 @@ function replaceBindingContents(target, replacement) {
     parent: target.parent,
     handle: target[HANDLE_PROPERTY],
     attributeSpace: target.attributeSpace,
+    structuralId: target.structuralId,
   };
   for (const key of Object.keys(target)) delete target[key];
   Object.assign(target, replacement, {
@@ -1116,6 +1120,7 @@ function replaceBindingContents(target, replacement) {
     address: preserved.address,
     parent: preserved.parent,
     attributeSpace: replacement.attributeSpace ?? preserved.attributeSpace,
+    structuralId: preserved.structuralId,
   });
   Object.defineProperty(target, HANDLE_PROPERTY, {
     value: preserved.handle,
@@ -1313,18 +1318,24 @@ function renderBindingTree(root) {
   return (root.children ?? []).flatMap((child) => renderNamedBinding(child, 0)).join('\n');
 }
 
+function renderIdentity(binding) {
+  return binding.structuralId == null ? '' : `\\${binding.structuralId}\\`;
+}
+
 function renderNamedBinding(binding, depth) {
   const indent = '  '.repeat(depth);
+  if (binding.representationKind === 'node') return renderNode(binding, depth);
   const label = binding.name === undefined ? renderAnonymousPrefix(binding) : renderBindingName(binding.name);
   const datatype = renderDatatype(binding);
-  const head = `${indent}${label}${renderInlineAttributes(binding)}:${datatype} = `;
+  const head = `${indent}${label}${renderIdentity(binding)}${renderInlineAttributes(binding)}:${datatype} = `;
   return renderBindingAssignment(binding, depth, head);
 }
 
 function renderAnonymousBinding(binding, depth) {
+  if (binding.representationKind === 'node') return renderNode(binding, depth);
   const indent = '  '.repeat(depth);
   const datatype = renderDatatype(binding);
-  const attributes = renderInlineAttributes(binding);
+  const attributes = renderIdentity(binding) + renderInlineAttributes(binding);
   const head = attributes
     ? `${indent}${attributes}:${datatype} = `
     : `${indent}`;
@@ -1359,19 +1370,22 @@ function renderContainerAssignment(binding, depth, head) {
       `${indent})`,
     ];
   }
-  if (kind === 'node') {
-    const tag = validNodeTag(binding.nodeTag) ? binding.nodeTag : 'node';
-    if ((binding.children ?? []).length === 0) return [`${head}<${tag}>`];
-    return [
-      `${head}<${tag}(`,
-      ...(binding.children ?? []).flatMap((child) => renderAnonymousBinding(child, depth + 1)),
-      `${indent})>`,
-    ];
-  }
   return [
     `${head}{`,
     ...(binding.children ?? []).flatMap((child) => renderNamedBinding(child, depth + 1)),
     `${indent}}`,
+  ];
+}
+
+function renderNode(binding, depth) {
+  const indent = '  '.repeat(depth);
+  const tag = renderBindingName(binding.nodeTag ?? binding.name ?? 'node');
+  const head = `${indent}<${tag}${renderIdentity(binding)}${renderInlineAttributes(binding)}:${binding.semanticType ?? 'node'}`;
+  if (!binding.children?.length) return [`${head}>`];
+  return [
+    `${head}(`,
+    ...binding.children.flatMap((child) => renderAnonymousBinding(child, depth + 1)),
+    `${indent})>`,
   ];
 }
 
@@ -1399,7 +1413,7 @@ function validNodeTag(value) {
 }
 
 function renderAttributeBinding(binding) {
-  return `${renderBindingName(binding.name)}:${renderDatatype(binding)} = ${renderScalarValue(binding)}`;
+  return `${renderBindingName(binding.name)}${renderIdentity(binding)}:${renderDatatype(binding)} = ${renderScalarValue(binding)}`;
 }
 
 function renderScalarValue(binding) {

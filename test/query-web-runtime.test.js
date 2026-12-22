@@ -250,25 +250,21 @@ testTelexRuntime('portable namespace applies exact, lower-first, and portable %k
   }
 });
 
-testTelexRuntime('portable namespace keeps identities outside path identity and expands node heads', async () => {
+testTelexRuntime('portable namespace keeps identities outside path identity and attaches children directly to nodes', async () => {
   const source = [
     'telex.aes=1',
     '',
     'path=$.page',
     'kind=NodeLiteral',
     'identity=NODE',
+    'tag=page',
     '',
-    'path=$.page[0]',
-    'kind=NodeHead',
-    'identity=HEAD',
-    'value=tag',
-    '',
-    'path=$.page[0].@.x',
+    'path=$.page.@.x',
     'kind=NumberLiteral',
     'identity=ATTRIBUTE',
     'value=2',
     '',
-    'path=$.page[0][0]',
+    'path=$.page[0]',
     'kind=StringLiteral',
     'identity=CHILD',
     'value=hello',
@@ -278,36 +274,31 @@ testTelexRuntime('portable namespace keeps identities outside path identity and 
 
   assert.equal(result.ok, true, JSON.stringify(result.errors ?? []));
   const page = result.namespace.root.children[0];
-  const head = page.children[0];
-  const child = head.children[0];
-  const attribute = head.attributeSpace.children[0];
+  const child = page.children[0];
+  const attribute = page.attributeSpace.children[0];
   assert.deepEqual(
     [page.address, page.identity, page.nodeTag],
-    ['$.page', 'NODE', 'tag'],
-  );
-  assert.deepEqual(
-    [head.address, head.identity, head.representationKind],
-    ['$.page[0]', 'HEAD', 'NodeHead'],
+    ['$.page', 'NODE', 'page'],
   );
   assert.deepEqual(
     [child.address, child.identity],
-    ['$.page[0][0]', 'CHILD'],
+    ['$.page[0]', 'CHILD'],
   );
   assert.deepEqual(
     [attribute.address, attribute.identity],
-    ['$.page[0].@.x', 'ATTRIBUTE'],
+    ['$.page.@.x', 'ATTRIBUTE'],
   );
-  assert.equal(result.namespace.parent(child), head);
-  assert.equal(result.namespace.parent(attribute), head.attributeSpace);
+  assert.equal(result.namespace.parent(child), page);
+  assert.equal(result.namespace.parent(attribute), page.attributeSpace);
 
   const selected = await evaluateQueryForWorkbench({
     sourceKind: 'telex',
     source,
-    query: 'from $.page select .[0]%NodeHead',
+    query: 'from $.page select .[0]%StringLiteral',
   });
   assert.equal(selected.ok, true, JSON.stringify(selected.errors ?? []));
   assert.equal(selected.results[0].binding.identity, 'NODE');
-  assert.equal(selected.results[0].value.bindings[0].identity, 'HEAD');
+  assert.equal(selected.results[0].value.bindings[0].identity, 'CHILD');
   assert.equal(selected.results[0].value.bindings[0].address, '$.page[0]');
 });
 
@@ -395,6 +386,7 @@ test('optional AES runtime discovery supports an import-only package installed b
     'console.log(loaded.module.installedRuntimeMarker);',
   ].join('\n');
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], {
+    env: { ...process.env, SANSA_AEON_AES_MODULE: '' },
     cwd: project,
     encoding: 'utf8',
   });
@@ -434,6 +426,7 @@ test('optional AEON Core discovery supports an import-only package installed by 
     'console.log(result.errors?.[0]?.code);',
   ].join('\n');
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], {
+    env: { ...process.env, SANSA_AEON_CORE_MODULE: '' },
     cwd: project,
     encoding: 'utf8',
   });
@@ -1546,3 +1539,15 @@ test('query web runtime formats parse diagnostics as text', () => {
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+testTelexRuntime('inventory Telex exposes the same direct node content as the native fixture', async () => {
+  const source = readFileSync(new URL('../fixtures/query-inventory.telex.aes', import.meta.url), 'utf8');
+  const result = await evaluateQueryForWorkbench({
+    sourceKind: 'telex', source, query: 'from $.containers.nodeValue select .[0]',
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.text, '$.containers.nodeValue[0] = "hello"');
+  const legacy = await namespaceFromTelexSource('telex.aes=1\n\npath=$.page\nkind=NodeLiteral\n\npath=$.page[0]\nkind=NodeHead\nvalue=page\n');
+  assert.equal(legacy.ok, false);
+  assert.ok(legacy.errors.some(error => error.code === 'AES_INVALID_TAG'));
+});

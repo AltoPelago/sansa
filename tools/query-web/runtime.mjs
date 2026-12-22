@@ -42,7 +42,7 @@ export async function evaluateQueryForWorkbench({
   budget = {},
 }) {
   // Keep the legacy native adapter for ordinary queries. Identity expressions
-  // opt into complete portable occurrence topology, including NodeHead levels.
+  // opt into complete portable occurrence topology, including intrinsic node identities.
   const identityAware = queryUsesChildIdentity(query);
   let namespaceResult;
   if (sourceKind === 'json') {
@@ -731,6 +731,8 @@ function buildNamespaceFromEvents(events, formatPath) {
 
     if (segment?.type === 'member') binding.name = segment.key;
     if (segment?.type === 'index') binding.index = segment.index;
+    // Retain source metadata for workbench rendering without granting identity lookup.
+    if (event.structuralId != null) binding.structuralId = event.structuralId;
     binding.semanticType = event.datatype ?? semanticTypeFromValue(event.value);
     binding.representationKind = representationKindFromValue(event.value, binding.semanticType);
     binding.scalarKind = scalarKindFromValue(event.value, binding.semanticType);
@@ -792,6 +794,7 @@ function buildAttributeSpace(ownerAddress, annotations, parents, parent) {
       semanticType: entry.datatype ?? semanticTypeFromValue(entry.value),
       children: [],
     };
+    if (entry.structuralId != null) binding.structuralId = entry.structuralId;
     binding.representationKind = representationKindFromValue(entry.value, binding.semanticType);
     binding.scalarKind = scalarKindFromValue(entry.value, binding.semanticType);
     const nullReason = nullReasonFromValue(entry.value);
@@ -879,9 +882,6 @@ function buildNamespaceFromPortableRecords(records) {
 
     parent.children.push(binding);
     parents.set(binding, parent);
-    if (binding.representationKind === 'NodeHead' && parent.representationKind === 'NodeLiteral') {
-      parent.nodeTag = binding.value;
-    }
   }
 
   return {
@@ -935,8 +935,6 @@ function portableBinding(record, finalSelector) {
   if (record.kind === 'NullLiteral') binding.nullReason = record.value;
   if (record.kind === 'NodeLiteral' && typeof record.tag === 'string') {
     binding.nodeTag = record.tag;
-  } else if (record.kind === 'NodeHead' && typeof record.value === 'string') {
-    binding.nodeTag = record.value;
   }
   return binding;
 }
@@ -1030,7 +1028,6 @@ function scalarFromPortableRecord(record) {
     case 'TimeLiteral':
     case 'DateTimeLiteral':
     case 'WTCDateTimeLiteral':
-    case 'NodeHead':
       return { ok: true, value: record.value ?? '' };
     case 'SansaAddressLiteral':
       return {
