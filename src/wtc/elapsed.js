@@ -1155,6 +1155,9 @@ class MaterializationRun extends Run {
     this.checking = true;
     this.need(this.inspect(x, {}), badRecord);
     const claim = parseClaim(x.assessment.claim.text);
+    // The original lookup must fit even when a conflict or gap selected
+    // a different reading. For Z the authored clock already denotes UTC.
+    this.need(covers(x.assessment.authority, claim.position), badRecord);
     if (claim.anchor === 'Z') {
       const resolution = x.resolution;
       this.need(

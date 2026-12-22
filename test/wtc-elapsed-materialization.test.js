@@ -274,3 +274,33 @@ test('a mapped local origin can precede the UTC coverage start', () => {
   assert.equal(out.result.outcome, 'value');
   assert.equal(out.result.value.literal.text, '2024-01-02T01:30:00+01:00&Test/Constant');
 });
+test('a temporal conflict still requires coverage at the authored local reading', () => {
+  const source = { datatype: 'wtc', text: '2024-01-01T23:30:00-01:00&Test/Constant' };
+  const policy = { source: { conflictAuthority: 'temporal' } };
+  const record = ctx.shiftElapsed(source, amount('3600'), policy).result.value;
+  const table = JSON.parse(read('demo-authority'));
+  table.coverage.from = '2024-01-02';
+  const artifact = new TextEncoder().encode(JSON.stringify(table));
+  const authority = createWtcTransitionAuthority({
+    artifact,
+    expectedDigest: createHash('sha256').update(artifact).digest('hex'),
+  });
+  const fresh = createElapsedContext({ ...options, authority }).shiftElapsed(source, amount('3600'), policy);
+  assert.equal(fresh.result.reason, 'authority_coverage_unavailable');
+  const pair = { mappingAuthority, timezoneAuthority: authority.pin };
+  const altered = {
+    ...record,
+    assessment: { ...record.assessment, authority: authority.pin },
+    original: { ...record.original, ...pair },
+    current: { ...record.current, ...pair },
+  };
+  const format = create({
+    ...base,
+    allow: [pair, ...allow],
+    verify: () => ({ verified: false }),
+  }).materializeElapsed;
+  assert.equal(format(record, utc).result.reason, 'untrusted_provenance');
+  const result = format(altered, utc).result;
+  assert.equal(result.reason, 'invalid_operand');
+  assert.equal(result.work.verification, '0');
+});
