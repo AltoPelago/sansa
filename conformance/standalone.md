@@ -1,7 +1,7 @@
 # Standalone SANSA JavaScript qualification
 
 Experimental subset against aeonite-org/aeonite-cts revision
-`ae1a78da9ef1fbc685570cfc3a37b97ab1c6a09f` and roadmap
+`193c614c948cb52ddf091301c68f2b6c99dc5371` and roadmap
 `7fd492ce1505e2deca2dfaa7fe866f0455de1575`. Record the SANSA revision
 printed by the commands alongside each run. Use Node 24 from this checkout,
 with CTS and SANSA_STANDALONE_ROADMAP pointing at the respective source roots.
@@ -35,15 +35,15 @@ CTS="$CTS" node scripts/check-standalone-expansion.mjs
 
 The adapter prepares immutable local records and opens ordinary views with
 the capabilities required by each operation. Graph uses Resolve and
-graph-step. Path filters also use Query. S1, G1, G3, G7 Path projections, G9, G16, G18, G20,
+graph-step. Path filters also use Query. S1, G1, G3, G7 Path projections, G9, G11, G12, G16, G18, G20,
 G25 and G27 resolve structural
 identities. The default AEON profile applies. The local route uses no SO,
 storage service, external accounting or permission callback. G25 and the
 supplemental S1 comparison also exercise an explicit prepared provider.
 
-Each semantic run selects all 80 cases from the pinned snapshot. The
+Each semantic run selects all 92 cases from the pinned snapshot. The
 second supplies explicit default allowances for local checks and the
-supported Graph and Transform operations. The 229 execution-budget cases
+supported Graph and Transform operations. The 285 execution-budget cases
 run separately.
 
 N0 observes addresses, absence, enumeration and navigation after close.
@@ -308,14 +308,24 @@ node --test test/standalone-sequence.test.js
 node --test test/standalone-sequence-budget.test.js
 ```
 
-## Local G11 and G12 coverage
+### G11 and G12 bounded execution in snapshot 0.11
 
-The semantic controls distinguish two Carol paths from a complete zero
-and keep upstream admission independent of producer completion. The
-execution tests stop after P1, carry the incomplete zero through Query,
-extraction, endpoints and count, and compare strict and bounded stops
-under scan, index and frontier limits. These tests use ordinary local
-views. They add no shared CTS cases or permission-filtering claims.
+Twelve semantic controls check the full Carol pair, a genuine zero and
+one-hop lookup with ample limits. The 56 execution controls compare strict
+and bounded policies at examination, result and frontier boundaries.
+The adapter uses the fixture's plan and measures only the requested
+traversal. It starts with complete Alice input in a fresh ordinary view.
+
+Every successful traversal feeds Path Query, extraction, endpoints and
+count. Check the original Path ordinals, evidence and origin links plus
+completion policy, status, coverage and reasons at every stage. A limited
+scan after P1 produces an incomplete zero for Carol. Combined lookup may
+return Bob and still be incomplete when its index pass cannot finish.
+Only strict result refusal carries accepted and refused unit counters.
+A downstream failure cannot satisfy an expected traversal refusal.
+
+The native tests also exercise inherited gaps, view lifetime, enumeration
+and sequence limits. Permission filtering remains outside this profile.
 
 ```console
 node --test test/standalone-bounded.test.js

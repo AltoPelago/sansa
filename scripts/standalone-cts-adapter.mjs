@@ -100,7 +100,7 @@ const graphDomains = new Map([
 ]);
 
 export async function run(input) {
-  if (['G1', 'G3', 'G7', 'G9', 'G16', 'G18', 'G20', 'G25', 'G26', 'G27'].includes(input.case)) {
+  if (['G1', 'G3', 'G7', 'G9', 'G11', 'G12', 'G16', 'G18', 'G20', 'G25', 'G26', 'G27'].includes(input.case)) {
     return observeGraphCase(input, process.env.SANSA_LOCAL_EXPLICIT === '1');
   }
   if (input.case === 'S1') {
