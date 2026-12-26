@@ -85,8 +85,8 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "d967765b48a237e17e0135fe747617f4a4ac6a028983b8bc9ce4d5ec3b7fa0ef",
-      "src/index.d.ts": "758b3b0261639b1458ebd5c95935fa20c708bc450c3a43c03b6fa3a2ad5cc9bb",
+      "src/index.js": "5cbabeee450085d378e6b0c22051592ef5fa4fdde905452ec7b45ae78614d3ed",
+      "src/index.d.ts": "05f1a7f68adf2dc5de44d781b2772ac4e78d9e646f4d3efe2cec06af59d02dde",
       "src/aeonic-temporal-civil-clock.js": "3bbc0cbcbb5251939e144859a9d567c3e89571d3291dc24a3034daf1057f6f49",
       "src/aeonic-temporal-civil-clock.d.ts": "59020c5124a25b8ef79b3c79109fc88207c7c01062183c351f49bb6b2d2f5f05",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",

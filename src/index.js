@@ -2194,7 +2194,8 @@ function normalizeMutationTargetSurfaceError(error, context) {
       ...details,
       phase: 'target',
       operationIndex: Number.isInteger(error?.operationIndex) ? error.operationIndex : context.operationIndex,
-      targetFormat: typeof error?.targetFormat === 'string' ? error.targetFormat : context.targetFormat,
+      targetFormat: context.targetFormat === 'header-prose' ? context.targetFormat
+        : typeof error?.targetFormat === 'string' ? error.targetFormat : context.targetFormat,
     },
   );
 }
@@ -2794,6 +2795,9 @@ function representationKindFromMutationName(name, { allowUnknown = false, revise
   if (base === 'tuple') return 'tuple';
   if (base === 'node') return 'node';
   if (revised && base === 'prose') return 'prose';
+  if (revised && /^(?:u?int(?:8|16|32|64)|float(?:32|64))$/.test(base)) return 'number';
+  if (revised && base === 'decimal') return 'radix';
+  if (revised && base === 'triple') return 'tuple';
   if (revised && base === 'trimtick') return undefined;
   if (['string', 'trimtick', 'prose'].includes(base)) return 'string';
   if (['number', 'int', 'uint', 'float', 'n'].includes(base)) return 'number';
@@ -3304,6 +3308,7 @@ function resolveAddressWithAdmission(input, namespace, options, admitRanks = fal
     };
   }
 
+  if (namespace.isNamespaceRoot) current = current.filter(binding => !namespace.isNamespaceRoot(binding));
   return { ok: true, bindings: current, diagnostics: [] };
 }
 
@@ -3350,6 +3355,7 @@ function resolvePropertyAddress(address, namespace, root, prepared, policy, limi
     if (!current.length) break;
   }
   if (address.isExact && current.length > 1) return {ok:false,bindings:[],errors:[resolveError('SANSA_RESOLVE_EXACT_MULTIPLICITY_VIOLATION','Exact SANSA resolution produced more than one binding')]};
+  if (namespace.isNamespaceRoot) current = current.filter(({ binding }) => !namespace.isNamespaceRoot(binding));
   const result = {ok:true,bindings:current.map(occurrence => occurrence.binding),diagnostics:[]};
   options[QUERY_PROPERTIES]?.frames.set(result,current.map(occurrence => occurrence.context));
   return result;
@@ -4002,8 +4008,15 @@ function lowerInstructionWithCandidates(instruction, namespace, options) {
   const selected = selectInstructionCandidates(instruction, namespace, options);
   const operations = [];
   const preconditions = [];
+  // Materialize the authorized value once per lowering, never per match.
+  // Keep the parser's deferred getter intact for rejected or unused values.
+  let mutation = instruction.mutation;
+  if (selected.length && mutation.value && instruction.target === 'header-prose') {
+    const { datatype, kind, value } = mutation.value;
+    mutation = { ...mutation, value: { datatype, kind, value } };
+  }
   for (const candidate of selected) {
-    operations.push(lowerInstructionMutationForCandidate(instruction.mutation, candidate, namespace, options));
+    operations.push(lowerInstructionMutationForCandidate(mutation, candidate, namespace, options));
     preconditions.push(...lowerInstructionRequiresForCandidate(instruction.requires ?? [], candidate));
   }
   return { operations, preconditions };

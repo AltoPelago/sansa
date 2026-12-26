@@ -39,8 +39,7 @@ export function buildNamespaceFromPortableRecords(records, { revised = false } =
       if (revised && selector.type === 'localSpace' && parent === root && selector.name === 'aeon') {
         if (!root.localSpaces) {
           const aeon = { address: '$.<"aeon">', representationKind: 'ObjectNode', children: [] };
-          root.localSpaces = { aeon };
-          parents.set(aeon, root);
+          root.localSpaces = { __proto__: null, aeon };
         }
         parent = root.localSpaces.aeon;
         currentAddress = parent.address;
@@ -85,7 +84,9 @@ export function buildNamespaceFromPortableRecords(records, { revised = false } =
     identity: (binding) => binding.identity,
     children: (binding) => binding.children ?? [],
     attributeSpace: (binding) => binding.attributeSpace,
-    localSpace: (binding, name) => binding.localSpaces?.[name],
+    isNamespaceRoot: binding => binding !== undefined && binding === root.localSpaces?.aeon,
+    localSpace: (binding, name) => binding.localSpaces && Object.hasOwn(binding.localSpaces, name)
+      ? binding.localSpaces[name] : undefined,
     parent: (binding) => parents.get(binding) ?? binding.parent,
     representationKindMatches: (binding, expected) => {
       const actual = binding.representationKind;

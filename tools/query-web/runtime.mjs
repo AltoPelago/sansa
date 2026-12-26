@@ -470,7 +470,8 @@ async function mountParamsLocalSpace(namespace, paramsSource, { identityAware = 
       } : {}),
       localSpace: (binding, name) => {
         if (binding === root && name === 'params') return root.localSpaces?.params;
-        return localSpace?.(binding, name) ?? binding.localSpaces?.[name];
+        return localSpace?.(binding, name) ?? (binding.localSpaces && Object.hasOwn(binding.localSpaces, name)
+          ? binding.localSpaces[name] : undefined);
       },
     },
     diagnostics: [{

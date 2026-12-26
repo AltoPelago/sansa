@@ -95,7 +95,7 @@ export async function runMutationForWorkbench({
       mode,
       requestKind: requestKind === 'instruction' ? 'instruction' : 'structured',
       phase: primaryDiagnosticPhase(errors, planResult.phase ?? 'plan'),
-      ...(planResult.loweredRequest === undefined ? {} : { loweredRequest: planResult.loweredRequest }),
+      ...(revised || planResult.loweredRequest === undefined ? {} : { loweredRequest: planResult.loweredRequest }),
       text: renderDiagnosticText(planResult.errors, { fallbackPhase: planResult.phase ?? 'plan' }),
       errors,
       targetProfile,

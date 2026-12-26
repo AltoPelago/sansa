@@ -403,6 +403,8 @@ export interface SansaResolveNamespace<TBinding extends object = SansaResolveBin
   readonly member?: (binding: TBinding, name: string) => TBinding | undefined;
   readonly position?: (binding: TBinding, index: number) => TBinding | undefined;
   readonly attributeSpace?: (binding: TBinding) => TBinding | undefined;
+  /** Traversable namespace roots never project as bindings. */
+  readonly isNamespaceRoot?: (binding: TBinding) => boolean;
   readonly localSpace?: (binding: TBinding, name: string) => TBinding | undefined;
   /** Presence explicitly supports authored structural identity inspection. */
   readonly identity?: (binding: TBinding) => string | undefined;

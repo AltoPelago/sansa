@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  applyMutationPlan, createHeaderProseConsumer, evaluateQuery, lowerInstruction,
+  applyMutationPlan, createHeaderProseConsumer, evaluateQuery, lowerInstruction, planInstruction, resolveAddress,
   parseInstructionOrThrow, planMutation, validateMutationPlanTarget,
 } from '../src/index.js';
 import { runMutationForWorkbench } from '../tools/mutate-web/runtime.mjs';
@@ -76,6 +76,23 @@ test('candidate Core and AES preserve source claims, undeclared prose and each c
   const reader = createHeaderProseConsumer(core, aes);
   const input = ':title=>`Header`\ntitle="Body"\ntext:copy=>`Hello`';
   const source = reader.fromSource(input);
+  for (const address of ['$.<"aeon">', '$.<"constructor">', '$.<"aeon">.title.^.^.title']) {
+    assert.deepEqual(resolveAddress(address, source).bindings, []);
+    assert.equal(evaluateQuery('from ' + address + ' select .', source).results.length, 0);
+  }
+  assert.equal(resolveAddress('$.<"aeon">.title.^.title', source).bindings[0].value, 'Header');
+  const resultPlan = planInstruction('from $.items.*\ncreate x with ["a","b"]',
+    reader.fromSource('items=[{},{}]'), { ...reader.instruction, mutate: { budget: { maxOperations: 1 } } });
+  assert.equal(resultPlan.ok, false);
+  assert.equal(resultPlan.loweredRequest[0].value, resultPlan.loweredRequest[1].value);
+  for (const datatype of ['int32', 'uint8', 'float64', 'decimal', 'triple']) {
+    const denied = validateMutationPlanTarget({ operations: [{ op: 'replace', kind: 'prose', datatype, value: 'text' }] }, revised.target);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.errors[0].targetFormat, revised.target);
+    assert.equal(planInstruction('create $.x with { a = :' + datatype + ', >`hello` }', source, {
+      ...reader.instruction, authorizeLoss: [{ path: 'value.a', kind: 'prose', datatype }],
+    }).ok, false);
+  }
   const query = 'from $.<"aeon">.title%ProseLiteral select .';
   const [record] = evaluateQuery(query, source).results;
   assert.deepEqual(source.record(record.binding), { header: '$.title', kind: 'ProseLiteral', value: 'Header' });
