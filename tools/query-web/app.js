@@ -188,6 +188,7 @@ async function runQuery() {
   const payload = await queryApi({
     action: 'evaluate',
     sourceKind: sourceKind(),
+    target: document.querySelector('#headerProse').checked ? 'header-prose' : undefined,
     source: fixtureInput.value,
     paramsSource: paramsInput.value,
     query: queryInput.value,

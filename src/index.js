@@ -1,3 +1,4 @@
+export { createHeaderProseNamespace, createHeaderProseConsumer } from './header-prose.js';
 export { evaluateAeonicKnownOffsetMaterialization, evaluateAeonicKnownOffsetMaterializationText, AEONIC_TEMPORAL_KNOWN_OFFSET_MATERIALIZATION_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_MATERIALIZATION_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset-materialization.js';
 export { evaluateAeonicKnownOffsetArithmetic, evaluateAeonicKnownOffsetArithmeticText, AEONIC_TEMPORAL_KNOWN_OFFSET_ARITHMETIC_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_ARITHMETIC_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset-arithmetic.js';
 export { evaluateAeonicKnownOffset, evaluateAeonicKnownOffsetText, AEONIC_TEMPORAL_KNOWN_OFFSET_PROFILE, AEONIC_TEMPORAL_KNOWN_OFFSET_DEFAULT_RESOURCE_LIMITS } from './aeonic-temporal-known-offset.js';
@@ -268,6 +269,7 @@ export function parseInstruction(input, options = {}) {
           code: error.code,
           message: error.message,
           index: error.index,
+          ...(error.path === undefined ? {} : { path: error.path }),
         }],
       };
     }
@@ -287,14 +289,16 @@ export function parseInstructionOrThrow(input, options = {}) {
 export function lowerInstruction(input, namespaceOrOptions = {}, maybeOptions = undefined) {
   const normalizedArgs = normalizeLowerInstructionArgs(namespaceOrOptions, maybeOptions);
   const { namespace, options } = normalizedArgs;
-  const parsed = typeof input === 'string' ? parseInstruction(input, options.parse ?? options) : { ok: true, instruction: input };
+  const parseOptions = options.parse ? { ...options, ...options.parse } : options;
+  const parsed = typeof input === 'string' ? parseInstruction(input, parseOptions) : { ok: true, instruction: input };
   if (!parsed.ok) {
     return {
       ok: false,
       errors: parsed.errors.map((error) => instructionLowerError(
-        'SANSA_INSTRUCTION_PARSE_FAILED',
+        parseOptions.target === 'header-prose' && error.path !== undefined
+          ? error.code : 'SANSA_INSTRUCTION_PARSE_FAILED',
         error.message,
-        { phase: 'parse', cause: error },
+        { phase: 'parse', cause: error, ...(error.path === undefined ? {} : { path: error.path }) },
       )),
     };
   }
@@ -303,6 +307,7 @@ export function lowerInstruction(input, namespaceOrOptions = {}, maybeOptions = 
     if (instructionHasProperty(instruction, options)) {
       return {ok:false,errors:[instructionLowerError('SANSA_RESOLVE_UNSUPPORTED_SELECTOR','Property instructions are not admitted',{phase:'lower'})]};
     }
+    const warnings = requireLossAuthorization(instruction, options);
     const lowered = lowerParsedInstruction(parsed.instruction, namespace, options);
     const request = lowered.preconditions.length === 0
       ? lowered.operations.length === 1 ? lowered.operations[0] : lowered.operations
@@ -315,10 +320,11 @@ export function lowerInstruction(input, namespaceOrOptions = {}, maybeOptions = 
       request,
       provenance: parsed.instruction.provenance,
       diagnostics: [],
-      warnings: parsed.warnings ?? [],
+      warnings: [...(parsed.warnings ?? []), ...warnings],
     };
   } catch (error) {
     if (error instanceof PropertyAddressError) return {ok:false,errors:[instructionLowerError('SANSA_RESOLVE_INVALID_ADDRESS','Invalid property address AST',{phase:'lower'})]};
+    if (error instanceof SansaParseError) return { ok: false, errors: [instructionLowerError(error.code, error.message, { phase: 'lower', path: error.path })] };
     if (error instanceof SansaInstructionLowerError) {
       return { ok: false, errors: [error.diagnostic] };
     }
@@ -843,6 +849,10 @@ export function applyMutationPlan(plan, namespace, options = {}) {
     }
   }
 
+  if (options.target === 'header-prose') {
+    const checked = validateMutationPlanTarget(plan, options.target);
+    if (!checked.ok) return { ...checked, operationResults: [] };
+  }
   if (options.recheckPreconditions !== false) {
     const preconditions = verifyPlannedMutationPreconditions(plan.preconditions ?? [], namespace, options);
     if (!preconditions.ok) {
@@ -1911,6 +1921,7 @@ function mutationError(code, message, details = {}) {
 }
 
 function resolveMutationTargetSurface(targetSurface) {
+  if (targetSurface === 'header-prose') return { ok: true, surface: headerProseMutationTargetSurface };
   if (targetSurface === undefined || targetSurface === null || targetSurface === '' || targetSurface === 'aeon') {
     return { ok: true, surface: aeonMutationTargetSurface };
   }
@@ -1933,7 +1944,7 @@ function resolveMutationTargetSurface(targetSurface) {
     ok: false,
     error: mutationTargetSurfaceError(
       'SANSA_MUTATE_TARGET_UNSUPPORTED_FEATURE',
-      'Mutation target surface must be "aeon", "json", "json-compatible", "telex", "telex.aes", or an object with validateOperation',
+      'Mutation target surface must be "aeon", "header-prose", "json", "json-compatible", "telex", "telex.aes", or an object with validateOperation',
       { targetFormat: targetSurfaceId(targetSurface) },
     ),
   };
@@ -1943,15 +1954,20 @@ const aeonMutationTargetSurface = Object.freeze({
   id: 'aeon',
   validateOperation(operation, context) {
     const datatype = operation.datatype;
+    const revised = context.targetFormat === 'header-prose';
     if (datatype !== undefined) {
-      const datatypeResult = validateAeonTargetDatatype(datatype, context.operationIndex);
+      const datatypeResult = validateAeonTargetDatatype(datatype, context.operationIndex, revised);
       if (!datatypeResult.ok) return datatypeResult;
     }
     if (operationHasValue(operation)) {
-      return validateAeonTargetValue(operation.value, operation, `operations[${context.operationIndex}].value`, context.operationIndex);
+      return validateAeonTargetValue(operation.value, operation, `operations[${context.operationIndex}].value`, context.operationIndex, revised);
     }
     return { ok: true };
   },
+});
+
+const headerProseMutationTargetSurface = Object.freeze({
+  ...aeonMutationTargetSurface, id: 'header-prose',
 });
 
 const jsonMutationTargetSurface = Object.freeze({
@@ -2183,7 +2199,7 @@ function normalizeMutationTargetSurfaceError(error, context) {
   );
 }
 
-function validateAeonTargetDatatype(datatype, operationIndex) {
+function validateAeonTargetDatatype(datatype, operationIndex, revised = false) {
   const base = datatypeBaseName(datatype);
   const hasGeneric = String(datatype).includes('<');
   const hasArgument = String(datatype).includes('[');
@@ -2211,12 +2227,42 @@ function validateAeonTargetDatatype(datatype, operationIndex) {
   }
   const reserved = validateAeonReservedDatatypeSurface(datatype, base, operationIndex);
   if (!reserved.ok) return reserved;
-  const nodeGeneric = validateAeonNodeDatatypeSurface(expression.expression, datatype, operationIndex);
+  const nodeGeneric = validateAeonNodeDatatypeSurface(expression.expression, datatype, operationIndex, revised);
   if (!nodeGeneric.ok) return nodeGeneric;
   return { ok: true };
 }
 
-function validateAeonTargetValue(value, hints, path, operationIndex) {
+// A fixed point has no edge blank lines, nonempty layout-only lines, CR,
+// unpaired surrogates or shared first indent character among nonblank lines.
+function isEstablishedProse(text) {
+  if (typeof text !== 'string' || /[\r\uD800-\uDFFF]/u.test(text)) return false;
+  if (text === '') return true;
+  if (text.startsWith('\n') || text.endsWith('\n')) return false;
+  let commonIndent = text[0] === ' ' || text[0] === '\t';
+  for (const line of text.split('\n')) {
+    if (line === '') continue;
+    if (/^[ \t]+$/.test(line)) return false;
+    if (line[0] !== text[0]) commonIndent = false;
+  }
+  return !commonIndent;
+}
+
+function validateAeonTargetValue(value, hints, path, operationIndex, revised = false) {
+  if (revised) {
+    const family = representationKindFromMutationName(hints.datatype, { revised });
+    if (family === 'prose' || hints.kind === 'prose') {
+      if ((hints.kind !== undefined && hints.kind !== 'prose')
+          || (family !== undefined && family !== 'prose') || !isEstablishedProse(value)) {
+        return invalidAeonTargetValue('Expected established prose and compatible intent', path, operationIndex);
+      }
+      return { ok: true };
+    }
+    // The retired name has no reserved datatype semantics in this target.
+    if (hints.kind === 'trimtick') {
+      return invalidAeonTargetValue('Retired trimtick literal kind', path, operationIndex);
+    }
+    if (typeof hints.datatype === 'string' && datatypeBaseName(hints.datatype) === 'trimtick') hints = { ...hints, datatype: undefined };
+  }
   const compatibility = validateAeonDatatypeKindCompatibility(hints, path, operationIndex);
   if (!compatibility.ok) return compatibility;
   const representation = representationKindFromMutationHints(hints);
@@ -2476,13 +2522,14 @@ function parseAeonTargetDatatypeExpression(datatype, operationIndex) {
   }
 }
 
-function validateAeonNodeDatatypeSurface(expression, datatype, operationIndex) {
+function validateAeonNodeDatatypeSurface(expression, datatype, operationIndex, revised) {
   const term = expression.terms[0];
   if (term.name !== 'node') return { ok: true };
   const parameterGroups = term.parameterGroups ?? (term.parameters.length > 0 ? [term.parameters] : []);
   for (const group of parameterGroups) {
     for (const argument of group) {
       const base = datatypeBaseName(renderQualifierTerm(argument));
+      if (revised && base === 'trimtick') continue;
       if (base !== 'node' && isReservedAeonDatatypeBase(base)) {
         return invalidAeonTargetDatatype(
           "Target 'aeon' allows binding-side node<T> claims only for node<node> or custom node profile claims",
@@ -2738,7 +2785,7 @@ function nestedInstructionLiteralKindFlattens(kind) {
   return !['string', 'number', 'boolean', 'object', 'list'].includes(kind);
 }
 
-function representationKindFromMutationName(name, { allowUnknown = false } = {}) {
+function representationKindFromMutationName(name, { allowUnknown = false, revised = false } = {}) {
   if (typeof name !== 'string') return undefined;
   const base = datatypeBaseName(name);
   const lowered = typeof base === 'string' ? base.toLowerCase() : base;
@@ -2746,6 +2793,8 @@ function representationKindFromMutationName(name, { allowUnknown = false } = {})
   if (base === 'list') return 'list';
   if (base === 'tuple') return 'tuple';
   if (base === 'node') return 'node';
+  if (revised && base === 'prose') return 'prose';
+  if (revised && base === 'trimtick') return undefined;
   if (['string', 'trimtick', 'prose'].includes(base)) return 'string';
   if (['number', 'int', 'uint', 'float', 'n'].includes(base)) return 'number';
   if (base === 'bool' || base === 'boolean') return 'boolean';
@@ -3844,6 +3893,49 @@ function isLikelyResolveNamespace(value) {
       || typeof value.parent === 'function'
       || Object.hasOwn(value, 'mutate')
     );
+}
+
+// The plain planner has only top-level value hints. Never read a container's
+// flattened value while checking the complete tree for declaration conflicts.
+function inspectInstructionIntent(item, path = 'value', losses = []) {
+  if (!item) return losses;
+  const { kind, datatype, literal, index = 0 } = item;
+  const family = representationKindFromMutationName(datatype, { revised: true });
+  const representation = representationKindFromMutationName(kind, { revised: true });
+  const nested = path !== 'value';
+  if (family && representation && family !== representation
+      && !['cloneReference', 'pointerReference', 'referenceForm'].includes(representation)) {
+    const code = nested ? 'SANSA_INSTRUCTION_NESTED_VALUE_INTENT_MISMATCH' : 'SANSA_INSTRUCTION_VALUE_INTENT_MISMATCH';
+    throw Object.assign(new SansaParseError(`Datatype and literal conflict at ${path}`, index, code), { path });
+  }
+  if (nested && (datatype !== undefined || nestedInstructionLiteralKindFlattens(kind))) {
+    losses.push({ path, kind, index, ...(datatype === undefined ? {} : { datatype }) });
+  }
+  for (const field of literal.fields ?? []) {
+    inspectInstructionIntent(field.value, path + renderMutationValuePathSegment(field.name), losses);
+  }
+  const children = literal.items ?? literal.children ?? [];
+  children.forEach((child, index) => inspectInstructionIntent(child,
+    path + (kind === 'node' ? '.children' : '') + renderMutationValuePathSegment(index), losses));
+  return losses;
+}
+
+function requireLossAuthorization(instruction, options) {
+  if (instruction.target !== 'header-prose' && options.target !== 'header-prose'
+      && options.parse?.target !== 'header-prose') return [];
+  const losses = inspectInstructionIntent(instruction.mutation.value);
+  return losses.map(loss => {
+    if (!options.authorizeLoss?.some(item => item.path === loss.path
+        && item.kind === loss.kind && item.datatype === loss.datatype)) {
+      throw new SansaInstructionLowerError(instructionLowerError(
+        'SANSA_INSTRUCTION_NESTED_VALUE_INTENT_LOSS',
+        `Plain plan would lose nested intent at ${loss.path}`,
+        { phase: 'lower', ...loss },
+      ));
+    }
+    return { ...loss, code: 'SANSA_INSTRUCTION_NESTED_VALUE_INTENT_FLATTENED',
+      message: `Authorised loss of nested intent at ${loss.path}` };
+  });
 }
 
 function lowerParsedInstruction(instruction, namespace, options = {}) {
@@ -6811,6 +6903,7 @@ function radixBaseFromSemanticType(semanticType) {
 }
 
 function normalizeValueSemanticsCategory(category) {
+  if (category === 'prose' || category === 'proseLiteral') return 'string';
   if (category === 'sansa') return 'sansaAddress';
   if (category === 'cloneReference' || category === 'pointerReference') return 'referenceForm';
   if (['date', 'time', 'datetime', 'wtc'].includes(category)) return 'temporal';
@@ -7193,6 +7286,7 @@ function isContainerBinding(namespace, binding) {
 }
 
 const PORTABLE_SCALAR_QUERY_KINDS = new Map([
+  ['ProseLiteral', 'prose'],
   ['StringLiteral', 'string'],
   ['NumberLiteral', 'number'],
   ['BooleanLiteral', 'boolean'],
@@ -8115,6 +8209,10 @@ class InstructionParser {
       mutation,
       clauses: clauses.filter((clause) => clause.category !== 'unsupportedQuery').map((clause) => clause.name),
     };
+    if (this.options.target === 'header-prose') {
+      instruction.target = 'header-prose';
+      inspectInstructionIntent(mutation.value);
+    }
     instruction.canonical = renderInstruction(instruction);
     return instruction;
   }
@@ -8378,6 +8476,18 @@ class InstructionParser {
       }
     }
     const literal = this.parseValueLiteral(payload, payloadOffset);
+    if (this.options.target === 'header-prose') {
+      // Keep the literal tree. Container values are materialised only after
+      // checking every descendant for compatibility and authorised loss.
+      return {
+        type: 'InstructionValue', index: valueOffset, datatype, kind: literal.kind, literal,
+        get value() { return literal.value; },
+        canonical: `${datatype === undefined ? '' : `:${datatype}, `}${literal.canonical}`,
+      };
+    }
+    if (['object', 'list', 'tuple', 'node'].includes(literal.kind)) {
+      Object.defineProperty(literal, 'value', { value: literal.value, writable: true });
+    }
     if (datatype !== undefined) {
       this.validateInstructionValueIntent(datatype, literal.kind, valueOffset, { nested: context.nested === true });
     }
@@ -8421,6 +8531,25 @@ class InstructionParser {
   }
 
   parseValueLiteral(source, offset) {
+    if (this.options.target === 'header-prose' && (source.startsWith('>`') || source.startsWith('`'))) {
+      const kind = source.startsWith('>') ? 'prose' : 'string';
+      const payload = kind === 'prose' ? source.slice(1) : source;
+      if (!/^`(?:\\[\s\S]|[^`\\])*`$/u.test(payload)) {
+        this.fail('Expected one backtick literal', 'SANSA_INSTRUCTION_INVALID_VALUE_LITERAL', offset);
+      }
+      try {
+        if (typeof this.options.readBacktick !== 'function') {
+          throw new TypeError('Backticks require the revised Core literal reader');
+        }
+        const value = this.options.readBacktick(source);
+        if (typeof value !== 'string' || (kind === 'prose' && !isEstablishedProse(value))) {
+          throw new TypeError('Expected established text');
+        }
+        return { type: 'instructionValueLiteral', kind, value, canonical: source };
+      } catch (error) {
+        this.fail(error.message, 'SANSA_INSTRUCTION_INVALID_VALUE_LITERAL', offset);
+      }
+    }
     if (source.startsWith('{')) return this.parseObjectValueLiteral(source, offset);
     if (source.startsWith('[')) return this.parseListValueLiteral(source, offset);
     if (source.startsWith('(')) return this.parseTupleValueLiteral(source, offset);
@@ -8474,7 +8603,7 @@ class InstructionParser {
     return {
       type: 'instructionValueLiteral',
       kind: 'object',
-      value: Object.fromEntries(fields.map((field) => [field.name, field.value.value])),
+      get value() { return Object.fromEntries(fields.map((field) => [field.name, field.value.value])); },
       fields,
       canonical: `{ ${fields.map((field) => `${field.canonicalName} = ${field.value.canonical}`).join(' ')} }`,
     };
@@ -8486,7 +8615,7 @@ class InstructionParser {
     return {
       type: 'instructionValueLiteral',
       kind: 'list',
-      value: items.map((item) => item.value),
+      get value() { return items.map((item) => item.value); },
       items,
       canonical: `[${items.map((item) => item.canonical).join(', ')}]`,
     };
@@ -8498,7 +8627,7 @@ class InstructionParser {
     return {
       type: 'instructionValueLiteral',
       kind: 'tuple',
-      value: items.map((item) => item.value),
+      get value() { return items.map((item) => item.value); },
       items,
       canonical: `(${items.map((item) => item.canonical).join(', ')})`,
     };
@@ -8529,7 +8658,7 @@ class InstructionParser {
     return {
       type: 'instructionValueLiteral',
       kind: 'node',
-      value: { tag, children: children.map((child) => child.value) },
+      get value() { return { tag, children: children.map((child) => child.value) }; },
       tag,
       children,
       canonical: `<${tag}${children.length === 0 ? '' : `(${children.map((child) => child.canonical).join(', ')})`}>`,
@@ -9342,7 +9471,7 @@ class QueryExpressionParser {
   }
 }
 
-function stripQueryComments(input) {
+function stripQueryComments(input, backticks = false) {
   let output = '';
   let quote = null;
   for (let index = 0; index < input.length; index += 1) {
@@ -9358,7 +9487,7 @@ function stripQueryComments(input) {
       }
       continue;
     }
-    if (char === '"' || char === "'" || isSymbolLiteralStart(input, index)) {
+    if (char === '"' || char === "'" || (backticks && char === '`') || isSymbolLiteralStart(input, index)) {
       quote = char;
       output += char;
       continue;
@@ -9465,7 +9594,7 @@ function renderInstructionAddress(address) {
 
 function stripInstructionComments(input) {
   try {
-    return stripQueryComments(input);
+    return stripQueryComments(input, true);
   } catch (error) {
     if (error instanceof SansaParseError && error.code === 'SANSA_QUERY_UNTERMINATED_BLOCK_COMMENT') {
       throw new SansaParseError('Unterminated SANSA instruction block comment', error.index, 'SANSA_INSTRUCTION_UNTERMINATED_BLOCK_COMMENT');
@@ -9488,7 +9617,7 @@ function scanInstructionClauses(source) {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || isSymbolLiteralStart(source, index)) {
+    if (char === '"' || char === '`' || isSymbolLiteralStart(source, index)) {
       quote = char;
       continue;
     }
@@ -9589,7 +9718,7 @@ function findTopLevelInstructionKeyword(source, keyword, start = 0) {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || isSymbolLiteralStart(source, index)) {
+    if (char === '"' || char === '`' || isSymbolLiteralStart(source, index)) {
       quote = char;
       continue;
     }
@@ -9629,7 +9758,7 @@ function readInstructionToken(source, start) {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || isSymbolLiteralStart(source, cursor)) {
+    if (char === '"' || char === '`' || isSymbolLiteralStart(source, cursor)) {
       quote = char;
       continue;
     }
@@ -9688,7 +9817,7 @@ function unwrapInstructionDelimitedLiteral(source, open, close, offset) {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || isSymbolLiteralStart(source, index)) {
+    if (char === '"' || char === '`' || isSymbolLiteralStart(source, index)) {
       quote = char;
       continue;
     }
@@ -9718,11 +9847,11 @@ function unwrapInstructionDelimitedLiteral(source, open, close, offset) {
 }
 
 function parseInstructionValueItems(source, offset, parser) {
-  const parts = splitTopLevelInstructionValueList(source, offset);
+  const parts = splitTopLevelInstructionValueList(source, offset, parser.options.target === 'header-prose');
   return parts.map((part) => parser.parseInstructionValue(part.source, part.offset, { nested: true }));
 }
 
-function splitTopLevelInstructionValueList(source, offset) {
+function splitTopLevelInstructionValueList(source, offset, revised) {
   const trimmed = source.trim();
   if (trimmed.length === 0) return [];
   const parts = [];
@@ -9739,7 +9868,7 @@ function splitTopLevelInstructionValueList(source, offset) {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || isSymbolLiteralStart(source, index)) {
+    if (char === '"' || char === '`' || isSymbolLiteralStart(source, index)) {
       quote = char;
       continue;
     }
@@ -9753,6 +9882,11 @@ function splitTopLevelInstructionValueList(source, offset) {
     else if (char === '>' && angleDepth > 0) angleDepth -= 1;
     if (char !== ',' || parenDepth !== 0 || bracketDepth !== 0 || braceDepth !== 0 || angleDepth !== 0) {
       continue;
+    }
+    // A comma following only a declaration belongs to the typed item.
+    if (revised) {
+      const prefix = source.slice(start, index).trim();
+      if (prefix.startsWith(':') && readInstructionDatatypeToken(prefix, 1).end === prefix.length) continue;
     }
     parts.push(instructionValueListPart(source, start, index, offset));
     start = index + 1;
@@ -10172,7 +10306,7 @@ function findNextProjectionField(source, start) {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || isSymbolLiteralStart(source, index)) {
+    if (char === '"' || char === '`' || isSymbolLiteralStart(source, index)) {
       quote = char;
       continue;
     }
@@ -10215,7 +10349,7 @@ function findNextInstructionObjectField(source, start) {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || isSymbolLiteralStart(source, index)) {
+    if (char === '"' || char === '`' || isSymbolLiteralStart(source, index)) {
       quote = char;
       continue;
     }

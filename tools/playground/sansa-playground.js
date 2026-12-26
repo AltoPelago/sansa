@@ -66,6 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }));
 
   const state = {
+    target: new URLSearchParams(window.location.search).get("target") === "header-prose" ? "header-prose" : undefined,
     mode: "transport",
     view: "resolve",
     requestId: 0,
@@ -98,7 +99,14 @@ document.addEventListener("DOMContentLoaded", () => {
     parseQuery: null
   };
 
-  const sourceComposer = window.AeonSourceComposer?.mount({
+  if (state.target) {
+    const builder = shell.querySelector("[data-source-builder-open]");
+    if (builder) {
+      builder.disabled = true;
+      builder.title = "Use the source editor to preserve header and prose intent.";
+    }
+  }
+  const sourceComposer = state.target ? null : window.AeonSourceComposer?.mount({
     shell,
     source,
     runtimeReady,
@@ -137,6 +145,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function sourceForMode(text, mode) {
+    if (state.target) return String(text ?? "");
     const sourceText = String(text ?? "");
     if (mode === "transport" || /^\s*aeon\s*:\s*header\s*=/im.test(sourceText)) return sourceText;
     const headerMode = mode === "custom" ? "custom" : "strict";
@@ -145,6 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function sourceDiagnosticLineOffset(text, mode) {
+    if (state.target) return 0;
     const sourceText = String(text ?? "");
     if (mode === "transport"
       || /^\s*aeon\s*:\s*header\s*=/im.test(sourceText)
@@ -254,6 +264,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const kinds = {
       StringLiteral: "string",
+      ProseLiteral: "prose",
       NumberLiteral: "number",
       InfinityLiteral: "infinity",
       NaNLiteral: "nan",
@@ -280,6 +291,7 @@ document.addEventListener("DOMContentLoaded", () => {
       TupleLiteral: "tuple",
       NodeLiteral: "node",
       StringLiteral: "string",
+      ProseLiteral: "prose",
       NumberLiteral: "number",
       InfinityLiteral: "infinity",
       NaNLiteral: "nan",
@@ -643,8 +655,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const mapping = mapMode(state.mode);
       const lineOffset = sourceDiagnosticLineOffset(source.value, state.mode);
       const runtimeResult = runRuntime(sourceForMode(source.value, state.mode), {
-        mode: mapping.runtimeMode,
-        datatypePolicy: mapping.datatypePolicy,
+        ...(state.target
+          ? { target: state.target, mode: "strict", effectiveMode: state.mode }
+          : { mode: mapping.runtimeMode, datatypePolicy: mapping.datatypePolicy }),
         includeAnnotations: true,
         output: "map"
       });
@@ -671,6 +684,7 @@ document.addEventListener("DOMContentLoaded", () => {
           renderParseError(positionalAddress);
           return;
         }
+        if (state.target) throw new Error("The positional experiment requires the legacy target.");
         positionalOptions = resolveOptions();
         const { createAeonPositionalHost } = await import("@aeon/positional-playground").catch(error => {
           throw new Error("Could not load the AEON positional experiment. Check the SANSA playground startup output, then restart and reload.", { cause: error });
@@ -678,7 +692,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (requestId !== state.requestId) return;
         positionalHost = createAeonPositionalHost(events);
       } else {
-        const documentNamespace = createAeonNamespace(events);
+        const documentNamespace = state.target
+          ? createAeonNamespace(events, { target: state.target, scope: "full" })
+          : createAeonNamespace(events);
+        if (state.target && typeof documentNamespace.localSpace !== "function") {
+          throw new Error("The revised playground requires the matching AEON SDK.");
+        }
         state.rows = projectRows(events, documentNamespace, rowsFromNamespace);
         state.namespace = scopedNamespace(documentNamespace, shell.querySelector("[data-sansa-scope]").value);
         renderComposerOptions();
@@ -756,6 +775,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function optionDescription(option) {
     if (option.kind === "directExpansion") return "direct children";
     if (option.kind === "descendantExpansion") return "descendants";
+    if (option.kind === "localSpace") return "header";
     if (option.kind === "attributeSpace") return "attribute space";
     if (option.kind === "childIdentity") return "child identity";
     if (option.kind === "member") return "member";
@@ -849,6 +869,9 @@ document.addEventListener("DOMContentLoaded", () => {
           const label = String.fromCharCode(92) + child.identity + String.fromCharCode(92);
           options.set(label, {kind: "childIdentity", label, append: "." + label});
         }
+      }
+      if (state.target && state.namespace.localSpace?.(parent.binding, "aeon")) {
+        options.set("header", {kind: "localSpace", label: '<"aeon">', append: '.<"aeon">'});
       }
       if (parent.binding.attributeSpace) options.set("@", {kind: "attributeSpace", label: "@", append: ".@"});
     }

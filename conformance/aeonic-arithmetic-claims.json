@@ -35,8 +35,8 @@
     "report": "results/aeonic-arithmetic-snapshot-0.1.json",
     "report_normalization": "cwd is recorded as .; normative verdict/hashes/counts unchanged",
     "implementation_files_sha256": {
-      "src/index.js": "2f4364130cbc98051e1f6041e824b47762c21cd4670c653df94cd751e80009e4",
-      "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
+      "src/index.js": "d967765b48a237e17e0135fe747617f4a4ac6a028983b8bc9ce4d5ec3b7fa0ef",
+      "src/index.d.ts": "758b3b0261639b1458ebd5c95935fa20c708bc450c3a43c03b6fa3a2ad5cc9bb",
       "src/aeonic-arithmetic.js": "65e4195ab6421a498157657d00452b459640a98e7e421a2b873282fd43a2ac9c",
       "src/aeonic-arithmetic.d.ts": "e03421a44d0f8164165bd37603b91809e0a5131d560d12054a78baa6963f4df6",
       "src/aeonic-arithmetic-binding.js": "25cefa1725b011fd5c7a1d3131576a629956d50746d29b4da4a2a77a799ed56b",
@@ -107,6 +107,14 @@
         "scope": "Query ordering checks container categories without traversing descendants. Existing Aeonic engines and retained reports are unchanged. No new qualification claim.",
         "files": [
           "src/index.js"
+        ]
+      },
+      {
+        "date": "2026-12-26",
+        "scope": "Opt-in revised SANSA Query, Instruction and Mutate entry points and declarations. Existing Aeonic engines and retained reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts"
         ]
       }
     ]

@@ -136,6 +136,7 @@ function handleQueryApi(request, response) {
         ? parseQueryForWorkbench(String(payload.query ?? ''))
         : await evaluateQueryForWorkbench({
           sourceKind: ['json', 'telex'].includes(payload.sourceKind) ? payload.sourceKind : 'aeon',
+          target: payload.target === 'header-prose' ? 'header-prose' : undefined,
           source: String(payload.source ?? ''),
           query: String(payload.query ?? ''),
           paramsSource: String(payload.paramsSource ?? ''),

@@ -1,5 +1,7 @@
 # SANSA
 
+The [header and prose candidate](docs/header-prose.md) adds opt-in complete AES queries, literal-preserving instructions, and validation before mutation. The JavaScript candidate requires matching AEON Core and AES builds.
+
 The experimental [SANSA.Namespaces module](docs/namespaces.md) opens read-only views for Resolve, Query and one-hop Graph traversal.
 The experimental [SANSA.Semantic-Values module](docs/semantic-values.md) preserves binding identity, occurrence order and coverage when reading an open view.
 
