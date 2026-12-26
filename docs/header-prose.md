@@ -39,4 +39,4 @@ do
 done
 ~~~
 
-Run `npm test` with the three variables above for the source and carrier integration test. The separate C3 adapter uses protocol v2. Existing snapshot commands and historical Aeonic engine claims keep their own scope.
+Run `npm test` with both module paths and `AEON_ROOT` set to require the complete candidate source and carrier integration test. The pinned AEON 0.21.0 job leaves `AEON_ROOT` unset and checks that revised input is refused. The separate C3 adapter uses protocol v2. Existing snapshot commands and historical Aeonic engine claims keep their own scope.

@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   applyMutationPlan, createHeaderProseConsumer, evaluateQuery, lowerInstruction, planInstruction, resolveAddress,
@@ -66,13 +65,22 @@ test('explicit target validates a complete stream before exposing any records', 
   assert.throws(() => reader.fromStream({ context: {}, events: [] }), error);
 });
 
-test('candidate Core and AES preserve source claims, undeclared prose and each carrier', {
-  skip: !process.env.AEON_ROOT || !process.env.SANSA_AEON_AES_MODULE || !process.env.SANSA_AEON_CORE_MODULE,
+test('configured providers reject unsupported revised input or preserve claims and each carrier', {
+  skip: !process.env.SANSA_AEON_AES_MODULE || !process.env.SANSA_AEON_CORE_MODULE,
 }, async () => {
-  const load = name => import(pathToFileURL(resolve(process.env.AEON_ROOT,
-    'implementations/typescript/packages', name, 'dist/index.js')));
-  const core = await load('core');
-  const aes = await load('aes');
+  const core = await import(pathToFileURL(process.env.SANSA_AEON_CORE_MODULE));
+  const aes = await import(pathToFileURL(process.env.SANSA_AEON_AES_MODULE));
+  // The pinned 0.21.0 integration must fail closed. A candidate checkout
+  // explicitly requested via AEON_ROOT must always exercise the full contract.
+  if (!process.env.AEON_ROOT && typeof core.inspectAeon !== 'function') {
+    const response = await evaluateQueryForWorkbench({
+      sourceKind: 'aeon', target: 'header-prose', source: ':title=>`Header`',
+      query: 'from $.<"aeon">.title select .',
+    });
+    assert.equal(response.ok, false);
+    assert.equal(response.errors[0].code, 'SANSA_QUERY_WORKBENCH_REVISED_UNAVAILABLE');
+    return;
+  }
   const reader = createHeaderProseConsumer(core, aes);
   const input = ':title=>`Header`\ntitle="Body"\ntext:copy=>`Hello`';
   const source = reader.fromSource(input);
