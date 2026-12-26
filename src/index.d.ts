@@ -96,12 +96,16 @@ export type SansaParseErrorCode =
   | 'SANSA_INSTRUCTION_INVALID_DATATYPE'
   | 'SANSA_INSTRUCTION_INVALID_VALUE_LITERAL'
   | 'SANSA_INSTRUCTION_INVALID_PLACEMENT'
+  | 'SANSA_INSTRUCTION_NESTED_VALUE_INTENT_MISMATCH'
+  | 'SANSA_INSTRUCTION_VALUE_INTENT_MISMATCH'
   | 'SANSA_PARSE_ERROR';
 
 export type SansaWarningCode =
+  | 'SANSA_INSTRUCTION_NESTED_VALUE_INTENT_FLATTENED'
   | 'SANSA_NON_PORTABLE_POSITION_INDEX';
 
 export interface SansaDiagnostic {
+  readonly path?: string;
   readonly limitKind?: 'payloadScalars' | 'selectors' | 'canonicalScalars';
   readonly limit?: number;
   readonly observed?: number;
@@ -111,6 +115,9 @@ export interface SansaDiagnostic {
 }
 
 export interface SansaWarning {
+  readonly kind?: string;
+  readonly datatype?: string;
+  readonly path?: string;
   readonly code: SansaWarningCode;
   readonly message: string;
   readonly index: number;
@@ -132,6 +139,8 @@ export interface SansaQueryParseOptions {
 }
 
 export interface SansaInstructionParseOptions {
+  readonly target?: 'header-prose';
+  readonly readBacktick?: (source: string) => string;
   readonly address?: SansaParseOptions;
   readonly expression?: SansaQueryExpressionParseOptions;
 }
@@ -394,6 +403,8 @@ export interface SansaResolveNamespace<TBinding extends object = SansaResolveBin
   readonly member?: (binding: TBinding, name: string) => TBinding | undefined;
   readonly position?: (binding: TBinding, index: number) => TBinding | undefined;
   readonly attributeSpace?: (binding: TBinding) => TBinding | undefined;
+  /** Traversable namespace roots never project as bindings. */
+  readonly isNamespaceRoot?: (binding: TBinding) => boolean;
   readonly localSpace?: (binding: TBinding, name: string) => TBinding | undefined;
   /** Presence explicitly supports authored structural identity inspection. */
   readonly identity?: (binding: TBinding) => string | undefined;
@@ -764,6 +775,7 @@ export interface SansaMutationPlan<TBinding extends object = SansaResolveBinding
 
 export type SansaMutationTargetSurfaceInput<TBinding extends object = SansaResolveBinding> =
   | 'aeon'
+  | 'header-prose'
   | 'json'
   | 'json-compatible'
   | 'telex'
@@ -871,6 +883,7 @@ export type SansaMutationPlacement<TBinding extends object = SansaResolveBinding
   | { readonly kind: 'before' | 'after'; readonly anchor: SansaMutationTarget<TBinding> };
 
 export interface SansaApplyMutationOptions<TBinding extends object = SansaResolveBinding> {
+  readonly target?: 'header-prose';
   readonly resolve?: SansaResolveOptions<TBinding>;
   readonly requireAtomic?: boolean;
   readonly recheckPreconditions?: boolean;
@@ -935,6 +948,9 @@ export interface SansaMutationOperationResult<TBinding extends object = SansaRes
 }
 
 export type SansaInstructionLowerErrorCode =
+  | 'SANSA_INSTRUCTION_NESTED_VALUE_INTENT_LOSS'
+  | 'SANSA_INSTRUCTION_NESTED_VALUE_INTENT_MISMATCH'
+  | 'SANSA_INSTRUCTION_VALUE_INTENT_MISMATCH'
   | 'SANSA_INSTRUCTION_PARSE_FAILED'
   | 'SANSA_INSTRUCTION_LOWERING_REQUIRES_NAMESPACE'
   | 'SANSA_INSTRUCTION_LOWERING_REQUIRES_CANDIDATE_EVALUATION'
@@ -951,13 +967,19 @@ export type SansaInstructionLowerErrorCode =
   | 'SANSA_INSTRUCTION_CREATE_DESTINATION_NOT_MEMBER';
 
 export interface SansaInstructionLowerDiagnostic {
+  readonly path?: string;
   readonly code: SansaInstructionLowerErrorCode;
   readonly message: string;
   readonly phase: 'parse' | 'lower';
   readonly cause?: unknown;
 }
 
-export interface SansaLowerInstructionOptions {
+export interface SansaLowerInstructionOptions extends SansaInstructionParseOptions {
+  readonly authorizeLoss?: readonly {
+    readonly path: string;
+    readonly kind: SansaInstructionValueKind;
+    readonly datatype?: string;
+  }[];
   readonly parse?: SansaInstructionParseOptions;
   readonly namespace?: SansaResolveNamespace;
   readonly resolve?: SansaResolveOptions;
@@ -1391,6 +1413,7 @@ export interface SansaQueryProjectionField {
 }
 
 export interface SansaInstruction {
+  readonly target?: 'header-prose';
   readonly type: 'SansaInstruction';
   readonly provenance: SansaInstructionProvenance;
   readonly from: SansaInstructionFromClause | null;
@@ -1511,6 +1534,7 @@ export interface SansaInstructionValue {
 }
 
 export type SansaInstructionValueKind =
+  | 'prose'
   | SansaQueryLiteralExpression['kind']
   | 'sansa'
   | 'object'
@@ -1530,6 +1554,12 @@ export type SansaInstructionValuePayload =
     };
 
 export type SansaInstructionValueLiteral =
+  | {
+      readonly type: 'instructionValueLiteral';
+      readonly kind: 'prose' | 'string';
+      readonly value: string;
+      readonly canonical: string;
+    }
   | {
       readonly type: 'instructionValueLiteral';
       readonly kind: 'sansa';
@@ -1778,3 +1808,33 @@ export function renderQuery(query: SansaQuery): string;
 export function renderQueryExpression(expression: SansaQueryExpression): string;
 export function renderQualifierExpression(expression: QualifierExpression): string;
 export function renderQualifierTerm(term: QualifierTerm): string;
+
+/** Validated, complete portable streams with independent header and payload addresses. */
+export interface HeaderProseNamespace<TEvent = unknown> extends SansaResolveNamespace {
+  readonly record: (binding: SansaResolveBinding) => TEvent | undefined;
+}
+interface HeaderProseReader<TStream> {
+  importAesEvents(stream: TStream, options: { nodes: 'tagged' }): { readonly events: readonly unknown[] };
+}
+type HeaderProseStream = { readonly events: readonly unknown[] };
+type HeaderProseOptions = { readonly mode?: 'strict' | 'custom' | 'transport' };
+export declare function createHeaderProseNamespace<T extends HeaderProseStream>(
+  stream: T, aes: HeaderProseReader<T>,
+): HeaderProseNamespace<T['events'][number]>;
+export declare function createHeaderProseConsumer<
+  T extends HeaderProseStream, D extends { readonly events: readonly unknown[] },
+>(
+  core: {
+    inspectAeon(source: string, options?: HeaderProseOptions): D;
+    checkDocumentConformance(result: D): { readonly code: string } | null;
+  },
+  aes: HeaderProseReader<T> & {
+    adaptTypeScriptAssignmentEventsToPortableAes(events: D['events'], options: {
+      includeHeaders: true; headerMapping: 'revised';
+    }): HeaderProseStream;
+  },
+): {
+  readonly fromSource: (source: string, options?: HeaderProseOptions) => HeaderProseNamespace<T['events'][number]>;
+  readonly fromStream: (stream: T) => HeaderProseNamespace<T['events'][number]>;
+  readonly instruction: { readonly target: 'header-prose'; readonly readBacktick: (source: string) => string };
+};

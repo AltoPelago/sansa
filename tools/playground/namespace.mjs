@@ -3,6 +3,7 @@ import {parseAddress, resolveAddress} from '../../src/index.js';
 // UI projection only: selection stays in SANSA and topology stays in the SDK.
 export function rowsFromNamespace(namespace) {
   const rows = [];
+  const header = namespace.localSpace?.(namespace.root, 'aeon');
   const stack = [namespace.root];
   while (stack.length) {
     const binding = stack.pop();
@@ -14,6 +15,7 @@ export function rowsFromNamespace(namespace) {
     for (let index = children.length - 1; index >= 0; index -= 1) {
       stack.push(children[index]);
     }
+    if (binding === namespace.root && header && header !== binding) stack.push(header);
   }
   return rows;
 }

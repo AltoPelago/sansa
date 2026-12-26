@@ -83,8 +83,8 @@
       ]
     },
     "implementation_files_sha256": {
-      "src/index.js": "2f4364130cbc98051e1f6041e824b47762c21cd4670c653df94cd751e80009e4",
-      "src/index.d.ts": "31cd2828fdb5c7e97d9e37f69d819bbbe2807da72dce1d80e9949f122b502b3b",
+      "src/index.js": "5cbabeee450085d378e6b0c22051592ef5fa4fdde905452ec7b45ae78614d3ed",
+      "src/index.d.ts": "05f1a7f68adf2dc5de44d781b2772ac4e78d9e646f4d3efe2cec06af59d02dde",
       "src/aeonic-temporal-civil-datetime.js": "0c976a8375e5d170d2ca12cb9c9af2f89ee46aba6c7b9eab081f2d53e397d757",
       "src/aeonic-temporal-civil-datetime.d.ts": "6818ae1850044b44b29aa1dd3c4277db0f4db9062bc7f68637372d7000ea6e98",
       "src/aeonic-json.js": "96f4a8dbfa8b3f2f6411dae87e9cec74f9f5268209f787c5aae5b60df5f0db1c",
@@ -159,6 +159,14 @@
         "scope": "Query ordering checks container categories without traversing descendants. Existing Aeonic engines and retained reports are unchanged. No new qualification claim.",
         "files": [
           "src/index.js"
+        ]
+      },
+      {
+        "date": "2026-12-26",
+        "scope": "Opt-in revised SANSA Query, Instruction and Mutate entry points and declarations. Existing Aeonic engines and retained reports are unchanged. No new qualification claim.",
+        "files": [
+          "src/index.js",
+          "src/index.d.ts"
         ]
       }
     ]

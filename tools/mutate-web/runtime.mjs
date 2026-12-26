@@ -34,9 +34,17 @@ export async function runMutationForWorkbench({
 }) {
   const normalizedSourceKind = sourceKind === 'telex' ? 'telex' : 'aeon';
   const targetProfile = describeMutationTargetProfile(options.targetFormat ?? normalizedSourceKind);
+  const revised = targetProfile.id === 'header-prose';
+  if (revised && (mode === 'apply' || normalizedSourceKind !== 'aeon')) {
+    const errors = [{
+      code: 'SANSA_MUTATE_TARGET_UNSUPPORTED_FEATURE', phase: 'target',
+      message: 'Revised workbench plans require AEON source. Applying them requires a host writer that preserves declaration and literal intent.',
+    }];
+    return { ok: false, mode, phase: 'target', errors, source, text: renderDiagnosticText(errors) };
+  }
   const namespaceResult = normalizedSourceKind === 'telex'
     ? await namespaceFromTelexSource(source)
-    : await namespaceFromAeonSource(source);
+    : await namespaceFromAeonSource(source, { target: targetProfile.id });
   if (!namespaceResult.ok) {
     const errors = normalizeDiagnostics(namespaceResult.errors ?? []).map((error) => ({
       ...error,
@@ -60,7 +68,9 @@ export async function runMutationForWorkbench({
   assignStableHandles(root);
   let telexState;
   let namespace;
-  if (normalizedSourceKind === 'telex') {
+  if (revised) {
+    namespace = namespaceResult.namespace;
+  } else if (normalizedSourceKind === 'telex') {
     const loaded = await loadAeonAesRuntime();
     if (!loaded.ok) {
       const errors = [{ code: 'SANSA_MUTATE_WORKBENCH_TELEX_RUNTIME_UNAVAILABLE', message: loaded.message, phase: 'parse' }];
@@ -71,8 +81,8 @@ export async function runMutationForWorkbench({
   } else {
     namespace = mutableNamespace(namespaceResult.namespace);
   }
-  const renderSource = () => telexState ? renderTelexMutationState(telexState) : renderBindingTree(root);
-  const planOptions = mutationPlanOptions(options);
+  const renderSource = () => revised ? source : telexState ? renderTelexMutationState(telexState) : renderBindingTree(root);
+  const planOptions = { ...mutationPlanOptions(options), ...namespaceResult.instruction };
   const applyOptions = mutationApplyOptions(options);
   const planResult = requestKind === 'instruction'
     ? planInstruction(String(requestSource ?? ''), namespace, planOptions)
@@ -85,7 +95,7 @@ export async function runMutationForWorkbench({
       mode,
       requestKind: requestKind === 'instruction' ? 'instruction' : 'structured',
       phase: primaryDiagnosticPhase(errors, planResult.phase ?? 'plan'),
-      ...(planResult.loweredRequest === undefined ? {} : { loweredRequest: planResult.loweredRequest }),
+      ...(revised || planResult.loweredRequest === undefined ? {} : { loweredRequest: planResult.loweredRequest }),
       text: renderDiagnosticText(planResult.errors, { fallbackPhase: planResult.phase ?? 'plan' }),
       errors,
       targetProfile,
@@ -256,6 +266,11 @@ function enforceTargetSurfaceForWorkbench(plan, targetFormat, sourceKind) {
 }
 
 function describeMutationTargetProfile(targetFormat) {
+  if (targetFormat === 'header-prose') return {
+    id: targetFormat,
+    boundary: 'representability',
+    summary: 'Revised AEON sources support lossless planning only.',
+  };
   const id = targetFormat === 'json' || targetFormat === 'json-compatible'
     ? 'json'
     : targetFormat === 'telex' || targetFormat === 'telex.aes'
