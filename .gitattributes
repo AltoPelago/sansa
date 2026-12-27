@@ -29,3 +29,7 @@ test/string*.js text eol=lf
 test/types/string.mts text eol=lf
 conformance/results/string-* text eol=lf
 .github/workflows/aeonic-string.yml text eol=lf
+
+# Preserve the source comparison and exact Telex 2 and Film 2 fixture bytes.
+/fixtures/query-inventory.aeon text eol=lf
+/fixtures/header-prose/* text eol=lf

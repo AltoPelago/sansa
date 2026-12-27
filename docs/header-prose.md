@@ -21,6 +21,8 @@ const planned = planInstruction('replace $.title with >`  Hello`', namespace, re
 
 For structured requests pass established text to `planMutation`. To explicitly construct prose from arbitrary text first use `aes.constructProse(text).value`. The revised target checks every operation before any write. For a host with an authorised mutation adapter that retains both kind and optional datatype use `applyMutationPlan(planned.plan, namespace, { target: 'header-prose' })` after checking `planned.ok` and host policy. The reader itself supplies no write hooks. `validateMutationPlanTarget(plan, 'header-prose')` checks representability separately. No producer or stored-format migration is implied.
 
+The [revised query inventory](../fixtures/header-prose/) includes a source document and replayable Telex 2 and Film 2 samples.
+
 ## Local tools
 
 - The Query workbench checkbox selects revised AEON and Telex 2. Its programmatic interface also reads Film 2 bytes. Set `SANSA_AEON_CORE_MODULE` and `SANSA_AEON_AES_MODULE` to matching built module paths.

@@ -1,0 +1,138 @@
+consent:toggle = yes
+fallbackConsent:toggle = on
+target:number = 7
+targetClone:number = ~target
+targetPointer:number = ~>target
+
+prices:object = {
+  display:decimal = %19.9900
+  binaryTwo:radix[2] = %10
+  decimalTwo:decimal = %2
+}
+
+types:object = {
+  color:hex = #ff00aa
+  colorCopy:hex = #ff00aa
+  mask:radix[16] = %ff00aa
+  octal:radix8 = %70
+  payload:encoding = &QmFzZTY0IQ==
+  version:sep["."] = ^0.11.0
+  stage:symbol = |in review\|blocked|
+  released:date = 2026-07-25
+  window:time = 09:30:00Z
+  stamp:datetime = 2026-07-25T09:30:00Z
+  zone:wtc = 2026-07-25T09:30:00Z&Australia/Melbourne
+  count:int32 = 2
+  capacity:uint64 = 8
+  ratio:float64 = 2.5
+  aliasNumber:n = 9
+  approved:bool = true
+  note:prose = >`
+    hello trimtick
+  `
+  summary:prose = >`
+    hello prose
+  `
+  payloadBase64:base64 = &QmFzZTY0IQ==
+  payloadEmbed:embed = &QmFzZTY0IQ==
+  payloadInline:inline = &QmFzZTY0IQ==
+  semver:kadot = ^3.14.15
+  selector:sansa = $.inventory.items.*.sku
+}
+
+inventory:object = {
+  items:list<object> = [
+      @{lane:string = "primary"}:object = {
+      sku@{origin:string = "catalog"}:string = "A-100"
+      name:string = "Adapter"
+      category:string = "hardware"
+      status:null<string> = !notSet
+      metric:number = 10
+      qty:number = 1
+      active:boolean = true
+      roles:list<string> = ["admin", "user"]
+    },
+      @{lane:string = "primary"}:object = {
+      sku@{origin:string = "catalog"}:string = "B-200"
+      name:string = "Bracket"
+      category:string = "hardware"
+      status:string = "active"
+      id:string = "4"
+      qty:number = 4
+      active:boolean = true
+      roles:list<string> = ["user"]
+    },
+      @{lane:string = "overflow"}:object = {
+      sku@{origin:string = "manual"}:string = "C-300"
+      name:string = "Coupler"
+      category:string = "hardware"
+      metric:nan<number> = NaN
+      qty:number = 8
+      active:boolean = false
+      roles:list<string> = []
+    },
+      @{lane:string = "overflow"}:object = {
+      sku@{origin:string = "catalog"}:string = "D-250"
+      name:string = "Driver"
+      category:string = "tooling"
+      status:null<string> = !notApplicable
+      id:number = 3
+      ceiling:infinity<number> = Infinity
+      qty:number = 4
+      active:boolean = false
+      roles:list<string> = ["admin", "admin"]
+    }
+  ]
+  categoryLabels:object = {
+    hardware:string = "Hardware"
+    tooling:string = "Tooling"
+  }
+}
+
+table:object = {
+  header:list<string> = ["name", "age"]
+  duplicateHeader:list<string> = ["name", "name"]
+  content:list = [
+    ("Bob", 22)
+    ("Alice", 31)
+  ]
+}
+
+containers:object = {
+  record:obj = {
+    id:number = 1
+  }
+  packet:envelope = {
+    ok:boolean = true
+  }
+  compact:o = {
+    ok:boolean = true
+  }
+  series:list<number> = [1, 2]
+  pair:tuple = ("x", 1)
+  <nodeValue:node("hello")>
+}
+
+labels:list<object> = [
+  {
+    value:string = "zebre"
+  }
+  {
+    value:string = "éclair"
+  }
+  {
+    value:string = "adapter"
+  }
+]
+
+parts:list<object> = [
+  {
+    value:string = "part-10"
+  }
+  {
+    value:string = "part-2"
+  }
+  {
+    value:string = "part-1"
+  }
+]
