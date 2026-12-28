@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { snapshotObservation } from './snapshot-observations.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -111,5 +112,18 @@ function instruction(f, operation) {
 
 const { protocol, case_id, capability, lane, fixture, operation } = JSON.parse(readFileSync(0, 'utf8'));
 if (protocol !== 'cts.protocol.v2') throw new Error('Expected cts.protocol.v2');
-const run = { query, instruction, mutate }[lane];
-process.stdout.write(JSON.stringify({ protocol, case_id, capability, ...run(fixture, operation) }));
+const run = ['semantic', 'clauses', 'expression', 'evaluate', 'syntax', 'lowering', 'planning', 'validation', 'application'].includes(operation)
+  ? (input, op) => snapshotObservation(lane, input, op)
+  : { query, instruction, mutate }[lane];
+// The combined value lane exercises both SANSA semantics and AEON emission.
+let observed;
+if (lane === 'value-semantics' && operation !== 'semantic') {
+  if (!process.env.AEON_ROOT) throw new Error('AEON_ROOT is required for value emission');
+  const url = pathToFileURL(resolve(process.env.AEON_ROOT,
+    'implementations/typescript/tools/header-prose-consumers.mjs'));
+  const aeon = await import(url);
+  observed = aeon.run({lane, fixture, operation});
+} else {
+  observed = run(fixture, operation);
+}
+process.stdout.write(JSON.stringify({protocol, case_id, capability, ...observed}));
