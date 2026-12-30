@@ -206,3 +206,45 @@ test('local prepared views pin ordinary scope and share one finite balance throu
   }
   assert.throws(() => view.namespace.root, { code: 'unavailable' });
 });
+
+for (const mounted of [false, true]) {
+  for (const labelled of [false, true]) {
+    test(`convention labels and local spaces are independent (mount=${mounted}, label=${labelled})`, async t => {
+      const fixture = directory();
+      const { prepared, request, root, locations } = fixture;
+      const add = (address, data) => {
+        const binding = { address, ...data };
+        locations.set(binding, { canonicalAddress: address, bindingId: String(locations.size) });
+        return binding;
+      };
+      const client = (base, value) => {
+        const address = base + '.client';
+        const children = labelled
+          ? [add(address + '.@.ns', { name: 'ns', value: 'crm', semanticType: 'symbol' })] : [];
+        return add(address, { name: 'client', value,
+          attributeSpace: labelled ? add(address + '.@', { children }) : undefined });
+      };
+      root.children.push(client('$', 'Bob'), add('$.crm', { name: 'crm', children: [client('$.crm', 'Alice')] }));
+      const local = add('$.<"crm">', { children: [client('$.<"crm">', 'Eve')] });
+      request.selection.mounts = mounted ? { crm: 'customer-data' } : {};
+      prepared.capabilities = request.required = [...capabilities, 'attributes'];
+      prepared.namespace.attributeSpace = binding => binding.attributeSpace;
+      prepared.namespace.localSpace = (binding, name) => binding === root && name === 'crm' ? local : undefined;
+      const view = await open(fixture);
+      t.after(() => view.close());
+      const check = (address, expected) => {
+        const result = resolveAddress(address, view.namespace);
+        assert.equal(result.ok, true, address);
+        assert.deepEqual(result.bindings.map(b => b.value), expected, address);
+        const query = evaluateQuery('from ' + address + ' select .', view.namespace);
+        assert.equal(query.ok, true, JSON.stringify(query.errors));
+        assert.deepEqual(query.results.map(row => one(row.value.bindings).value), expected, address);
+      };
+      check('$.client', ['Bob']);
+      check('$.client.@.ns', labelled ? ['crm'] : []);
+      check('$.crm.client', ['Alice']);
+      check('$.<"crm">.client', mounted ? ['Eve'] : []);
+      check('$.<"crm">.client.@.ns', mounted && labelled ? ['crm'] : []);
+    });
+  }
+}

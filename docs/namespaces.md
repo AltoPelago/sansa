@@ -1,5 +1,29 @@
 # SANSA.Namespaces
 
+## Addressing and interpretation
+
+Semantic addressing does not imply semantic interpretation. Opening a view
+selects an addressable structure and its capabilities. A local selector
+enters a space that the host explicitly exposes within that structure.
+
+For `client @{ns=|crm|} = "Bob"`, Resolve can find Bob at `$.client` and
+the convention namespace label at `$.client.@.ns` without a GP Document
+interpreter. The label supplies no mount or permission. These addresses can
+all coexist and select different bindings.
+
+| Address | Requires |
+| --- | --- |
+| `$.crm.client` | An ordinary body member named `crm` containing a client |
+| `$.client.@.ns` | A client with an exposed attribute named `ns` |
+| `$.<"crm">.client` | A host-provided local space named `crm` containing a client |
+
+A provider view admits a local space through its selection's `mounts` and
+the `localSpace(binding, name)` hook. A missing mount has no fallback to
+the body. Conversely, a mount needs no label. See
+[Namespaces and convention namespaces](https://aeonite.org/specs/aes-namespaces-v1.html).
+
+## Opening a view
+
 The experimental `@altopelago/sansa/namespaces` entry point opens one read-only view for existing Resolve, Query and Graph calls. The example below counts people in an immutable, already prepared directory. It requires no storage engine or orchestrator.
 
 ```js
