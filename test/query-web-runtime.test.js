@@ -1580,3 +1580,19 @@ testAeonRuntime('legacy AEON rejects malformed UTF-16 before compiling source or
   assert.equal(params.errors[0].code, 'PARAMS_INVALID_UNICODE_SCALAR');
   assert.equal((await namespaceFromAeonSource('name:string="🌿"')).ok, true);
 });
+
+testAeonRuntime('legacy diagnostics keep rejected supplementary characters intact', async () => {
+  for (const [source, expected] of [
+    ['🌿🌺§', ['🌿', '🌺', '§']],
+    ['x:string="🌷\\🌿"', ['🌿']],
+  ]) {
+    const result = await namespaceFromAeonSource(source);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors.map(({ span }) => source.slice(span.start.offset, span.end.offset)), expected);
+    for (const [index, error] of result.errors.entries()) {
+      assert.ok(error.message.includes(expected[index]));
+      assert.equal(error.span.end.column - error.span.start.column, expected[index].length);
+    }
+    assert.ok(result.text.isWellFormed());
+  }
+});

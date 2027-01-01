@@ -202,7 +202,7 @@ export async function namespaceFromAeonSource(source, { identityAware = false, t
   });
 
   if (compiled.errors.length > 0) {
-    const errors = compiled.errors.map(normalizeAeonError);
+    const errors = normalizeLegacyErrors(compiled.errors, source);
     return {
       ok: false,
       mode: 'evaluate',
@@ -1292,6 +1292,28 @@ function queryUsesChildIdentity(source) {
     pending.push(...Object.values(value));
   }
   return false;
+}
+
+function normalizeLegacyErrors(errors, source) {
+  const result = [];
+  for (const error of errors) {
+    const diagnostic = normalizeAeonError(error);
+    const { start, end } = diagnostic.span ?? {};
+    // Legacy lexers may report each UTF-16 unit separately, or just the
+    // first unit of an invalid escape. Keep their original UTF-16 offsets.
+    if (start && end.offset === start.offset + 1 && !diagnostic.message.isWellFormed()) {
+      const previous = result.at(-1);
+      if (previous?.code === diagnostic.code && previous.span?.end.offset === end.offset
+          && previous.span.start.offset === start.offset - 1) continue;
+      if (source.codePointAt(start.offset) > 0xffff) {
+        const scalar = source.slice(start.offset, end.offset + 1);
+        diagnostic.message = diagnostic.message.replace(scalar[0], scalar);
+        diagnostic.span.end = { ...end, offset: end.offset + 1, column: end.column + 1 };
+      }
+    }
+    result.push(diagnostic);
+  }
+  return result;
 }
 
 function normalizeAeonError(error) {
