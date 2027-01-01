@@ -81,7 +81,14 @@ export async function runMutationForWorkbench({
   } else {
     namespace = mutableNamespace(namespaceResult.namespace);
   }
-  const renderSource = () => revised ? source : telexState ? renderTelexMutationState(telexState) : renderBindingTree(root);
+  const renderSource = () => {
+    if (revised) return source;
+    if (telexState) return renderTelexMutationState(telexState);
+    const payload = renderBindingTree(root);
+    if (namespaceResult.legacyHeaderEnd === undefined) return payload;
+    const header = source.slice(0, namespaceResult.legacyHeaderEnd);
+    return payload ? header + '\n' + payload : header;
+  };
   const planOptions = { ...mutationPlanOptions(options), ...namespaceResult.instruction };
   const applyOptions = mutationApplyOptions(options);
   const planResult = requestKind === 'instruction'
@@ -1358,7 +1365,10 @@ function renderIdentity(binding) {
 function renderNamedBinding(binding, depth) {
   const indent = '  '.repeat(depth);
   if (binding.representationKind === 'node') return renderNode(binding, depth);
-  const label = binding.name === undefined ? renderAnonymousPrefix(binding) : renderBindingName(binding.name);
+  // A leading bare aeon: starts a legacy header, even after a payload edit.
+  const label = binding.name === undefined
+    ? renderAnonymousPrefix(binding)
+    : renderBindingName(binding.name, depth === 0);
   const datatype = renderDatatype(binding);
   const head = `${indent}${label}${renderIdentity(binding)}${renderInlineAttributes(binding)}:${datatype} = `;
   return renderBindingAssignment(binding, depth, head);
@@ -1427,7 +1437,8 @@ function renderAnonymousPrefix(binding) {
   return renderBindingName(String(binding.name ?? 'value'));
 }
 
-function renderBindingName(name) {
+function renderBindingName(name, topLevel = false) {
+  if (topLevel && name === 'aeon') return '"aeon"';
   return AEON_IDENTIFIER_PATTERN.test(name) ? name : JSON.stringify(String(name));
 }
 

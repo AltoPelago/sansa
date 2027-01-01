@@ -187,14 +187,22 @@ export async function namespaceFromAeonSource(source, { identityAware = false, t
   }
   const aeonCore = loaded.module;
 
+  // Historical Core can accept lone surrogates in strings or emit an error per code unit.
+  if (typeof source === 'string' && !source.isWellFormed()) {
+    const errors = [{ code: 'INVALID_UNICODE_SCALAR', message: 'Unpaired UTF-16 surrogate' }];
+    return { ok: false, mode: 'evaluate', sourceKind: 'aeon', errors, text: renderDiagnosticText(errors) };
+  }
+
+  // The revised branch above uses portable events. This adapter consumes legacy native events.
   const compiled = aeonCore.compile(source, {
+    target: 'legacy',
     datatypePolicy: 'allow_custom',
     mode: 'custom',
     recovery: false,
   });
 
   if (compiled.errors.length > 0) {
-    const errors = compiled.errors.map(normalizeAeonError);
+    const errors = normalizeLegacyErrors(compiled.errors, source);
     return {
       ok: false,
       mode: 'evaluate',
@@ -216,6 +224,7 @@ export async function namespaceFromAeonSource(source, { identityAware = false, t
   return {
     ok: true,
     namespace: buildNamespaceFromEvents(compiled.events, aeonCore.formatPath),
+    legacyHeaderEnd: compiled.header?.span.end.offset,
     diagnostics: [],
   };
 }
@@ -714,6 +723,8 @@ function buildNamespaceFromEvents(events, formatPath) {
   const parents = new Map([[root, null]]);
 
   for (const event of events) {
+    // Match the payload-only portable projection used by identity queries.
+    if (event.path.segments[1]?.type === 'header') continue;
     const address = formatPath(event.path);
     const parentAddress = parentPathAddress(event.path, formatPath);
     const parent = byAddress.get(parentAddress) ?? root;
@@ -1281,6 +1292,28 @@ function queryUsesChildIdentity(source) {
     pending.push(...Object.values(value));
   }
   return false;
+}
+
+function normalizeLegacyErrors(errors, source) {
+  const result = [];
+  for (const error of errors) {
+    const diagnostic = normalizeAeonError(error);
+    const { start, end } = diagnostic.span ?? {};
+    // Legacy lexers may report each UTF-16 unit separately, or just the
+    // first unit of an invalid escape. Keep their original UTF-16 offsets.
+    if (start && end.offset === start.offset + 1 && !diagnostic.message.isWellFormed()) {
+      const previous = result.at(-1);
+      if (previous?.code === diagnostic.code && previous.span?.end.offset === end.offset
+          && previous.span.start.offset === start.offset - 1) continue;
+      if (source.codePointAt(start.offset) > 0xffff) {
+        const scalar = source.slice(start.offset, end.offset + 1);
+        diagnostic.message = diagnostic.message.replace(scalar[0], scalar);
+        diagnostic.span.end = { ...end, offset: end.offset + 1, column: end.column + 1 };
+      }
+    }
+    result.push(diagnostic);
+  }
+  return result;
 }
 
 function normalizeAeonError(error) {

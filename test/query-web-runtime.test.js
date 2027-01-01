@@ -412,7 +412,8 @@ test('optional AEON Core discovery supports an import-only package installed by 
   writeFileSync(
     join(packageRoot, 'dist', 'index.js'),
     [
-      'export function compile() {',
+      'export function compile(source, options) {',
+      '  if (options?.target !== "legacy") throw new Error("Expected explicit legacy grammar");',
       '  return { errors: [{ code: "MOCK_CORE_LOADED", message: "loaded" }], events: [] };',
       '}',
       'export function formatPath() { return "$"; }',
@@ -1550,4 +1551,48 @@ testTelexRuntime('inventory Telex exposes the same direct node content as the na
   const legacy = await namespaceFromTelexSource('telex.aes=1\n\npath=$.page\nkind=NodeLiteral\n\npath=$.page[0]\nkind=NodeHead\nvalue=page\n');
   assert.equal(legacy.ok, false);
   assert.ok(legacy.errors.some(error => error.code === 'AES_INVALID_TAG'));
+});
+
+testAeonRuntime('legacy header fields stay outside payload and mounted parameter bindings', async () => {
+  const header = 'aeon:mode="strict"\n';
+  const select = (source, query, paramsSource) => evaluateQueryForWorkbench({
+    sourceKind: 'aeon', source, query, paramsSource,
+  });
+  const miss = await select(header + 'x:number=1', 'from $.mode select .');
+  assert.equal(miss.ok, true);
+  assert.equal(miss.count, 0);
+  const hit = await select(header + 'mode:string="body"', 'from $.mode select .');
+  assert.equal(hit.text, '$.mode = "body"');
+  const params = await select('x:number=1', 'from $.<"params">.mode select .', header + 'mode:string="param"');
+  assert.equal(params.text, '$.<"params">.mode = "param"');
+});
+
+testAeonRuntime('legacy AEON rejects malformed UTF-16 before compiling source or parameters', async () => {
+  for (const source of ['\ud800'.repeat(2000), 'name:string="\udc00"']) {
+    const result = await namespaceFromAeonSource(source);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors.map(error => error.code), ['INVALID_UNICODE_SCALAR']);
+  }
+  const params = await evaluateQueryForWorkbench({
+    sourceKind: 'json', source: '{}', query: 'from $ select .', paramsSource: 'key:string="\ud800"',
+  });
+  assert.equal(params.ok, false);
+  assert.equal(params.errors[0].code, 'PARAMS_INVALID_UNICODE_SCALAR');
+  assert.equal((await namespaceFromAeonSource('name:string="🌿"')).ok, true);
+});
+
+testAeonRuntime('legacy diagnostics keep rejected supplementary characters intact', async () => {
+  for (const [source, expected] of [
+    ['🌿🌺§', ['🌿', '🌺', '§']],
+    ['x:string="🌷\\🌿"', ['🌿']],
+  ]) {
+    const result = await namespaceFromAeonSource(source);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors.map(({ span }) => source.slice(span.start.offset, span.end.offset)), expected);
+    for (const [index, error] of result.errors.entries()) {
+      assert.ok(error.message.includes(expected[index]));
+      assert.equal(error.span.end.column - error.span.start.column, expected[index].length);
+    }
+    assert.ok(result.text.isWellFormed());
+  }
 });

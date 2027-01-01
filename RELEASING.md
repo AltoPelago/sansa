@@ -1,5 +1,20 @@
 # Releasing SANSA
 
+## 0.18.0-rc.1 JavaScript staging
+
+Pack the npm candidate from this checkout. Run `npm run version:check`
+and `npm pack --json`, then install the tarball in a fresh project with
+scripts disabled. Check each export and its type declaration, the CLI bins
+and the absence of runtime imports from the AEON workspace. The lexer and
+highlight packages are development dependencies.
+
+Use this exact npm version in the AEON parser, AEOS, SDK and Tonic. Test
+`createHeaderProseConsumer` with the matching Core and AES packages once
+those builds are available. The earlier implementation claims in
+`conformance/cts-claims.json` stay attributed to 0.17.0. The shared version
+setter also advances Rust source metadata. This step stages no Rust release
+and downstream Rust consumers retain the published 0.17.0 runtime.
+
 ## 0.16.0 stable preparation
 
 The exact 0.16.0-rc.1 registry release qualified the revised node model.

@@ -1640,3 +1640,43 @@ testAeonRuntime('empty member names derive an empty node tag while explicit empt
   assert.equal(explicit.ok, false);
   assert.equal(explicit.phase, 'target');
 });
+
+testAeonRuntime('legacy Apply edits only the payload and retains the original header', async () => {
+  const edit = (source, requestSource) => runMutationForWorkbench({
+    source, requestKind: 'instruction', requestSource, mode: 'apply',
+  });
+  const missing = await edit('aeon:mode="strict"\nx:number=1', 'replace $.mode with "new"');
+  assert.equal(missing.ok, false);
+  assert.equal(missing.errors[0].code, 'SANSA_MUTATE_TARGET_MISS');
+  assert.equal(missing.source, 'aeon:mode="strict"\nx:number = 1');
+
+  for (const header of [
+    'aeon:mode="strict"',
+    '// 🌿\r\naeon:mode="strict"\r\naeon:title="🌷"',
+    'aeon:header={mode:string="strict", nested:object={x:number=4}}',
+    'aeon:header={}',
+  ]) {
+    const source = header + '\nmode:string="body"\nx:number=1';
+    const applied = await edit(source, 'replace $.x with :number, 3');
+    assert.equal(applied.ok, true, applied.text);
+    assert.equal(applied.source, header + '\nmode:string = "body"\nx:number = 3');
+    const next = await edit(applied.source, 'replace $.mode with "new"');
+    assert.equal(next.ok, true, next.text);
+    assert.equal(next.source, header + '\nmode:string = "new"\nx:number = 3');
+  }
+});
+
+testAeonRuntime('a payload key named aeon stays in the payload when it becomes first', async () => {
+  for (const prefix of ['', 'aeon:mode="strict"\n', 'aeon:header={mode:string="strict"}\n']) {
+    const source = prefix + 'first:number=1\n"aeon":string="payload"';
+    const applied = await runMutationForWorkbench({
+      source, requestKind: 'instruction', requestSource: 'remove $.first', mode: 'apply',
+    });
+    assert.equal(applied.ok, true, applied.text);
+    const readback = await namespaceFromAeonSource(applied.source);
+    assert.equal(readback.ok, true, readback.text);
+    assert.deepEqual(readback.namespace.root.children.map(({ address, value }) => [address, value]),
+      [['$.aeon', 'payload']]);
+    assert.equal(applied.source, prefix + '"aeon":string = "payload"');
+  }
+});
