@@ -5,7 +5,16 @@ All notable changes to this package are documented here.
 This project follows Semantic Versioning while it remains pre-1.0. Minor
 versions may still include breaking changes when the SANSA specifications move.
 
-## Unreleased
+## 0.18.0-rc.1 - 2027-01-01
+
+- Stage the JavaScript package for the AEON header and prose release.
+  Use `createHeaderProseConsumer(core, aes)` with matching providers to
+  validate the document claim and navigate header and payload separately.
+  Retain prose and omitted datatypes when selecting original records.
+  Partial streams are rejected for Query navigation.
+- This candidate uses shared workspace version metadata. The published Rust
+  Address and Resolve dependency stays at 0.17.0. Integrated provider and
+  host qualification follows the AEON package build.
 
 - Allow local Graph enumeration and traversal to return explicitly bounded,
   ordered results with incomplete coverage. Strict execution remains the default.
