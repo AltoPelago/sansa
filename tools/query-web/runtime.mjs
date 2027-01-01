@@ -218,6 +218,7 @@ export async function namespaceFromAeonSource(source, { identityAware = false, t
   return {
     ok: true,
     namespace: buildNamespaceFromEvents(compiled.events, aeonCore.formatPath),
+    legacyHeaderEnd: compiled.header?.span.end.offset,
     diagnostics: [],
   };
 }
@@ -716,6 +717,8 @@ function buildNamespaceFromEvents(events, formatPath) {
   const parents = new Map([[root, null]]);
 
   for (const event of events) {
+    // Match the payload-only portable projection used by identity queries.
+    if (event.path.segments[1]?.type === 'header') continue;
     const address = formatPath(event.path);
     const parentAddress = parentPathAddress(event.path, formatPath);
     const parent = byAddress.get(parentAddress) ?? root;

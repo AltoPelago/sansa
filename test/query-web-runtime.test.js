@@ -1552,3 +1552,17 @@ testTelexRuntime('inventory Telex exposes the same direct node content as the na
   assert.equal(legacy.ok, false);
   assert.ok(legacy.errors.some(error => error.code === 'AES_INVALID_TAG'));
 });
+
+testAeonRuntime('legacy header fields stay outside payload and mounted parameter bindings', async () => {
+  const header = 'aeon:mode="strict"\n';
+  const select = (source, query, paramsSource) => evaluateQueryForWorkbench({
+    sourceKind: 'aeon', source, query, paramsSource,
+  });
+  const miss = await select(header + 'x:number=1', 'from $.mode select .');
+  assert.equal(miss.ok, true);
+  assert.equal(miss.count, 0);
+  const hit = await select(header + 'mode:string="body"', 'from $.mode select .');
+  assert.equal(hit.text, '$.mode = "body"');
+  const params = await select('x:number=1', 'from $.<"params">.mode select .', header + 'mode:string="param"');
+  assert.equal(params.text, '$.<"params">.mode = "param"');
+});

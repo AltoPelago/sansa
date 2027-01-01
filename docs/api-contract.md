@@ -784,6 +784,10 @@ of two request input forms:
   which runs `planInstruction(...)` and then uses the returned plan for the
   same preview/apply path.
 
+Ordinary AEON queries, parameters and mutations expose only payload bindings.
+The legacy mutation renderer retains the original header prefix separately.
+Use the revised Query target with matching providers for header navigation.
+
 For AEON input, the endpoint compiles the source into a fresh host-neutral
 namespace, layers an in-memory mutation adapter over that namespace, and
 returns an AEON-ish rendered source tree. It is not a canonical AEON source

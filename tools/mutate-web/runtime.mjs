@@ -81,7 +81,14 @@ export async function runMutationForWorkbench({
   } else {
     namespace = mutableNamespace(namespaceResult.namespace);
   }
-  const renderSource = () => revised ? source : telexState ? renderTelexMutationState(telexState) : renderBindingTree(root);
+  const renderSource = () => {
+    if (revised) return source;
+    if (telexState) return renderTelexMutationState(telexState);
+    const payload = renderBindingTree(root);
+    if (namespaceResult.legacyHeaderEnd === undefined) return payload;
+    const header = source.slice(0, namespaceResult.legacyHeaderEnd);
+    return payload ? header + '\n' + payload : header;
+  };
   const planOptions = { ...mutationPlanOptions(options), ...namespaceResult.instruction };
   const applyOptions = mutationApplyOptions(options);
   const planResult = requestKind === 'instruction'
