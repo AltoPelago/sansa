@@ -412,7 +412,8 @@ test('optional AEON Core discovery supports an import-only package installed by 
   writeFileSync(
     join(packageRoot, 'dist', 'index.js'),
     [
-      'export function compile() {',
+      'export function compile(source, options) {',
+      '  if (options?.target !== "legacy") throw new Error("Expected explicit legacy grammar");',
       '  return { errors: [{ code: "MOCK_CORE_LOADED", message: "loaded" }], events: [] };',
       '}',
       'export function formatPath() { return "$"; }',

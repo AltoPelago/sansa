@@ -12,6 +12,9 @@ versions may still include breaking changes when the SANSA specifications move.
   validate the document claim and navigate header and payload separately.
   Retain prose and omitted datatypes when selecting original records.
   Partial streams are rejected for Query navigation.
+- Keep the ordinary Query and Mutate workbenches on their legacy grammar
+  when Core defaults change. Select the revised target explicitly for
+  header and prose navigation.
 - This candidate uses shared workspace version metadata. The published Rust
   Address and Resolve dependency stays at 0.17.0. Integrated provider and
   host qualification follows the AEON package build.

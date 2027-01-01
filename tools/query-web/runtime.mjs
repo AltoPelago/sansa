@@ -187,7 +187,9 @@ export async function namespaceFromAeonSource(source, { identityAware = false, t
   }
   const aeonCore = loaded.module;
 
+  // The revised branch above uses portable events. This adapter consumes legacy native events.
   const compiled = aeonCore.compile(source, {
+    target: 'legacy',
     datatypePolicy: 'allow_custom',
     mode: 'custom',
     recovery: false,
