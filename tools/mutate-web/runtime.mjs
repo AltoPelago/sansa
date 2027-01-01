@@ -1365,7 +1365,10 @@ function renderIdentity(binding) {
 function renderNamedBinding(binding, depth) {
   const indent = '  '.repeat(depth);
   if (binding.representationKind === 'node') return renderNode(binding, depth);
-  const label = binding.name === undefined ? renderAnonymousPrefix(binding) : renderBindingName(binding.name);
+  // A leading bare aeon: starts a legacy header, even after a payload edit.
+  const label = binding.name === undefined
+    ? renderAnonymousPrefix(binding)
+    : renderBindingName(binding.name, depth === 0);
   const datatype = renderDatatype(binding);
   const head = `${indent}${label}${renderIdentity(binding)}${renderInlineAttributes(binding)}:${datatype} = `;
   return renderBindingAssignment(binding, depth, head);
@@ -1434,7 +1437,8 @@ function renderAnonymousPrefix(binding) {
   return renderBindingName(String(binding.name ?? 'value'));
 }
 
-function renderBindingName(name) {
+function renderBindingName(name, topLevel = false) {
+  if (topLevel && name === 'aeon') return '"aeon"';
   return AEON_IDENTIFIER_PATTERN.test(name) ? name : JSON.stringify(String(name));
 }
 

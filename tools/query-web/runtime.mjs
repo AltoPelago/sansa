@@ -187,6 +187,12 @@ export async function namespaceFromAeonSource(source, { identityAware = false, t
   }
   const aeonCore = loaded.module;
 
+  // Historical Core can accept lone surrogates in strings or emit an error per code unit.
+  if (typeof source === 'string' && !source.isWellFormed()) {
+    const errors = [{ code: 'INVALID_UNICODE_SCALAR', message: 'Unpaired UTF-16 surrogate' }];
+    return { ok: false, mode: 'evaluate', sourceKind: 'aeon', errors, text: renderDiagnosticText(errors) };
+  }
+
   // The revised branch above uses portable events. This adapter consumes legacy native events.
   const compiled = aeonCore.compile(source, {
     target: 'legacy',

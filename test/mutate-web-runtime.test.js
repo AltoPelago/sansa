@@ -1665,3 +1665,18 @@ testAeonRuntime('legacy Apply edits only the payload and retains the original he
     assert.equal(next.source, header + '\nmode:string = "new"\nx:number = 3');
   }
 });
+
+testAeonRuntime('a payload key named aeon stays in the payload when it becomes first', async () => {
+  for (const prefix of ['', 'aeon:mode="strict"\n', 'aeon:header={mode:string="strict"}\n']) {
+    const source = prefix + 'first:number=1\n"aeon":string="payload"';
+    const applied = await runMutationForWorkbench({
+      source, requestKind: 'instruction', requestSource: 'remove $.first', mode: 'apply',
+    });
+    assert.equal(applied.ok, true, applied.text);
+    const readback = await namespaceFromAeonSource(applied.source);
+    assert.equal(readback.ok, true, readback.text);
+    assert.deepEqual(readback.namespace.root.children.map(({ address, value }) => [address, value]),
+      [['$.aeon', 'payload']]);
+    assert.equal(applied.source, prefix + '"aeon":string = "payload"');
+  }
+});

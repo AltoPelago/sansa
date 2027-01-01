@@ -1566,3 +1566,17 @@ testAeonRuntime('legacy header fields stay outside payload and mounted parameter
   const params = await select('x:number=1', 'from $.<"params">.mode select .', header + 'mode:string="param"');
   assert.equal(params.text, '$.<"params">.mode = "param"');
 });
+
+testAeonRuntime('legacy AEON rejects malformed UTF-16 before compiling source or parameters', async () => {
+  for (const source of ['\ud800'.repeat(2000), 'name:string="\udc00"']) {
+    const result = await namespaceFromAeonSource(source);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors.map(error => error.code), ['INVALID_UNICODE_SCALAR']);
+  }
+  const params = await evaluateQueryForWorkbench({
+    sourceKind: 'json', source: '{}', query: 'from $ select .', paramsSource: 'key:string="\ud800"',
+  });
+  assert.equal(params.ok, false);
+  assert.equal(params.errors[0].code, 'PARAMS_INVALID_UNICODE_SCALAR');
+  assert.equal((await namespaceFromAeonSource('name:string="🌿"')).ok, true);
+});
